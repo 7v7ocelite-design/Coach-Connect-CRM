@@ -19,7 +19,7 @@ export default function LandingPage() {
       <header className="h-20 border-b border-border sticky top-0 z-50 bg-background/80 backdrop-blur-md">
         <div className="container mx-auto px-6 h-full flex items-center justify-between">
           <div className="font-heading text-3xl font-bold tracking-wider text-foreground">
-            OC <span className="text-primary">ELITE</span>
+            CFB <span className="text-primary">PIPELINE</span>
           </div>
           <div className="flex items-center gap-4">
             <Button 
@@ -123,10 +123,10 @@ export default function LandingPage() {
       <footer className="bg-foreground py-12 text-background mt-auto">
         <div className="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="font-heading text-2xl font-bold tracking-wider">
-            OC <span className="text-primary">ELITE</span>
+            CFB <span className="text-primary">PIPELINE</span>
           </div>
           <div className="text-sm text-slate-400">
-            © 2025 OC Elite Recruiting. All rights reserved.
+            © 2025 CFB Pipeline. All rights reserved.
           </div>
         </div>
       </footer>

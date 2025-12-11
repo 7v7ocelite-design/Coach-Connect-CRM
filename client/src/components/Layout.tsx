@@ -42,7 +42,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {/* Logo */}
           <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
             <div className="font-heading text-2xl font-bold tracking-wider text-primary flex items-center gap-2">
-              <span className="text-foreground">GOLD</span>STANDARD
+              <span className="text-foreground">CFB</span>PIPELINE
             </div>
             <Button 
               variant="ghost" 
