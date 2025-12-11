@@ -1,18 +1,68 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
+export const coaches = pgTable("coaches", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  name: text("name").notNull(),
+  school: text("school").notNull(),
+  division: text("division").notNull(), // FBS, FCS, D2, D3
+  conference: text("conference"),
+  position: text("position").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  twitter: text("twitter"),
+  isPremium: boolean("is_premium").default(true),
+  priority: text("priority").default("Medium"), // High, Medium, Low
+  followUps: integer("follow_ups").default(0),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertCoachSchema = createInsertSchema(coaches).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type InsertCoach = z.infer<typeof insertCoachSchema>;
+export type Coach = typeof coaches.$inferSelect;
+
+// Schema for coaching changes (portal windows)
+export const coachingChanges = pgTable("coaching_changes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  school: text("school").notNull(),
+  fireDate: timestamp("fire_date").notNull(),
+  windowEndDate: timestamp("window_end_date").notNull(),
+  status: text("status").default("Active"), // Active, Closed
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCoachingChangeSchema = createInsertSchema(coachingChanges).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertCoachingChange = z.infer<typeof insertCoachingChangeSchema>;
+export type CoachingChange = typeof coachingChanges.$inferSelect;
+
+// Schema for roster opportunities
+export const rosterOpportunities = pgTable("roster_opportunities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  school: text("school").notNull(),
+  position: text("position").notNull(),
+  count: integer("count").default(1),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertRosterOpportunitySchema = createInsertSchema(rosterOpportunities).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertRosterOpportunity = z.infer<typeof insertRosterOpportunitySchema>;
+export type RosterOpportunity = typeof rosterOpportunities.$inferSelect;

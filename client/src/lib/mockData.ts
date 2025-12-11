@@ -254,18 +254,74 @@ export const MOCK_COACHES: Coach[] = [
     avatar: "TB"
   },
   {
-    id: "18",
-    name: "Gino Gigliotti",
+    id: "19",
+    name: "Kenny Dillingham",
+    school: "Arizona State",
+    division: "FBS",
+    conference: "Big 12",
+    position: "Head Coach",
+    email: "kenny.dillingham@asu.edu",
+    phone: "480-555-0109",
+    twitter: "@KennyDillingham",
+    is_premium: true,
+    priority: "High",
+    avatar: "KD"
+  },
+  {
+    id: "20",
+    name: "Tote Nation",
+    school: "Kennesaw State",
+    division: "FBS",
+    conference: "CUSA",
+    position: "Offensive Coordinator",
+    email: null,
+    phone: "470-555-0110",
+    twitter: "@ToteNation",
+    is_premium: false,
+    priority: "Medium",
+    avatar: "TN"
+  },
+  {
+    id: "21",
+    name: "Mike Elko",
+    school: "Texas A&M",
+    division: "FBS",
+    conference: "SEC",
+    position: "Head Coach",
+    email: "melko@athletics.tamu.edu",
+    phone: "979-555-0111",
+    twitter: "@CoachMikeElko",
+    is_premium: true,
+    priority: "High",
+    avatar: "ME"
+  },
+  {
+    id: "22",
+    name: "Manny Diaz",
+    school: "Duke",
+    division: "FBS",
+    conference: "ACC",
+    position: "Head Coach",
+    email: "manny.diaz@duke.edu",
+    phone: "919-555-0112",
+    twitter: "@Coach_MannyDiaz",
+    is_premium: true,
+    priority: "High",
+    avatar: "MD"
+  },
+  {
+    id: "23",
+    name: "Fran Brown",
     school: "Syracuse",
     division: "FBS",
     conference: "ACC",
-    position: "Recruiting Coordinator",
-    email: "ggigliotti11@gmail.com",
-    phone: "518-209-8346",
-    twitter: "@GINOGIGS",
+    position: "Head Coach",
+    email: "fbrown@syr.edu",
+    phone: "315-555-0113",
+    twitter: "@FranBrownCuse",
     is_premium: true,
-    priority: "Medium",
-    avatar: "GG"
+    priority: "High",
+    avatar: "FB"
   }
 ];
 
