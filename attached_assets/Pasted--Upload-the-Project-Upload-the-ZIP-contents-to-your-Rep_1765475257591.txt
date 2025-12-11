@@ -1,0 +1,60 @@
+ Upload the Project
+Upload the ZIP contents to your Replit project
+Step 2: Add Your Credentials as Secrets
+In Replit, go to Tools → Secrets and add these 3 secrets:
+Secret NameValueGREENBOOK_EMAILYour Football Green Book login emailGREENBOOK_PASSWORDYour Football Green Book passwordANTHROPIC_API_KEYYour Claude API key (get from console.anthropic.com)
+Step 3: Install Playwright Browser
+In Replit's Shell tab, run:
+bashplaywright install chromium
+```
+
+### Step 4: Run the App
+Click **Run** - your app starts at port 5000
+
+---
+
+## 🔄 How to Sync Data
+
+### Option 1: Sync Single School (Admin Panel)
+In your Admin panel, paste a Green Book URL like:
+```
+https://directory.footballgreenbook.com/profile/8619/ABILENE%20CHRISTIAN%20UNIV.
+Click Sync School → Data imports automatically
+Option 2: Sync All Schools (Background Job)
+bash# In Replit Shell:
+python greenbook_sync.py all 10   # Sync first 10 schools (test)
+python greenbook_sync.py all      # Sync ALL schools
+Option 3: API Endpoint
+javascript// Sync single school
+fetch('/api/sync/school', {
+  method: 'POST',
+  headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({url: 'https://directory.footballgreenbook.com/profile/8619/...'})
+})
+
+// Sync all schools (background)
+fetch('/api/sync/all', {method: 'POST'})
+
+⏰ Schedule Automatic Weekly Sync
+Add this to your Replit to run every Sunday at midnight:
+python# Add to main.py or create scheduler.py
+from apscheduler.schedulers.background import BackgroundScheduler
+
+scheduler = BackgroundScheduler()
+
+@scheduler.scheduled_job('cron', day_of_week='sun', hour=0)
+def weekly_sync():
+    from greenbook_sync import GreenBookSync
+    sync = GreenBookSync(db.session)
+    sync.sync_all_schools()
+
+scheduler.start()
+
+🎯 What the Sync Does
+ActionResultNew coach detectedAdded to database with priority setCoach role changedUpdated, logged as changeHead coach changed🚨 Creates 15-day portal window alertCoach departedFlagged for reviewContact info changedAuto-updated
+
+📊 Monitor Sync Status
+
+GET /api/sync/status - See last sync time, progress
+GET /api/sync/changes - See all detected changes
+Admin Panel → Shows sync log and detected changes

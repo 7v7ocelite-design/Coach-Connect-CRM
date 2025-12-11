@@ -4,6 +4,7 @@ import Layout from "@/components/Layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
 import { 
   Upload, 
   FileSpreadsheet, 
@@ -12,14 +13,21 @@ import {
   Check, 
   X,
   Loader2,
-  Database
+  Database,
+  RefreshCw,
+  Globe,
+  Activity
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
+import { Label } from "@/components/ui/label";
 
 export default function Admin() {
   const [isScanning, setIsScanning] = useState(false);
   const [foundLeads, setFoundLeads] = useState<any[]>([]);
+  const [syncUrl, setSyncUrl] = useState("");
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<any>(null);
 
   const startScan = () => {
     setIsScanning(true);
@@ -34,35 +42,119 @@ export default function Admin() {
     }, 2500);
   };
 
+  const startSync = () => {
+    setIsSyncing(true);
+    setTimeout(() => {
+      setSyncStatus({
+        message: "Sync Complete",
+        changes: 3,
+        details: [
+          "Updated: Abilene Christian Univ. - Head Coach",
+          "Added: New Offensive Coordinator",
+          "Flagged: 2 Departures"
+        ]
+      });
+      setIsSyncing(false);
+    }, 2000);
+  };
+
   return (
     <Layout>
       <div className="max-w-4xl mx-auto space-y-8">
         <div>
-          <h1 className="text-4xl font-heading font-bold">Admin Workstation</h1>
+          <h1 className="text-4xl font-heading font-bold text-[#1a1a1a]">Admin Workstation</h1>
           <p className="text-muted-foreground">Manage data integrity and run AI automation agents.</p>
         </div>
 
-        <Tabs defaultValue="upload" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 h-12 bg-secondary/30 p-1">
-            <TabsTrigger value="upload" className="data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm">
+        <Tabs defaultValue="sync" className="w-full">
+          <TabsList className="grid w-full grid-cols-3 h-12 bg-gray-100 p-1">
+            <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
+              <RefreshCw className="mr-2 h-4 w-4" /> Green Book Sync
+            </TabsTrigger>
+            <TabsTrigger value="upload" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
               <Database className="mr-2 h-4 w-4" /> Data Management
             </TabsTrigger>
-            <TabsTrigger value="ai" className="data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm">
+            <TabsTrigger value="ai" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
               <Bot className="mr-2 h-4 w-4" /> AI Research Agent
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="upload" className="mt-6">
-            <Card className="border-dashed border-2 border-border shadow-none bg-secondary/5">
-              <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                <div className="h-20 w-20 bg-background rounded-full flex items-center justify-center shadow-sm mb-6">
-                  <Upload className="h-10 w-10 text-muted-foreground" />
+          <TabsContent value="sync" className="mt-6 space-y-6">
+            <Card className="border-gray-200 shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                   <Globe className="h-5 w-5 text-[#D4A843]" />
+                   Green Book Data Sync
+                </CardTitle>
+                <CardDescription>
+                  Automatically scrape and update roster data from The Football Green Book.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <Label>Sync Single School</Label>
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="Paste Green Book URL (e.g., https://directory.footballgreenbook.com/profile/...)" 
+                      value={syncUrl}
+                      onChange={(e) => setSyncUrl(e.target.value)}
+                      className="flex-1"
+                    />
+                    <Button onClick={startSync} disabled={isSyncing} className="bg-[#D4A843] text-white hover:bg-[#b58d33]">
+                      {isSyncing ? <Loader2 className="animate-spin h-4 w-4" /> : "Sync School"}
+                    </Button>
+                  </div>
                 </div>
-                <h3 className="text-xl font-bold">Smart Bulk Upload</h3>
+
+                <div className="border-t border-gray-100 pt-6">
+                   <div className="flex items-center justify-between">
+                     <div>
+                       <h4 className="font-bold text-[#1a1a1a]">Global Sync</h4>
+                       <p className="text-sm text-muted-foreground">Sync all active schools in database (Background Job)</p>
+                     </div>
+                     <Button variant="outline" className="border-[#D4A843] text-[#D4A843] hover:bg-[#D4A843] hover:text-white">
+                       Sync All Schools
+                     </Button>
+                   </div>
+                </div>
+
+                {syncStatus && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="bg-green-50 border border-green-200 rounded-lg p-4"
+                  >
+                    <div className="flex items-center gap-2 text-green-700 font-bold mb-2">
+                      <Check className="h-5 w-5" /> {syncStatus.message}
+                    </div>
+                    <ul className="list-disc list-inside text-sm text-green-800 space-y-1">
+                      {syncStatus.details.map((detail: string, i: number) => (
+                        <li key={i}>{detail}</li>
+                      ))}
+                    </ul>
+                  </motion.div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="grid md:grid-cols-3 gap-4">
+               <SyncStat label="Last Sync" value="2 hours ago" />
+               <SyncStat label="Changes Detected" value="12" />
+               <SyncStat label="Active Scrapers" value="Idle" />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="upload" className="mt-6">
+            <Card className="border-dashed border-2 border-gray-200 shadow-none bg-gray-50/50">
+              <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+                <div className="h-20 w-20 bg-white rounded-full flex items-center justify-center shadow-sm mb-6 border border-gray-100">
+                  <Upload className="h-10 w-10 text-gray-400" />
+                </div>
+                <h3 className="text-xl font-bold text-[#1a1a1a]">Smart Bulk Upload</h3>
                 <p className="text-muted-foreground max-w-sm mt-2 mb-8">
                   Drag and drop Excel, CSV, or PDF files here. The system will automatically parse and deduplicate coaches based on name and school.
                 </p>
-                <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+                <Button className="bg-[#D4A843] text-white hover:bg-[#b58d33]">
                   <FileSpreadsheet className="mr-2 h-4 w-4" /> Select Files
                 </Button>
               </CardContent>
@@ -70,10 +162,10 @@ export default function Admin() {
           </TabsContent>
 
           <TabsContent value="ai" className="mt-6 space-y-6">
-            <div className="flex items-center justify-between bg-card p-6 rounded-xl border border-border shadow-luxury">
+            <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
               <div>
-                <h3 className="text-lg font-bold flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-primary" /> 
+                <h3 className="text-lg font-bold flex items-center gap-2 text-[#1a1a1a]">
+                  <Sparkles className="h-5 w-5 text-[#D4A843]" /> 
                   Automated Contact Discovery
                 </h3>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -83,7 +175,7 @@ export default function Admin() {
               <Button 
                 onClick={startScan} 
                 disabled={isScanning || foundLeads.length > 0}
-                className="bg-primary text-primary-foreground"
+                className="bg-[#D4A843] text-white hover:bg-[#b58d33]"
               >
                 {isScanning ? (
                   <>
@@ -114,19 +206,19 @@ export default function Admin() {
                       animate={{ x: 0, opacity: 1 }}
                       transition={{ delay: i * 0.1 }}
                     >
-                      <Card className="overflow-hidden border-border">
+                      <Card className="overflow-hidden border-gray-200">
                         <div className="flex items-center p-4 gap-4">
-                          <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center font-bold text-muted-foreground">
+                          <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center font-bold text-gray-500">
                             {lead.name.charAt(0)}
                           </div>
                           <div className="flex-1">
-                            <h4 className="font-bold">{lead.name}</h4>
+                            <h4 className="font-bold text-[#1a1a1a]">{lead.name}</h4>
                             <p className="text-xs text-muted-foreground">{lead.school}</p>
                           </div>
                           
-                          <div className="flex items-center gap-4 bg-secondary/30 px-4 py-2 rounded-md">
-                            <span className="text-sm font-mono text-foreground">{lead.email}</span>
-                            <Badge variant="outline" className="text-xs bg-background">
+                          <div className="flex items-center gap-4 bg-gray-50 px-4 py-2 rounded-md">
+                            <span className="text-sm font-mono text-gray-700">{lead.email}</span>
+                            <Badge variant="outline" className="text-xs bg-white border-gray-200 text-[#D4A843]">
                               {lead.confidence} Confidence
                             </Badge>
                           </div>
@@ -151,4 +243,20 @@ export default function Admin() {
       </div>
     </Layout>
   );
+}
+
+function SyncStat({ label, value }: { label: string, value: string }) {
+  return (
+    <Card className="shadow-sm border-gray-200">
+      <CardContent className="p-4 flex items-center gap-4">
+        <div className="h-10 w-10 bg-[#D4A843]/10 rounded-lg flex items-center justify-center">
+          <Activity className="h-5 w-5 text-[#D4A843]" />
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground font-medium uppercase">{label}</p>
+          <p className="text-lg font-bold text-[#1a1a1a]">{value}</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
 }
