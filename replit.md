@@ -1,0 +1,79 @@
+# CFB Pipeline - The Recruiting Marketplace
+
+## Overview
+
+CFB Pipeline is a full-stack web application serving as a CRM and intelligence hub for college football recruiting. It provides a coach database, transfer portal intel, roster opportunity tracking, and admin tools for data management. The platform uses a "Clean Opulence" design aesthetic with white backgrounds and gold accents, targeting high school and college football players seeking roster spots.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **State Management**: TanStack React Query for server state caching and synchronization
+- **Styling**: Tailwind CSS v4 with custom CSS variables for theming
+- **UI Components**: Shadcn/ui component library (Radix UI primitives)
+- **Animations**: Framer Motion for parallax scrolling and transitions
+- **Charts**: Recharts for data visualization on the dashboard
+- **Typography**: Bebas Neue (headings) and Outfit (body text)
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript with ESM modules
+- **API Design**: RESTful JSON API endpoints under `/api/*`
+- **File Uploads**: Multer for handling CSV/Excel file imports
+- **Build System**: Vite for frontend, esbuild for server bundling
+
+### Data Storage
+- **Database**: PostgreSQL
+- **ORM**: Drizzle ORM with drizzle-zod for schema validation
+- **Schema Location**: `shared/schema.ts` contains all table definitions
+- **Migrations**: Drizzle Kit with `db:push` command for schema synchronization
+
+### Key Data Models
+- **Coaches**: Contact information, school, division, conference, priority status
+- **Coaching Changes**: Track portal windows and coaching transitions
+- **Roster Opportunities**: Position openings at schools
+
+### Project Structure
+```
+├── client/src/          # React frontend
+│   ├── pages/           # Route components (Dashboard, CoachDatabase, Intel, Admin)
+│   ├── components/ui/   # Shadcn UI components
+│   └── lib/             # Utilities and React Query client
+├── server/              # Express backend
+│   ├── routes.ts        # API endpoint definitions
+│   ├── storage.ts       # Database operations
+│   └── index.ts         # Server entry point
+├── shared/              # Shared types and schema
+│   └── schema.ts        # Drizzle table definitions
+└── migrations/          # Database migration files
+```
+
+## External Dependencies
+
+### Database
+- **PostgreSQL**: Primary data store, connection via `DATABASE_URL` environment variable
+- **Drizzle ORM**: Database client with type-safe queries
+
+### Frontend Libraries
+- **@tanstack/react-query**: Server state management
+- **framer-motion**: Animation library for parallax effects
+- **recharts**: Charting library for dashboard visualizations
+- **vaul**: Drawer component for mobile interfaces
+
+### Data Processing
+- **csv-parse**: Parse CSV file uploads
+- **xlsx**: Parse Excel file uploads for bulk coach imports
+
+### Development Tools
+- **Vite**: Frontend dev server with HMR
+- **tsx**: TypeScript execution for development
+- **drizzle-kit**: Database schema management
+
+### Environment Variables Required
+- `DATABASE_URL`: PostgreSQL connection string (required)
+- Optional API keys mentioned in attached assets for future integrations (Anthropic, Green Book sync)
