@@ -85,6 +85,11 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || "5000", 10);
+  
+  console.log(`[startup] Starting server on port ${port}...`);
+  console.log(`[startup] NODE_ENV: ${process.env.NODE_ENV}`);
+  console.log(`[startup] REPLIT_DEPLOYMENT: ${process.env.REPLIT_DEPLOYMENT || 'not set'}`);
+  
   httpServer.listen(
     {
       port,
@@ -93,6 +98,7 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      console.log(`[startup] Server successfully listening on 0.0.0.0:${port}`);
     },
   );
 })();
