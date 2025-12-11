@@ -22,7 +22,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const navItems = [
-    { label: "Dashboard", icon: LayoutDashboard, href: "/" },
+    { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { label: "Coach Database", icon: Users, href: "/database" },
     { label: "Portal Intel", icon: Zap, href: "/intel" },
     { label: "Opportunities", icon: Briefcase, href: "/opportunities" },

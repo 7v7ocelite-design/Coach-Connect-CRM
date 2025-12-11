@@ -1,0 +1,107 @@
+oaches Portal - Public Landing Page & Private Player Hub
+
+Goal: Build a full-stack Flask application with a "Clean Opulence" (White/Gold) aesthetic. The site must have two distinct sections:
+
+Public Landing Page: A friendly, high-end marketing page to convert visitors.
+
+Private Player Portal: A secure dashboard where registered users access the Coach Database, Transfer Portal Intel, and AI tools.
+
+1. Design System: "Clean Opulence"
+
+Theme: High-end sports management. Minimalist, expensive, and trustworthy.
+
+Color Palette:
+
+Background: #FFFFFF (White) and #F8FAFC (Soft Grey-Blue).
+
+Text: #0F172A (Navy/Charcoal) for headings; #475569 (Slate) for body.
+
+Gold Accent: #D4AF37 (Metallic Gold) for primary buttons, borders, and active states.
+
+Navy Accent: #1E293B (Dark Navy) for the footer and strong contrast elements.
+
+Typography: 'Bebas Neue' for headlines (Navy or Gold), 'Outfit' for body text.
+
+2. Section A: Public Landing Page (The "Friendly" Front Door)
+
+Header: Fixed white navbar with the text logo "OC ELITE" (Navy) and a Gold "Login" button.
+
+Hero Section:
+
+Headline: "Your Path to the Roster Starts Here."
+
+Subheadline: "The Zillow for College Football Roster Spots. Connect with coaches, track portal windows, and find your fit."
+
+Visual: Display the uploaded "Coaches Corner" logo (headset image) prominently in the center or right side.
+
+CTA Button: A large Gold button: "Build Your Free Profile" (Links to Registration).
+
+Features Grid: 3 clean cards explaining the value:
+
+Smart Coach Search: "Access direct contact info for 500+ coaches."
+
+Portal Intel: "Know exactly when windows open and close."
+
+Roster Opportunities: "Find schools that actually need your position."
+
+Registration Flow: A simple sign-up form (Name, Position, Email, Password). Once submitted, auto-login the user and redirect them to the Dashboard.
+
+3. Section B: Private Player Portal (Backend Dashboard)
+
+Note: This entire section is protected. Users must register/login to see it.
+
+Sidebar Navigation: Dashboard, Coach Database, Transfer Portal, Opportunities, Admin.
+
+Dashboard View:
+
+Welcome Message: "Welcome back, [Player Name]."
+
+Stats Grid: 4 white cards with Gold icons (Total Coaches, High Priority, etc.).
+
+Portal Widget: A minimalist circular progress ring tracking the Jan 2–16, 2026 window.
+
+Coach Database View:
+
+Search/Filter Bar: Floating white bar (Division, Position, Priority).
+
+Coach Cards: Detailed cards with School, Name, and Contact Buttons.
+
+Premium Logic: Phone numbers are currently visible (open source/beta mode), but code it with a flag is_premium so I can easily hide them behind a paywall later.
+
+Edit Button: A small pencil icon on each card to manually update info.
+
+Admin Panel:
+
+Smart Upload: Drag-and-drop CSV/Excel zone that updates existing records based on email matches.
+
+AI Researcher Tab: A tool to scan for missing coach emails using googlesearch-python and present a "Review Queue" of findings to approve.
+
+4. Technical Requirements
+
+Backend: Python (Flask).
+
+Database: SQLite (SQLAlchemy).
+
+Auth: Use flask_login for session management.
+
+Rule: All /app routes require @login_required.
+
+Rule: The index route / is public.
+
+Data Models:
+
+User: id, name, email, password_hash, position, is_paid (default True for now).
+
+Coach: Standard fields + notes.
+
+Uploads: Use pandas for parsing Excel/CSV.
+
+5. Implementation Steps
+
+Assets: I will upload the yo.jpg image. Please save it to static/img/ and use it on the Landing Page.
+
+Auth: Set up the User model and Login/Register routes first.
+
+Frontend: Build the Public Landing Page (index.html) and the Private Dashboard Layout (base_app.html).
+
+Features: Port over the Coach Database, Portal Logic, and Admin tools from the previous prompt into the private section.
