@@ -19,33 +19,60 @@ import {
   TrendingUp,
   ArrowUpRight,
   Quote,
-  Users
+  Users,
+  Flag,
+  GraduationCap,
+  Mail,
+  DoorOpen
 } from "lucide-react";
 import headsetImage from "@/assets/coaches-corner.jpg";
 import { motion, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
+// --- Custom Icons ---
+
+function FootballIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M12,2C6.48,2,2,6.48,2,12s4.48,10,10,10s10-4.48,10-10S17.52,2,12,2z M12,20c-4.41,0-8-3.59-8-8s3.59-8,8-8s8,3.59,8,8 S16.41,20,12,20z M12,4c0.55,0,1,0.45,1,1v14c0,0.55-0.45,1-1,1s-1-0.45-1-1V5C11,4.45,11.45,4,12,4z M7.5,7.5 C7.89,7.11,8.52,7.11,8.91,7.5l7.59,7.59c0.39,0.39,0.39,1.02,0,1.41s-1.02,0.39-1.41,0L7.5,8.91C7.11,8.52,7.11,7.89,7.5,7.5z M16.5,7.5c0.39-0.39,1.02-0.39,1.41,0s0.39,1.02,0,1.41L10.32,16.5c-0.39,0.39-1.02,0.39-1.41,0s-0.39-1.02,0-1.41 L16.5,7.5z" />
+    </svg>
+  );
+}
+
+function WhistleIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M11 3v8h-3a5 5 0 0 1 -5 -5v-3a3 3 0 0 1 3 -3z" />
+      <path d="M11 3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3" />
+      <path d="M14 8h5.5a2.5 2.5 0 0 1 0 5h-4.5" />
+    </svg>
+  );
+}
+
 // --- Parallax Components ---
 
 function ParallaxFloatingItem({ 
   children, 
-  yOffset = 50, 
-  duration = 3, 
+  yOffset = 100, 
+  duration = 4, 
   delay = 0,
-  className = ""
+  className = "",
+  rotate = true
 }: { 
   children: React.ReactNode, 
   yOffset?: number, 
   duration?: number, 
   delay?: number,
-  className?: string 
+  className?: string,
+  rotate?: boolean
 }) {
   return (
     <motion.div
       animate={{ 
         y: [0, -yOffset, 0],
-        rotate: [0, 5, -5, 0]
+        rotate: rotate ? [0, 10, -10, 0] : 0,
+        scale: [1, 1.1, 1]
       }}
       transition={{ 
         duration: duration, 
@@ -54,7 +81,7 @@ function ParallaxFloatingItem({
         ease: "easeInOut",
         delay: delay
       }}
-      className={`absolute pointer-events-none z-0 ${className}`}
+      className={`absolute pointer-events-none z-0 will-change-transform ${className}`}
     >
       {children}
     </motion.div>
@@ -89,55 +116,74 @@ export default function LandingPage() {
 
   const { scrollYProgress } = useScroll();
   const backgroundY = useTransform(scrollYProgress, [0, 1], ["0%", "20%"]);
+  const footballRotate = useTransform(scrollYProgress, [0, 1], [0, 360]);
 
   return (
-    <div className="min-h-screen bg-[#0f0f0f] text-white overflow-hidden font-sans selection:bg-[#D4A843] selection:text-black">
+    <div className="min-h-screen bg-white text-[#1a1a1a] overflow-hidden font-sans selection:bg-[#D4A843] selection:text-white">
       
-      {/* BACKGROUND PARALLAX LAYER */}
+      {/* BACKGROUND LAYER (Yard Lines) */}
       <motion.div 
         style={{ y: backgroundY }}
-        className="fixed inset-0 z-0 pointer-events-none opacity-20"
+        className="fixed inset-0 z-0 pointer-events-none"
       >
-        {/* Faded Yard Lines */}
+        <div className="absolute inset-0 bg-[#E8F5E9]/30" /> {/* Subtle green tint */}
+        {/* Yard Lines */}
         <div className="absolute inset-0" 
           style={{ 
-            backgroundImage: "linear-gradient(to bottom, transparent 49%, #ffffff 50%, transparent 51%)", 
+            backgroundImage: `
+              linear-gradient(to bottom, transparent 98%, rgba(34, 197, 94, 0.15) 99%, transparent 100%),
+              repeating-linear-gradient(90deg, transparent, transparent 49px, rgba(34, 197, 94, 0.05) 50px, transparent 51px)
+            `, 
             backgroundSize: "100% 100px" 
           }} 
         />
-        {/* Stadium Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[500px] bg-[#D4A843] opacity-20 blur-[150px]" />
       </motion.div>
 
       {/* FLOATING ELEMENTS LAYER (Global) */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <ParallaxFloatingItem yOffset={30} duration={5} className="top-[15%] left-[5%] opacity-10">
-           <Trophy className="w-24 h-24 text-[#D4A843]" />
+        {/* Large Footballs */}
+        <motion.div style={{ rotate: footballRotate }} className="absolute top-[10%] left-[5%] opacity-10 text-[#1a1a1a]">
+           <FootballIcon className="w-40 h-40" />
+        </motion.div>
+        <motion.div style={{ rotate: footballRotate }} className="absolute bottom-[20%] right-[5%] opacity-10 text-[#D4A843]">
+           <FootballIcon className="w-32 h-32" />
+        </motion.div>
+
+        {/* Trophies & Stars */}
+        <ParallaxFloatingItem yOffset={60} duration={6} className="top-[25%] right-[15%] opacity-20">
+           <Trophy className="w-32 h-32 text-[#D4A843]" />
         </ParallaxFloatingItem>
-        <ParallaxFloatingItem yOffset={40} duration={7} delay={1} className="top-[40%] right-[8%] opacity-10">
-           <Timer className="w-32 h-32 text-white" />
+        <ParallaxFloatingItem yOffset={40} duration={4} delay={1} className="top-[60%] left-[10%] opacity-15">
+           <div className="flex gap-1">
+             {[1,2,3,4,5].map(i => <Star key={i} className="w-8 h-8 text-[#D4A843] fill-[#D4A843]" />)}
+           </div>
         </ParallaxFloatingItem>
-        <ParallaxFloatingItem yOffset={25} duration={6} delay={2} className="bottom-[20%] left-[10%] opacity-10">
-           <Video className="w-20 h-20 text-[#D4A843]" />
+
+        {/* Other Elements */}
+        <ParallaxFloatingItem yOffset={80} duration={8} delay={2} className="bottom-[40%] right-[20%] opacity-10">
+           <ClipboardList className="w-24 h-24 text-[#1a1a1a]" />
+        </ParallaxFloatingItem>
+        <ParallaxFloatingItem yOffset={50} duration={5} className="top-[15%] left-[40%] opacity-10">
+           <Target className="w-20 h-20 text-red-500" />
         </ParallaxFloatingItem>
       </div>
 
       {/* Header */}
-      <header className="h-20 border-b border-white/10 sticky top-0 z-50 bg-[#0f0f0f]/80 backdrop-blur-md">
+      <header className="h-20 border-b border-gray-100 sticky top-0 z-50 bg-white/90 backdrop-blur-md">
         <div className="container mx-auto px-6 h-full flex items-center justify-between">
-          <div className="font-heading text-3xl font-bold tracking-wider text-white">
+          <div className="font-heading text-3xl font-bold tracking-wider text-[#1a1a1a]">
             CFB <span className="text-[#D4A843]">PIPELINE</span>
           </div>
           <div className="flex items-center gap-4">
             <Button 
               variant="ghost" 
-              className="hidden md:flex font-medium text-gray-400 hover:text-white hover:bg-white/5"
+              className="hidden md:flex font-medium text-gray-600 hover:text-[#1a1a1a] hover:bg-gray-50"
               onClick={handleLogin}
             >
               Sign In
             </Button>
             <Button 
-              className="bg-[#D4A843] text-[#0f0f0f] font-bold px-8 hover:bg-[#b58d33] transition-all shadow-[0_0_20px_rgba(212,168,67,0.3)] hover:shadow-[0_0_30px_rgba(212,168,67,0.5)]"
+              className="bg-[#D4A843] text-white font-bold px-8 hover:bg-[#b58d33] transition-all shadow-lg hover:shadow-xl"
               onClick={handleLogin}
             >
               Login
@@ -151,23 +197,22 @@ export default function LandingPage() {
         <div className="container mx-auto px-6 relative">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <motion.div 
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, x: -50 }}
+              animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.8, ease: "easeOut" }}
               className="space-y-8 relative"
             >
-               {/* Decorative Footballs Floating Up */}
-               <ParallaxFloatingItem yOffset={60} duration={4} className="-top-20 -left-20 opacity-20">
-                  <div className="w-16 h-24 border-2 border-[#D4A843] rounded-[50%] rotate-45" />
-               </ParallaxFloatingItem>
+              <ParallaxFloatingItem yOffset={-30} duration={3} className="-top-10 -left-10 opacity-30">
+                 <WhistleIcon className="w-16 h-16 text-[#D4A843]" />
+              </ParallaxFloatingItem>
 
-              <h1 className="text-6xl lg:text-8xl font-heading font-bold leading-[0.9] text-white tracking-tight">
+              <h1 className="text-6xl lg:text-8xl font-heading font-bold leading-[0.9] text-[#1a1a1a] tracking-tight">
                 YOUR PATH TO THE <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D4A843] to-[#F5E0A3]">
+                <span className="text-[#D4A843]">
                   ROSTER STARTS HERE.
                 </span>
               </h1>
-              <p className="text-xl text-gray-400 leading-relaxed max-w-lg">
+              <p className="text-xl text-gray-600 leading-relaxed max-w-lg font-medium">
                 The "Zillow for College Football Roster Spots." Connect with coaches, track portal windows, and find your perfect fit.
               </p>
               
@@ -178,7 +223,7 @@ export default function LandingPage() {
               >
                 <Button 
                   size="lg" 
-                  className="h-16 px-10 text-xl font-heading tracking-wide bg-[#D4A843] text-[#0f0f0f] hover:bg-[#F5E0A3] transition-all shadow-[0_0_30px_rgba(212,168,67,0.4)]"
+                  className="h-16 px-10 text-xl font-heading tracking-wide bg-[#D4A843] text-white hover:bg-[#b58d33] transition-all shadow-xl shadow-[#D4A843]/20"
                   onClick={handleLogin}
                 >
                   BUILD YOUR FREE PROFILE <ArrowRight className="ml-2 h-6 w-6" />
@@ -187,39 +232,39 @@ export default function LandingPage() {
 
               <div className="flex items-center gap-6 text-sm text-gray-500 pt-4 font-mono uppercase tracking-widest">
                 <div className="flex items-center gap-2">
-                  <Star className="h-4 w-4 text-[#D4A843]" />
+                  <Star className="h-4 w-4 text-[#D4A843] fill-[#D4A843]" />
                   <span>500+ Active Coaches</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <ActivityIcon className="h-4 w-4 text-[#D4A843]" />
+                  <TrendingUp className="h-4 w-4 text-[#D4A843]" />
                   <span>Real-time Intel</span>
                 </div>
               </div>
             </motion.div>
 
-            <ScrollParallax offset={-30}>
+            <ScrollParallax offset={-50}>
               <motion.div 
-                initial={{ opacity: 0, scale: 0.9, rotate: -5 }}
+                initial={{ opacity: 0, scale: 0.9, rotate: 5 }}
                 animate={{ opacity: 1, scale: 1, rotate: 0 }}
                 transition={{ duration: 1, delay: 0.2 }}
                 className="relative group"
               >
-                <div className="absolute -inset-1 bg-gradient-to-r from-[#D4A843] to-transparent rounded-2xl blur-2xl opacity-30 group-hover:opacity-50 transition-opacity duration-500" />
+                <div className="absolute -inset-4 bg-gradient-to-tr from-[#D4A843]/20 to-transparent rounded-full blur-3xl -z-10" />
                 <img 
                   src={headsetImage} 
                   alt="Coaches Corner Headset" 
-                  className="w-full max-w-xl mx-auto rounded-2xl shadow-2xl border border-white/10 relative z-10 grayscale-[30%] group-hover:grayscale-0 transition-all duration-700"
+                  className="w-full max-w-xl mx-auto rounded-2xl shadow-2xl border border-white relative z-10 hover:scale-[1.02] transition-transform duration-500"
                 />
                 
                 {/* Floating UI Badges on Image */}
                 <motion.div 
-                  animate={{ y: [0, -10, 0] }}
-                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                  className="absolute -right-6 top-10 bg-[#0f0f0f] border border-[#D4A843] p-4 rounded-xl shadow-2xl z-20"
+                  animate={{ y: [0, -15, 0] }}
+                  transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                  className="absolute -left-6 bottom-10 bg-white border border-[#22c55e]/30 p-4 rounded-xl shadow-2xl z-20"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse" />
-                    <span className="font-heading text-xl text-white">PORTAL OPEN</span>
+                    <div className="h-3 w-3 rounded-full bg-[#22c55e] animate-pulse" />
+                    <span className="font-heading text-xl text-[#1a1a1a]">PORTAL OPEN</span>
                   </div>
                 </motion.div>
               </motion.div>
@@ -229,48 +274,52 @@ export default function LandingPage() {
       </section>
 
       {/* SECTION 2 - HOW IT WORKS */}
-      <section className="py-24 relative z-10 border-t border-white/5 bg-[#0f0f0f]">
+      <section className="py-24 relative z-10 border-t border-gray-100 bg-[#F8F9FA]">
         <div className="container mx-auto px-6">
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="text-center mb-20"
+            className="text-center mb-20 relative"
           >
-            <h2 className="text-4xl md:text-6xl font-heading font-bold text-white mb-4">
+            <ParallaxFloatingItem yOffset={40} duration={5} className="absolute -top-10 left-[20%] opacity-20">
+              <Mail className="w-16 h-16 text-[#D4A843]" />
+            </ParallaxFloatingItem>
+            
+            <h2 className="text-4xl md:text-6xl font-heading font-bold text-[#1a1a1a] mb-4">
               FROM UNKNOWN TO <span className="text-[#D4A843]">UNSTOPPABLE</span>
             </h2>
             <div className="h-1 w-24 bg-[#D4A843] mx-auto rounded-full" />
           </motion.div>
 
           <div className="grid md:grid-cols-3 gap-12 relative">
-            {/* Connecting Line */}
-            <div className="hidden md:block absolute top-12 left-0 w-full h-0.5 bg-gradient-to-r from-transparent via-[#D4A843]/30 to-transparent" />
-
             <StepCard 
               number="01" 
               title="Build Your Profile" 
               icon={ClipboardList} 
               delay={0}
+              extraIcon={<GraduationCap className="w-12 h-12 text-gray-200 absolute -top-4 -right-4" />}
             />
             <StepCard 
               number="02" 
               title="Connect with Coaches" 
               icon={Users} 
               delay={0.2} 
+              extraIcon={<WhistleIcon className="w-12 h-12 text-gray-200 absolute -bottom-4 -right-4" />}
             />
             <StepCard 
               number="03" 
               title="Track Recruitment" 
               icon={Target} 
               delay={0.4} 
+              extraIcon={<Timer className="w-12 h-12 text-gray-200 absolute top-4 -left-4" />}
             />
           </div>
         </div>
       </section>
 
       {/* SECTION 3 - COACH DATABASE PREVIEW */}
-      <section className="py-32 relative overflow-hidden bg-gradient-to-b from-[#0f0f0f] to-[#151515]">
+      <section className="py-32 relative overflow-hidden bg-white">
         <div className="container mx-auto px-6 relative z-10">
           <div className="flex flex-col md:flex-row items-center justify-between mb-16">
             <motion.div
@@ -278,9 +327,9 @@ export default function LandingPage() {
               whileInView={{ x: 0, opacity: 1 }}
               viewport={{ once: true }}
             >
-              <h2 className="text-5xl md:text-7xl font-heading font-bold text-white leading-none">
+              <h2 className="text-5xl md:text-7xl font-heading font-bold text-[#1a1a1a] leading-none">
                 500+ COACHES. <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-500">ONE SEARCH.</span>
+                <span className="text-[#D4A843]">ONE SEARCH.</span>
               </h2>
             </motion.div>
             
@@ -290,12 +339,15 @@ export default function LandingPage() {
               viewport={{ once: true }}
               className="mt-8 md:mt-0 relative w-full md:w-auto"
             >
-              <div className="relative">
-                <Input 
-                  placeholder="Find a coach..." 
-                  className="w-full md:w-80 bg-white/5 border-[#D4A843]/30 text-white pl-12 h-14 rounded-full focus:ring-[#D4A843] focus:border-[#D4A843]" 
-                />
-                <Search className="absolute left-4 top-4 text-[#D4A843] h-6 w-6" />
+              <div className="relative group">
+                <div className="absolute -inset-1 bg-gradient-to-r from-[#D4A843] to-[#F5E0A3] rounded-full opacity-30 group-hover:opacity-60 blur transition duration-500"></div>
+                <div className="relative">
+                  <Input 
+                    placeholder="Find a coach..." 
+                    className="w-full md:w-80 bg-white border-gray-200 text-[#1a1a1a] pl-12 h-14 rounded-full shadow-lg focus:ring-[#D4A843] focus:border-[#D4A843]" 
+                  />
+                  <Search className="absolute left-4 top-4 text-[#D4A843] h-6 w-6" />
+                </div>
               </div>
             </motion.div>
           </div>
@@ -328,25 +380,25 @@ export default function LandingPage() {
       </section>
 
       {/* SECTION 4 - TRANSFER PORTAL COUNTDOWN */}
-      <section className="py-32 relative z-10 bg-[#0f0f0f] border-y border-white/5">
-        <div className="absolute inset-0 overflow-hidden">
-           <div className="absolute -right-20 top-0 w-[500px] h-[500px] bg-[#D4A843] opacity-5 blur-[100px] rounded-full" />
-        </div>
+      <section className="py-32 relative z-10 bg-[#F8F9FA] border-y border-gray-100 overflow-hidden">
+        <ParallaxFloatingItem yOffset={100} duration={10} className="top-10 right-[10%] opacity-10">
+           <DoorOpen className="w-64 h-64 text-[#1a1a1a]" />
+        </ParallaxFloatingItem>
 
-        <div className="container mx-auto px-6 text-center">
+        <div className="container mx-auto px-6 text-center relative z-10">
           <motion.div
              initial={{ scale: 0.8, opacity: 0 }}
              whileInView={{ scale: 1, opacity: 1 }}
              viewport={{ once: true }}
-             className="inline-flex items-center gap-2 mb-6 bg-red-500/10 border border-red-500/30 px-4 py-2 rounded-full"
+             className="inline-flex items-center gap-2 mb-6 bg-red-50 border border-red-200 px-4 py-2 rounded-full"
           >
              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-             <span className="text-red-400 font-mono text-sm tracking-widest uppercase">Portal Status: Closed</span>
+             <span className="text-red-600 font-mono text-sm tracking-widest uppercase">Portal Status: Closed</span>
           </motion.div>
 
-          <h2 className="text-5xl md:text-8xl font-heading font-bold text-white mb-12">
+          <h2 className="text-5xl md:text-8xl font-heading font-bold text-[#1a1a1a] mb-12">
             THE PORTAL WAITS <br />
-            <span className="text-white/20">FOR NO ONE</span>
+            <span className="text-gray-300">FOR NO ONE</span>
           </h2>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
@@ -360,7 +412,7 @@ export default function LandingPage() {
             className="mt-16"
             whileHover={{ scale: 1.02 }}
           >
-             <Button variant="outline" className="border-[#D4A843] text-[#D4A843] hover:bg-[#D4A843] hover:text-black h-12 px-8 uppercase tracking-widest font-bold">
+             <Button variant="outline" className="border-[#D4A843] text-[#D4A843] hover:bg-[#D4A843] hover:text-white h-12 px-8 uppercase tracking-widest font-bold shadow-sm">
                Get Window Alerts
              </Button>
           </motion.div>
@@ -368,14 +420,14 @@ export default function LandingPage() {
       </section>
 
       {/* SECTION 5 - ROSTER OPPORTUNITIES */}
-      <section className="py-32 relative bg-[#121212]">
+      <section className="py-32 relative bg-white">
         <div className="container mx-auto px-6">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
              <div>
-               <h2 className="text-5xl font-heading font-bold text-white mb-6">
+               <h2 className="text-5xl font-heading font-bold text-[#1a1a1a] mb-6">
                  FIND YOUR <span className="text-[#D4A843]">FIT</span>
                </h2>
-               <p className="text-gray-400 text-lg mb-8 leading-relaxed">
+               <p className="text-gray-600 text-lg mb-8 leading-relaxed">
                  Don't waste time contacting full position rooms. Our intelligence platform identifies schools with immediate roster needs based on draft departures and transfers.
                </p>
                
@@ -386,31 +438,33 @@ export default function LandingPage() {
                </div>
              </div>
 
-             <div className="relative h-[500px] w-full bg-[#0f0f0f] rounded-2xl border border-white/10 p-8 overflow-hidden group">
-                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-5" />
-                
+             <div className="relative h-[500px] w-full bg-[#F8F9FA] rounded-2xl border border-gray-200 p-8 overflow-hidden group shadow-inner">
                 {/* Floating Map Pins */}
                 <ParallaxFloatingItem yOffset={-40} duration={4} className="top-1/4 left-1/4">
-                   <MapPin className="h-12 w-12 text-[#D4A843] drop-shadow-[0_0_15px_rgba(212,168,67,0.5)]" />
+                   <MapPin className="h-12 w-12 text-[#D4A843] drop-shadow-lg" />
                 </ParallaxFloatingItem>
                 <ParallaxFloatingItem yOffset={-60} duration={5} delay={1} className="top-1/2 right-1/4">
-                   <MapPin className="h-10 w-10 text-white/50" />
+                   <MapPin className="h-10 w-10 text-gray-300" />
                 </ParallaxFloatingItem>
                 <ParallaxFloatingItem yOffset={-30} duration={6} delay={2} className="bottom-1/4 left-1/2">
-                   <MapPin className="h-8 w-8 text-white/30" />
+                   <MapPin className="h-8 w-8 text-gray-300" />
+                </ParallaxFloatingItem>
+                
+                <ParallaxFloatingItem yOffset={20} duration={3} className="bottom-10 right-10 opacity-10">
+                   <DollarSign className="w-24 h-24 text-green-600" />
                 </ParallaxFloatingItem>
 
                 {/* Simulated Map UI */}
-                <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-gradient-to-t from-[#0f0f0f] to-transparent z-10" />
+                <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-gradient-to-t from-white to-transparent z-10" />
              </div>
           </div>
         </div>
       </section>
 
       {/* SECTION 6 - STRATEGY */}
-      <section className="py-24 bg-[#0f0f0f] border-t border-white/5">
+      <section className="py-24 bg-[#F8F9FA] border-t border-gray-100">
         <div className="container mx-auto px-6">
-          <h2 className="text-center text-4xl font-heading font-bold text-white mb-16">
+          <h2 className="text-center text-4xl font-heading font-bold text-[#1a1a1a] mb-16">
             RECRUIT LIKE AN <span className="text-[#D4A843]">AGENT</span>
           </h2>
           
@@ -424,10 +478,10 @@ export default function LandingPage() {
       </section>
 
       {/* SECTION 7 - SOCIAL PROOF */}
-      <section className="py-24 bg-[#151515] relative overflow-hidden">
+      <section className="py-24 bg-white relative overflow-hidden">
         <div className="container mx-auto px-6 text-center">
            <Quote className="h-12 w-12 text-[#D4A843] mx-auto mb-6 opacity-50" />
-           <h2 className="text-3xl md:text-5xl font-heading font-bold text-white mb-12">
+           <h2 className="text-3xl md:text-5xl font-heading font-bold text-[#1a1a1a] mb-12">
              ATHLETES WHO FOUND THEIR ROSTER
            </h2>
 
@@ -453,20 +507,20 @@ export default function LandingPage() {
 
       {/* CTA FOOTER */}
       <section className="py-32 relative bg-[#D4A843] overflow-hidden">
-        <div className="absolute inset-0 bg-[#0f0f0f] opacity-90" /> {/* Dark overlay */}
+        <div className="absolute inset-0 bg-white opacity-5" /> 
         
         <div className="container mx-auto px-6 relative z-10 text-center space-y-8">
            <ParallaxFloatingItem yOffset={20} duration={2} className="top-0 left-1/2 -translate-x-1/2 opacity-50">
-             <Trophy className="h-32 w-32 text-[#D4A843]" />
+             <Trophy className="h-32 w-32 text-white" />
            </ParallaxFloatingItem>
 
-           <h2 className="text-6xl md:text-9xl font-heading font-bold text-white tracking-tighter">
+           <h2 className="text-6xl md:text-9xl font-heading font-bold text-white tracking-tighter drop-shadow-md">
              YOUR ROSTER SPOT <br /> IS WAITING.
            </h2>
            
            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
              <Button 
-               className="h-20 px-12 text-2xl font-bold bg-[#D4A843] text-black hover:bg-white hover:text-black transition-all shadow-2xl"
+               className="h-20 px-12 text-2xl font-bold bg-white text-[#D4A843] hover:bg-gray-100 transition-all shadow-2xl border-2 border-white/50"
                onClick={handleLogin}
              >
                BUILD YOUR FREE PROFILE
@@ -481,7 +535,7 @@ export default function LandingPage() {
 
 // --- Sub-Components ---
 
-function StepCard({ number, title, icon: Icon, delay }: any) {
+function StepCard({ number, title, icon: Icon, delay, extraIcon }: any) {
   return (
     <ScrollParallax offset={20}>
       <motion.div 
@@ -489,16 +543,17 @@ function StepCard({ number, title, icon: Icon, delay }: any) {
         whileInView={{ opacity: 1, x: 0 }}
         transition={{ delay, duration: 0.5 }}
         viewport={{ once: true }}
-        className="bg-[#1a1a1a] p-8 rounded-2xl border border-white/5 relative z-10 hover:border-[#D4A843]/50 transition-colors group"
+        className="bg-white p-8 rounded-2xl border border-gray-100 relative z-10 hover:border-[#D4A843]/50 transition-colors group shadow-lg"
       >
-        <div className="text-6xl font-heading font-bold text-white/5 mb-4 absolute top-4 right-6 group-hover:text-[#D4A843]/10 transition-colors">
+        {extraIcon}
+        <div className="text-6xl font-heading font-bold text-gray-100 mb-4 absolute top-4 right-6 group-hover:text-[#D4A843]/10 transition-colors">
           {number}
         </div>
         <div className="h-16 w-16 bg-[#D4A843]/10 rounded-xl flex items-center justify-center mb-6 group-hover:bg-[#D4A843] transition-colors duration-300">
-          <Icon className="h-8 w-8 text-[#D4A843] group-hover:text-black transition-colors" />
+          <Icon className="h-8 w-8 text-[#D4A843] group-hover:text-white transition-colors" />
         </div>
-        <h3 className="text-2xl font-heading font-bold text-white mb-2">{title}</h3>
-        <p className="text-gray-400 text-sm">Step-by-step guidance to ensure you don't miss a single opportunity.</p>
+        <h3 className="text-2xl font-heading font-bold text-[#1a1a1a] mb-2">{title}</h3>
+        <p className="text-gray-500 text-sm">Step-by-step guidance to ensure you don't miss a single opportunity.</p>
       </motion.div>
     </ScrollParallax>
   )
@@ -511,18 +566,18 @@ function CoachParallaxCard({ name, school, title, division, delay }: any) {
       whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
       viewport={{ once: true }}
       transition={{ delay, duration: 0.6 }}
-      whileHover={{ y: -10, rotateX: 5, boxShadow: "0 20px 40px -10px rgba(212,168,67,0.15)" }}
-      className="bg-white p-6 rounded-xl border border-white/10 relative overflow-hidden group transform transition-all duration-300"
+      whileHover={{ y: -10, rotateX: 5, boxShadow: "0 25px 50px -12px rgba(212,168,67,0.25)" }}
+      className="bg-white p-6 rounded-xl border border-gray-100 relative overflow-hidden group transform transition-all duration-300 shadow-lg hover:shadow-xl"
     >
-      <div className="absolute top-0 right-0 bg-[#D4A843] text-black text-xs font-bold px-3 py-1 rounded-bl-lg">
+      <div className="absolute top-0 right-0 bg-[#D4A843] text-white text-xs font-bold px-3 py-1 rounded-bl-lg shadow-sm">
         {division}
       </div>
       <div className="flex items-center gap-4 mb-4">
-        <div className="h-14 w-14 bg-gray-100 rounded-full flex items-center justify-center font-bold text-2xl text-gray-400 group-hover:bg-[#D4A843] group-hover:text-black transition-colors">
+        <div className="h-14 w-14 bg-gray-50 rounded-full flex items-center justify-center font-bold text-2xl text-gray-400 group-hover:bg-[#D4A843] group-hover:text-white transition-colors">
           {name.charAt(0)}
         </div>
         <div>
-          <h3 className="text-xl font-bold text-black">{name}</h3>
+          <h3 className="text-xl font-bold text-[#1a1a1a]">{name}</h3>
           <p className="text-sm text-gray-500 font-medium">{school}</p>
         </div>
       </div>
@@ -540,11 +595,11 @@ function CoachParallaxCard({ name, school, title, division, delay }: any) {
 
 function CountdownBox({ value, label }: any) {
   return (
-    <div className="bg-[#1a1a1a] border border-white/10 p-4 rounded-xl text-center">
-      <div className="text-4xl md:text-6xl font-heading font-bold text-white mb-1 font-mono">
+    <div className="bg-white border border-gray-100 p-4 rounded-xl text-center shadow-md">
+      <div className="text-4xl md:text-6xl font-heading font-bold text-[#1a1a1a] mb-1 font-mono">
         {value}
       </div>
-      <div className="text-xs text-[#D4A843] uppercase tracking-widest">{label}</div>
+      <div className="text-xs text-[#D4A843] uppercase tracking-widest font-bold">{label}</div>
     </div>
   )
 }
@@ -555,18 +610,18 @@ function OpportunityRow({ school, need, count }: any) {
       initial={{ x: -20, opacity: 0 }}
       whileInView={{ x: 0, opacity: 1 }}
       viewport={{ once: true }}
-      className="flex items-center justify-between bg-[#1a1a1a] p-4 rounded-lg border border-white/5 hover:border-[#D4A843]/30 transition-colors cursor-pointer"
+      className="flex items-center justify-between bg-white p-4 rounded-lg border border-gray-100 hover:border-[#D4A843]/30 transition-colors cursor-pointer shadow-sm hover:shadow-md"
     >
       <div className="flex items-center gap-4">
-        <div className="h-10 w-10 bg-white/5 rounded-full flex items-center justify-center font-bold text-white">
+        <div className="h-10 w-10 bg-gray-50 rounded-full flex items-center justify-center font-bold text-[#1a1a1a]">
           {school.charAt(0)}
         </div>
         <div>
-          <div className="font-bold text-white">{school}</div>
-          <div className="text-xs text-gray-400">Needs: <span className="text-[#D4A843]">{need}</span></div>
+          <div className="font-bold text-[#1a1a1a]">{school}</div>
+          <div className="text-xs text-gray-500">Needs: <span className="text-[#D4A843] font-semibold">{need}</span></div>
         </div>
       </div>
-      <Badge className="bg-[#D4A843] text-black hover:bg-white border-none">
+      <Badge className="bg-[#D4A843] text-white hover:bg-[#b58d33] border-none">
         {count} Spots
       </Badge>
     </motion.div>
@@ -577,11 +632,11 @@ function StrategyCard({ icon: Icon, title, desc }: any) {
   return (
     <motion.div 
       whileHover={{ y: -5 }}
-      className="bg-[#151515] p-6 rounded-xl border border-white/5 hover:border-[#D4A843] transition-colors group"
+      className="bg-white p-6 rounded-xl border border-gray-100 hover:border-[#D4A843] transition-colors group shadow-sm hover:shadow-lg"
     >
-      <Icon className="h-8 w-8 text-gray-500 group-hover:text-[#D4A843] mb-4 transition-colors" />
-      <h3 className="text-lg font-bold text-white mb-2">{title}</h3>
-      <p className="text-sm text-gray-400">{desc}</p>
+      <Icon className="h-8 w-8 text-gray-400 group-hover:text-[#D4A843] mb-4 transition-colors" />
+      <h3 className="text-lg font-bold text-[#1a1a1a] mb-2">{title}</h3>
+      <p className="text-sm text-gray-500">{desc}</p>
     </motion.div>
   )
 }
@@ -590,34 +645,15 @@ function TestimonialCard({ quote, author, stars }: any) {
   return (
     <motion.div 
       whileHover={{ scale: 1.02 }}
-      className="bg-[#1a1a1a] p-8 rounded-2xl border border-white/5 relative"
+      className="bg-white p-8 rounded-2xl border border-gray-100 relative shadow-lg"
     >
       <div className="flex justify-center gap-1 mb-6">
         {[...Array(stars)].map((_, i) => (
           <Star key={i} className="h-4 w-4 text-[#D4A843] fill-[#D4A843]" />
         ))}
       </div>
-      <p className="text-white text-lg font-medium mb-6 leading-relaxed">"{quote}"</p>
-      <div className="text-sm font-bold text-gray-500 uppercase tracking-widest">{author}</div>
+      <p className="text-[#1a1a1a] text-lg font-medium mb-6 leading-relaxed">"{quote}"</p>
+      <div className="text-sm font-bold text-gray-400 uppercase tracking-widest">{author}</div>
     </motion.div>
-  )
-}
-
-function ActivityIcon(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-    </svg>
   )
 }
