@@ -1,0 +1,141 @@
+
+import { useState } from "react";
+import { Link, useLocation } from "wouter";
+import { 
+  LayoutDashboard, 
+  Users, 
+  Zap, 
+  Briefcase, 
+  Settings, 
+  Menu,
+  X,
+  Search,
+  Bell
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  const navItems = [
+    { label: "Dashboard", icon: LayoutDashboard, href: "/" },
+    { label: "Coach Database", icon: Users, href: "/database" },
+    { label: "Portal Intel", icon: Zap, href: "/intel" },
+    { label: "Opportunities", icon: Briefcase, href: "/opportunities" },
+    { label: "Admin & AI", icon: Settings, href: "/admin" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background flex">
+      {/* Sidebar */}
+      <aside 
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar border-r border-sidebar-border transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-auto",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <div className="h-full flex flex-col">
+          {/* Logo */}
+          <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
+            <div className="font-heading text-2xl font-bold tracking-wider text-primary flex items-center gap-2">
+              <span className="text-foreground">GOLD</span>STANDARD
+            </div>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="ml-auto lg:hidden"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+
+          {/* Nav */}
+          <nav className="flex-1 px-3 py-6 space-y-1">
+            {navItems.map((item) => {
+              const isActive = location === item.href;
+              return (
+                <Link key={item.href} href={item.href}>
+                  <div 
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors cursor-pointer group",
+                      isActive 
+                        ? "bg-sidebar-primary/10 text-sidebar-primary" 
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    )}
+                  >
+                    <item.icon className={cn("h-5 w-5", isActive ? "text-sidebar-primary" : "text-muted-foreground group-hover:text-foreground")} />
+                    {item.label}
+                  </div>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* User Profile */}
+          <div className="p-4 border-t border-sidebar-border">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-9 w-9 border border-border">
+                <AvatarImage src="https://github.com/shadcn.png" />
+                <AvatarFallback>JD</AvatarFallback>
+              </Avatar>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">John Doe</p>
+                <p className="text-xs text-muted-foreground truncate">Premium Agent</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <header className="h-16 border-b border-border bg-background/80 backdrop-blur-md sticky top-0 z-40 px-6 flex items-center justify-between">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="lg:hidden -ml-2 mr-2"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+
+          <div className="flex-1 max-w-xl">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Search for players, coaches, or schools..." 
+                className="pl-9 bg-secondary/50 border-transparent focus:bg-background focus:border-primary/50 transition-all"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 ml-4">
+            <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
+              <Bell className="h-5 w-5" />
+              <span className="absolute top-2 right-2 h-2 w-2 bg-destructive rounded-full border-2 border-background"></span>
+            </Button>
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="flex-1 p-6 overflow-y-auto">
+          {children}
+        </main>
+      </div>
+
+      {/* Overlay for mobile sidebar */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
