@@ -1,7 +1,12 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema } from "@shared/schema";
+import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, type InsertCoach } from "@shared/schema";
+import multer from "multer";
+import { parse } from "csv-parse/sync";
+import * as XLSX from "xlsx";
+
+const upload = multer({ storage: multer.memoryStorage() });
 
 export async function registerRoutes(
   httpServer: Server,
@@ -140,6 +145,102 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error calculating stats:", error);
       res.status(500).json({ error: "Failed to calculate stats" });
+    }
+  });
+
+  // ===== FILE UPLOAD ENDPOINT =====
+  
+  app.post("/api/upload", upload.single("file"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const file = req.file;
+      let rows: any[] = [];
+
+      if (file.originalname.endsWith(".csv")) {
+        const content = file.buffer.toString("utf-8");
+        rows = parse(content, {
+          columns: true,
+          skip_empty_lines: true,
+          trim: true,
+        });
+      } else if (file.originalname.endsWith(".xlsx") || file.originalname.endsWith(".xls")) {
+        const workbook = XLSX.read(file.buffer, { type: "buffer" });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        rows = XLSX.utils.sheet_to_json(sheet);
+      } else {
+        return res.status(400).json({ error: "Unsupported file format. Use CSV or Excel." });
+      }
+
+      const results = { added: 0, skipped: 0, duplicates: 0, errors: [] as string[] };
+
+      const getField = (row: any, ...keys: string[]): string | null => {
+        for (const key of keys) {
+          const normalizedKey = Object.keys(row).find(
+            k => k.toLowerCase().replace(/[_\s-]/g, '') === key.toLowerCase().replace(/[_\s-]/g, '')
+          );
+          if (normalizedKey && row[normalizedKey]) {
+            return String(row[normalizedKey]).trim();
+          }
+        }
+        return null;
+      };
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rowNum = i + 2;
+        try {
+          const name = getField(row, 'Name', 'CoachName', 'Coach_Name', 'COACH_NAME', 'FullName', 'Full_Name', 'Coach');
+          const school = getField(row, 'School', 'SchoolName', 'School_Name', 'College', 'University', 'Institution', 'SCHOOL');
+          const position = getField(row, 'Position', 'Title', 'Role', 'JobTitle', 'Job_Title', 'POSITION') || 'Staff';
+          const division = getField(row, 'Division', 'Div', 'DIVISION', 'Level') || 'FBS';
+          const conference = getField(row, 'Conference', 'Conf', 'CONFERENCE', 'League');
+          const email = getField(row, 'Email', 'E-mail', 'EmailAddress', 'Email_Address', 'PrimaryEmail', 'Primary_Email', 'EMAIL', 'Mail');
+          const phone = getField(row, 'Phone', 'Cell', 'CellPhone', 'Cell_Phone', 'Mobile', 'MobilePhone', 'PHONE', 'Telephone', 'PhoneNumber');
+          const twitter = getField(row, 'Twitter', 'TwitterHandle', 'Twitter_Handle', 'Handle', 'X', 'Social', 'TWITTER');
+
+          if (!name || !school) {
+            results.skipped++;
+            results.errors.push(`Row ${rowNum}: Missing name or school`);
+            continue;
+          }
+
+          const coachData: InsertCoach = {
+            name,
+            school,
+            position,
+            division,
+            conference,
+            email,
+            phone,
+            twitter,
+            isPremium: true,
+            priority: "Medium",
+            followUps: 0,
+          };
+
+          await storage.createCoach(coachData);
+          results.added++;
+        } catch (err: any) {
+          if (err.message?.includes('duplicate') || err.code === '23505') {
+            results.duplicates++;
+          } else {
+            results.errors.push(`Row ${rowNum}: ${err.message || err}`);
+          }
+        }
+      }
+
+      res.json({
+        message: `Upload complete: ${results.added} coaches added`,
+        totalRows: rows.length,
+        ...results,
+      });
+    } catch (error) {
+      console.error("Error processing upload:", error);
+      res.status(500).json({ error: "Failed to process file upload" });
     }
   });
 

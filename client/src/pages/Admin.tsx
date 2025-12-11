@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Layout from "@/components/Layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export default function Admin() {
   const [isScanning, setIsScanning] = useState(false);
@@ -28,6 +29,37 @@ export default function Admin() {
   const [syncUrl, setSyncUrl] = useState("");
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<any>(null);
+  const [uploadResult, setUploadResult] = useState<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
+
+  const uploadMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setUploadResult(data);
+      queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+    },
+    onError: (error) => {
+      setUploadResult({ error: error.message });
+    },
+  });
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      uploadMutation.mutate(file);
+    }
+  };
 
   const startScan = () => {
     setIsScanning(true);
@@ -144,19 +176,90 @@ export default function Admin() {
             </div>
           </TabsContent>
 
-          <TabsContent value="upload" className="mt-6">
+          <TabsContent value="upload" className="mt-6 space-y-6">
             <Card className="border-dashed border-2 border-gray-200 shadow-none bg-gray-50/50">
               <CardContent className="flex flex-col items-center justify-center py-16 text-center">
                 <div className="h-20 w-20 bg-white rounded-full flex items-center justify-center shadow-sm mb-6 border border-gray-100">
-                  <Upload className="h-10 w-10 text-gray-400" />
+                  {uploadMutation.isPending ? (
+                    <Loader2 className="h-10 w-10 text-[#D4A843] animate-spin" />
+                  ) : (
+                    <Upload className="h-10 w-10 text-gray-400" />
+                  )}
                 </div>
                 <h3 className="text-xl font-bold text-[#1a1a1a]">Smart Bulk Upload</h3>
                 <p className="text-muted-foreground max-w-sm mt-2 mb-8">
-                  Drag and drop Excel, CSV, or PDF files here. The system will automatically parse and deduplicate coaches based on name and school.
+                  Upload Excel (.xlsx) or CSV files. The system will automatically parse and add coaches to the database.
                 </p>
-                <Button className="bg-[#D4A843] text-white hover:bg-[#b58d33]">
-                  <FileSpreadsheet className="mr-2 h-4 w-4" /> Select Files
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileSelect}
+                  accept=".csv,.xlsx,.xls"
+                  className="hidden"
+                  data-testid="input-file-upload"
+                />
+                <Button 
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadMutation.isPending}
+                  className="bg-[#D4A843] text-white hover:bg-[#b58d33]"
+                  data-testid="button-select-files"
+                >
+                  <FileSpreadsheet className="mr-2 h-4 w-4" /> 
+                  {uploadMutation.isPending ? "Uploading..." : "Select Files"}
                 </Button>
+              </CardContent>
+            </Card>
+
+            {uploadResult && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`p-4 rounded-lg border ${
+                  uploadResult.error 
+                    ? "bg-red-50 border-red-200" 
+                    : "bg-green-50 border-green-200"
+                }`}
+              >
+                {uploadResult.error ? (
+                  <div className="flex items-center gap-2 text-red-700">
+                    <X className="h-5 w-5" /> {uploadResult.error}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-green-700 font-bold">
+                      <Check className="h-5 w-5" /> {uploadResult.message}
+                    </div>
+                    <div className="text-sm text-green-800 space-y-1">
+                      <div>Processed <span className="font-medium">{uploadResult.totalRows}</span> rows total</div>
+                      <div className="flex gap-4">
+                        <span><span className="font-medium">{uploadResult.added}</span> added</span>
+                        <span><span className="font-medium">{uploadResult.skipped}</span> skipped</span>
+                        {uploadResult.duplicates > 0 && (
+                          <span><span className="font-medium">{uploadResult.duplicates}</span> duplicates</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            <Card className="border-gray-200">
+              <CardHeader>
+                <CardTitle className="text-lg">Expected File Format</CardTitle>
+                <CardDescription>Your CSV or Excel file should have these columns:</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                  <div className="bg-gray-50 p-2 rounded"><strong>Name</strong> (required)</div>
+                  <div className="bg-gray-50 p-2 rounded"><strong>School</strong> (required)</div>
+                  <div className="bg-gray-50 p-2 rounded">Position</div>
+                  <div className="bg-gray-50 p-2 rounded">Division</div>
+                  <div className="bg-gray-50 p-2 rounded">Conference</div>
+                  <div className="bg-gray-50 p-2 rounded">Email</div>
+                  <div className="bg-gray-50 p-2 rounded">Phone</div>
+                  <div className="bg-gray-50 p-2 rounded">Twitter</div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
