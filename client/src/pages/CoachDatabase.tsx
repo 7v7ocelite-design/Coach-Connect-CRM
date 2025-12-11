@@ -15,7 +15,6 @@ import {
   Lock,
   Pencil
 } from "lucide-react";
-import { MOCK_COACHES } from "@/lib/mockData";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
 import {
@@ -28,15 +27,45 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type Coach } from "@shared/schema";
 
 export default function CoachDatabase() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [editCoach, setEditCoach] = useState<any>(null);
+  const [editCoach, setEditCoach] = useState<Coach | null>(null);
+  const queryClient = useQueryClient();
 
-  const filteredCoaches = MOCK_COACHES.filter(coach => 
-    coach.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    coach.school.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const { data: coaches = [], isLoading } = useQuery<Coach[]>({
+    queryKey: ['/api/coaches', searchTerm],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (searchTerm) params.append('search', searchTerm);
+      const res = await fetch(`/api/coaches?${params}`);
+      if (!res.ok) throw new Error('Failed to fetch coaches');
+      return res.json();
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Coach> }) => {
+      const res = await fetch(`/api/coaches/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update coach');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/coaches'] });
+    },
+  });
+
+  const handleSaveEdit = (data: { email: string; phone: string }) => {
+    if (!editCoach) return;
+    updateMutation.mutate({ id: editCoach.id, data });
+    setEditCoach(null);
+  };
 
   return (
     <Layout>
@@ -68,11 +97,17 @@ export default function CoachDatabase() {
         </div>
 
         {/* Coach Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCoaches.map((coach, index) => (
-            <CoachCard key={coach.id} coach={coach} index={index} onEdit={() => setEditCoach(coach)} />
-          ))}
-        </div>
+        {isLoading ? (
+          <div className="text-center py-12 text-muted-foreground">Loading coaches...</div>
+        ) : coaches.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">No coaches found</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {coaches.map((coach, index) => (
+              <CoachCard key={coach.id} coach={coach} index={index} onEdit={() => setEditCoach(coach)} />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Edit Modal */}
@@ -81,24 +116,33 @@ export default function CoachDatabase() {
           <DialogHeader>
             <DialogTitle>Edit Coach Details</DialogTitle>
             <DialogDescription>
-              Update contact information manually. Changes are saved locally.
+              Update contact information manually. Changes are saved to database.
             </DialogDescription>
           </DialogHeader>
           {editCoach && (
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="email" className="text-right">Email</Label>
-                <Input id="email" defaultValue={editCoach.email || ""} className="col-span-3" />
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              handleSaveEdit({
+                email: formData.get('email') as string,
+                phone: formData.get('phone') as string,
+              });
+            }}>
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="email" className="text-right">Email</Label>
+                  <Input id="email" name="email" defaultValue={editCoach.email || ""} className="col-span-3" data-testid="input-edit-email" />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="phone" className="text-right">Phone</Label>
+                  <Input id="phone" name="phone" defaultValue={editCoach.phone || ""} className="col-span-3" data-testid="input-edit-phone" />
+                </div>
               </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="phone" className="text-right">Phone</Label>
-                <Input id="phone" defaultValue={editCoach.phone || ""} className="col-span-3" />
-              </div>
-            </div>
+              <DialogFooter>
+                <Button type="submit" data-testid="button-save-coach">Save changes</Button>
+              </DialogFooter>
+            </form>
           )}
-          <DialogFooter>
-            <Button type="submit" onClick={() => setEditCoach(null)}>Save changes</Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </Layout>
@@ -148,11 +192,11 @@ function CoachCard({ coach, index, onEdit }: any) {
               variant="outline" 
               className={cn(
                 "w-full justify-start h-10 border-border",
-                !coach.is_premium && "opacity-70 bg-secondary/20"
+                !coach.isPremium && "opacity-70 bg-secondary/20"
               )}
-              disabled={!coach.is_premium}
+              disabled={!coach.isPremium}
             >
-              {coach.is_premium ? (
+              {coach.isPremium ? (
                 <>
                   <Phone className="mr-3 h-4 w-4 text-emerald-600" />
                   <span>{coach.phone}</span>

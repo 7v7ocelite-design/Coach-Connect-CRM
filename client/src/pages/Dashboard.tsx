@@ -13,11 +13,29 @@ import {
   TrendingUp,
   AlertCircle
 } from "lucide-react";
-import { MOCK_COACHES, STATS, MOCK_CHANGES } from "@/lib/mockData";
 import { motion } from "framer-motion";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+import { useQuery } from "@tanstack/react-query";
+import { type CoachingChange } from "@shared/schema";
 
 export default function Dashboard() {
+  const { data: stats } = useQuery({
+    queryKey: ['/api/stats'],
+    queryFn: async () => {
+      const res = await fetch('/api/stats');
+      if (!res.ok) throw new Error('Failed to fetch stats');
+      return res.json();
+    },
+  });
+
+  const { data: coachingChanges = [] } = useQuery<CoachingChange[]>({
+    queryKey: ['/api/coaching-changes'],
+    queryFn: async () => {
+      const res = await fetch('/api/coaching-changes');
+      if (!res.ok) throw new Error('Failed to fetch coaching changes');
+      return res.json();
+    },
+  });
   const container = {
     hidden: { opacity: 0 },
     show: {
@@ -70,28 +88,28 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatsCard 
             title="Total Coaches" 
-            value={STATS.totalCoaches} 
+            value={stats?.totalCoaches || 0} 
             icon={Users} 
             trend="+12 this week" 
             delay={0}
           />
           <StatsCard 
             title="High Priority" 
-            value={STATS.highPriority} 
+            value={stats?.highPriority || 0} 
             icon={Star} 
             trend="Active Hiring" 
             delay={0.1}
           />
           <StatsCard 
             title="Direct Emails" 
-            value={STATS.withEmail} 
+            value={stats?.withEmail || 0} 
             icon={Mail} 
-            trend="67% Coverage" 
+            trend={`${Math.round(((stats?.withEmail || 0) / (stats?.totalCoaches || 1)) * 100)}% Coverage`}
             delay={0.2}
           />
           <StatsCard 
             title="Premium Contacts" 
-            value={STATS.withPhone} 
+            value={stats?.withPhone || 0} 
             icon={Phone} 
             trend="Mobile Available" 
             delay={0.3}
@@ -172,15 +190,15 @@ export default function Dashboard() {
             <Button variant="link" className="text-primary hover:text-primary/80">View All Updates <ArrowUpRight className="ml-1 h-4 w-4" /></Button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {MOCK_CHANGES.map((change, i) => (
-              <Card key={i} className="shadow-sm border-l-4 border-l-primary hover:shadow-md transition-all">
+            {coachingChanges.slice(0, 3).map((change) => (
+              <Card key={change.id} className="shadow-sm border-l-4 border-l-primary hover:shadow-md transition-all">
                 <CardContent className="pt-6">
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-bold text-lg">{change.school}</h3>
                       <p className="text-sm text-muted-foreground">{change.status}</p>
                     </div>
-                    <Badge variant="secondary">{change.date}</Badge>
+                    <Badge variant="secondary">{new Date(change.fireDate).toLocaleDateString()}</Badge>
                   </div>
                   <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
                     <Timer className="h-4 w-4" />
