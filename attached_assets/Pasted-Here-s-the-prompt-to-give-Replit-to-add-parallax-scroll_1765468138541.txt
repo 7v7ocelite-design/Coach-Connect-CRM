@@ -1,0 +1,99 @@
+Here's the prompt to give Replit to add parallax scrolling with football recruiting elements:
+
+Copy this prompt:
+Add immersive parallax scrolling effects with college football recruiting-themed floating elements throughout the page. Keep the current "FB PIPELINE" branding and gold (#D4A843) accent color.
+
+PARALLAX LAYERS & ELEMENTS:
+
+BACKGROUND LAYER (slowest scroll, 0.3x speed):
+- Faded football field yard lines pattern
+- Stadium lights with subtle glow/bloom effect
+- Dark gradient overlay for readability
+
+FLOATING ELEMENTS LAYER (medium scroll, 0.5x speed):
+These elements float and drift as user scrolls, scattered throughout sections:
+- 🏈 Footballs (various sizes, slight rotation on scroll)
+- ⭐ Gold recruit ranking stars (5-star, 4-star clusters)
+- 📋 Clipboards/playbooks with X's and O's diagrams
+- 🎬 Film reel icons (game tape)
+- 📍 Map pins (representing schools/locations)
+- ✉️ Offer letter envelopes
+- 🏆 Championship rings
+- ⏱️ Stopwatches (40-yard dash time)
+- 📅 Calendar icons (signing day, portal windows)
+- 🎯 Target/bullseye icons (recruitment targets)
+
+SECTION TRANSITIONS:
+As user scrolls between sections, create smooth reveals:
+
+SECTION 1 - HERO (current):
+"YOUR PATH TO THE ROSTER STARTS HERE"
+- Footballs float up from bottom
+- Stars twinkle/pulse animation
+- Coaches Corner image has subtle float effect
+
+SECTION 2 - HOW IT WORKS (scroll reveal):
+"FROM UNKNOWN TO UNSIGNED TO UNSTOPPABLE"
+3 steps with icons that slide in from alternating sides:
+1. "Build Your Profile" - clipboard icon parallax
+2. "Connect with Coaches" - whistle + headset icons floating
+3. "Track Your Recruitment" - calendar + stopwatch parallax
+Background: Faded depth chart graphic
+
+SECTION 3 - COACH DATABASE PREVIEW:
+"500+ COACHES. ONE SEARCH."
+- Coach cards that tilt/shift on scroll (3D parallax)
+- Division badges (FBS, FCS, D2) floating behind cards
+- Twitter bird icons scattered (coach contact method)
+- Search bar with floating magnifying glass
+
+SECTION 4 - TRANSFER PORTAL COUNTDOWN:
+"THE PORTAL WAITS FOR NO ONE"
+- Large countdown timer to January 2-16 window
+- Calendar pages flying/floating effect
+- Clock hands spinning slowly
+- Door/portal graphic that opens on scroll
+- Red "CLOSED" or Green "OPEN" status badge
+
+SECTION 5 - ROSTER OPPORTUNITIES:
+"FIND YOUR FIT"
+- School helmet silhouettes floating at different depths
+- State map outlines with glowing pins
+- Position icons (WR, RB, QB) as floating badges
+- Depth chart graphic parallax in background
+
+SECTION 6 - STRATEGY/VALUE PROPS:
+"RECRUIT LIKE AN AGENT"
+4 cards with parallax lift:
+- "Know Your Market Value" - dollar signs, contract icon
+- "Target Recruiting Deficits" - target icon, chart
+- "Follow Draft Departures" - NFL shield, arrow up
+- "Leverage Coaching Changes" - whistle, swap arrows
+
+SECTION 7 - SOCIAL PROOF/TESTIMONIALS:
+"ATHLETES WHO FOUND THEIR ROSTER"
+- Floating quote bubbles
+- Star ratings parallax
+- Success story cards with tilt effect
+
+SECTION 8 - CTA FOOTER:
+"YOUR ROSTER SPOT IS WAITING"
+- All floating elements converge toward CTA button
+- Final football lands in center
+- "Build Your Free Profile" button with glow pulse
+
+TECHNICAL SPECS:
+- Use CSS transforms for performance (translateY, translateZ)
+- Elements should have varying z-index for depth
+- Subtle blur on far background elements
+- Mobile: Reduce parallax intensity, keep floating elements
+- Add subtle grain/noise texture overlay for premium feel
+- Gold accent (#D4A843) for interactive elements
+- Dark background (#0f0f0f or #1a1a1a)
+
+ANIMATIONS:
+- Floating elements: gentle bob/drift (CSS keyframes)
+- Scroll-triggered reveals: fade up + slide
+- Hover on cards: lift + shadow increase
+- Stars: subtle twinkle/pulse
+- Footballs: slight rotation on scroll
