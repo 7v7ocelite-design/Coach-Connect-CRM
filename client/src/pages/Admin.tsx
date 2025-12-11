@@ -60,7 +60,7 @@ export default function Admin() {
                 </div>
                 <h3 className="text-xl font-bold">Smart Bulk Upload</h3>
                 <p className="text-muted-foreground max-w-sm mt-2 mb-8">
-                  Drag and drop Excel or CSV files here. The system will automatically deduplicate coaches based on name and school.
+                  Drag and drop Excel, CSV, or PDF files here. The system will automatically parse and deduplicate coaches based on name and school.
                 </p>
                 <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
                   <FileSpreadsheet className="mr-2 h-4 w-4" /> Select Files
