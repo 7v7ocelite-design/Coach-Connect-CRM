@@ -1,0 +1,151 @@
+Here is the refined, "Master Prompt" that resolves the conflict between your design requests (removing the dark mode text you accidentally pasted at the end) and integrates the new AI Researcher, Smart Upload, and Edit features you requested.
+
+This is ready to be dropped into the Replit Agent to generate your complete "Gold Standard" application.
+
+Replit AI Agent Master Prompt
+Project Title: Coaches Portal - The "Gold Standard" Recruiting Platform
+
+Goal: Build a full-stack Flask application with a clean, opulent, white-and-gold aesthetic. The app acts as a premium CRM and intelligence hub for high school/college football players to find roster spots ("Zillow for Roster Spots").
+
+1. Design System & Aesthetic
+
+Theme: "Clean Opulence." High-end, minimalist, and expensive-looking.
+
+Color Palette:
+
+Background: #FFFFFF (Pure White) or #FAFAFA (Very soft off-white).
+
+Text: #0f172a (Deep Navy/Charcoal) for readability; #64748b (Slate) for secondary text.
+
+Primary Accent: #D4AF37 (Metallic Gold) for buttons, active states, borders, and key highlights.
+
+Secondary Accent: #F1F5F9 (Light Grey-Blue) for card backgrounds/hovers.
+
+Typography:
+
+Headings: 'Bebas Neue' (Condensed). Render in Dark Navy or a Gold Gradient for major titles.
+
+Body: 'Outfit' or 'Inter' (Clean, modern sans-serif).
+
+Visual FX:
+
+Shadows: Soft, diffused shadows (box-shadow: 0 4px 20px rgba(0,0,0,0.05)) to make white cards "float".
+
+Borders: Thin, subtle gold borders (1px solid #E5E7EB normally, becoming #D4AF37 on hover).
+
+2. Core Features & Pages
+
+A. Dashboard (The Executive Summary)
+
+Stats Grid: 4 clean white cards with gold icons: "Total Coaches," "High Priority," "With Email," and "With Phone (Premium)."
+
+
+Portal Widget: A minimalist circular progress ring tracking the January 2–16, 2026 window.
+
+Visual: White ring background, Gold progress fill.
+
+Division Breakdown: A sleek horizontal bar chart (Gold bars for FBS, Silver for FCS, etc.).
+
+B. Coach Database (The "Luxury Listing" View)
+
+Search & Filter: A clean, white floating bar to filter by Division, Position, and Priority.
+
+The Coach Card:
+
+Display: School Name (Bold Navy), Division (Gold Badge), Position, and Contact buttons (Email/Twitter).
+
+Premium Feature: Blur the "Phone Number" or replace with a Gold "🔒 Premium" badge if is_premium is False.
+
+Edit Functionality: Add a small "Edit" (Pencil Icon) button to every card. This opens a modal to manually update email, phone, or notes.
+
+C. Transfer Portal Intel
+
+
+Status Banner: Displays "Window Open" (Green/Gold) or "Window Closed" (Grey) based on the current date relative to Jan 2–16, 2026.
+
+
+Coaching Changes: Cards tracking the "30-day window" that triggers when a coach is fired.
+
+Rules Section: Reference cards explaining:
+
+
+Main Window: Jan 2–16.
+
+
+Grad Transfers: Can enter any time.
+
+
+Post-Season: 5-day extension for Championship teams.
+
+D. Roster Opportunities
+
+Needs Grid: Cards showing schools with specific deficits (e.g., "LSU: Needs DBs due to Draft").
+
+Strategy Section: "Agent Tips" cards populated with insights:
+
+
+Target Recruiting Deficits.
+
+
+Follow the NFL Draft Early Entries.
+
+
+Leverage Coaching Changes.
+
+E. Admin Panel (The Workstation)
+
+Smart Bulk Upload: A drag-and-drop zone for Excel/CSV files.
+
+Logic: When parsing, check if a coach (by Email or Name+School) already exists. If yes, update their record. If no, create a new record.
+
+AI Research Agent Tab: (See Section 5).
+
+3. Tech Stack & Backend Requirements
+
+Language: Python (Flask).
+
+Database: SQLite (SQLAlchemy).
+
+Models:
+
+Coach: id, school, division, position, email, phone, twitter, priority, is_premium, notes.
+
+CoachingChange: school, fire_date, window_end_date.
+
+SchoolNeed: school, position, notes.
+
+Libraries: pandas, openpyxl, googlesearch-python, beautifulsoup4.
+
+4. SPECIAL FEATURE: The "AI Research Agent" I need an automated background worker to find missing data.
+
+Backend Logic (researcher.py):
+
+Create a route/script that iterates through coaches with missing emails or phone numbers.
+
+Search Simulation: Use googlesearch-python to query: "{Coach Name} {School} football coach email contact".
+
+Extraction: Scrape the results to find email patterns (e.g., mailto: links) or Twitter handles.
+
+Queueing: Do not auto-save. Store findings in a "suggested_updates" temporary list or table.
+
+Frontend Interface:
+
+Add an "AI Researcher" tab in Admin.
+
+"Scan for Updates" Button: Triggers the background search.
+
+Approval Feed: A list of cards showing: "Found email for [Coach Name]: [Email]. Confidence: High."
+
+Actions: "Approve" (writes to DB) or "Reject".
+
+5. Implementation Steps for the Agent
+
+Scaffold: Set up Flask with static/ and templates/.
+
+Database: Initialize DB with the Smart Upload (deduplication) logic.
+
+Frontend: Build the "White & Gold" SPA dashboard with the stats, database grid, and edit modals.
+
+Research Agent: Implement the basic search script and the Admin UI to review findings.
+
+Logic: hardcode the Transfer Portal window dates (Jan 2, 2026) for the countdown widget.
