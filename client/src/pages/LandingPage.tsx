@@ -25,7 +25,7 @@ import {
   Mail,
   DoorOpen
 } from "lucide-react";
-import headsetImage from "@/assets/coaches-corner.jpg";
+import heroImage from "@assets/Gemini_Generated_Image_5hn15j5hn15j5hn1_1765685449411.png";
 import { motion, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -252,8 +252,8 @@ export default function LandingPage() {
               >
                 <div className="absolute -inset-4 bg-gradient-to-tr from-[#D4A843]/20 to-transparent rounded-full blur-3xl -z-10" />
                 <img 
-                  src={headsetImage} 
-                  alt="Coaches Corner Headset" 
+                  src={heroImage} 
+                  alt="Scouting desk with laptop, stopwatch, whistle and scouting notes" 
                   className="w-full max-w-xl mx-auto rounded-2xl shadow-2xl border border-white relative z-10 hover:scale-[1.02] transition-transform duration-500"
                 />
                 
