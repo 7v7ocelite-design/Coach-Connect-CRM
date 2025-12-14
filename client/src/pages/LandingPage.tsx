@@ -402,16 +402,6 @@ export default function LandingPage() {
         </ParallaxFloatingItem>
 
         <div className="container mx-auto px-6 text-center relative z-10">
-          <motion.div
-             initial={{ scale: 0.8, opacity: 0 }}
-             whileInView={{ scale: 1, opacity: 1 }}
-             viewport={{ once: true }}
-             className="inline-flex items-center gap-2 mb-6 bg-red-50 border border-red-200 px-4 py-2 rounded-full"
-          >
-             <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-             <span className="text-red-600 font-mono text-sm tracking-widest uppercase">Portal Status: Closed</span>
-          </motion.div>
-
           <h2 className="text-5xl md:text-8xl font-heading font-bold text-[#1a1a1a] mb-12">
             THE PORTAL WAITS <br />
             <span className="text-gray-300">FOR NO ONE</span>
