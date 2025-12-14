@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { MOCK_CHANGES } from "@/lib/mockData";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, differenceInDays } from "date-fns";
 
 interface NewsArticle {
   Title: string;
@@ -27,6 +27,13 @@ interface NewsArticle {
 }
 
 export default function Intel() {
+  const portalOpenDate = new Date("2026-01-02");
+  const portalCloseDate = new Date("2026-01-15");
+  const today = new Date();
+  const daysUntilOpen = differenceInDays(portalOpenDate, today);
+  const isPortalOpen = today >= portalOpenDate && today <= portalCloseDate;
+  const isPortalClosed = today > portalCloseDate;
+
   const { data: newsData, isLoading: newsLoading, refetch: refetchNews, dataUpdatedAt } = useQuery<NewsArticle[] | { news: NewsArticle[], message?: string }>({
     queryKey: ["portal-news"],
     queryFn: async () => {
@@ -69,8 +76,12 @@ export default function Intel() {
             </p>
           </div>
           <div className="text-right hidden md:block">
-            <div className="text-3xl font-heading font-bold text-primary">15 DAYS</div>
-            <div className="text-xs uppercase tracking-widest text-muted-foreground">Duration</div>
+            <div className="text-3xl font-heading font-bold text-primary">
+              {isPortalOpen ? "OPEN" : isPortalClosed ? "CLOSED" : `${daysUntilOpen} DAYS`}
+            </div>
+            <div className="text-xs uppercase tracking-widest text-muted-foreground">
+              {isPortalOpen ? "Portal Active" : isPortalClosed ? "Window Ended" : "Until Opening"}
+            </div>
           </div>
         </div>
 
