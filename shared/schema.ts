@@ -1,11 +1,20 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, integer, timestamp } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  varchar,
+  boolean,
+  integer,
+  timestamp,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // Users table with Stripe subscription fields
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
   name: text("name"),
   stripeCustomerId: text("stripe_customer_id"),
@@ -25,7 +34,9 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
 export const coaches = pgTable("coaches", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   school: text("school").notNull(),
   division: text("division").notNull(), // FBS, FCS, D2, D3
@@ -54,7 +65,9 @@ export type Coach = typeof coaches.$inferSelect;
 
 // Schema for coaching changes (portal windows)
 export const coachingChanges = pgTable("coaching_changes", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
   school: text("school").notNull(),
   fireDate: timestamp("fire_date").notNull(),
   windowEndDate: timestamp("window_end_date").notNull(),
@@ -63,7 +76,9 @@ export const coachingChanges = pgTable("coaching_changes", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertCoachingChangeSchema = createInsertSchema(coachingChanges).omit({
+export const insertCoachingChangeSchema = createInsertSchema(
+  coachingChanges,
+).omit({
   id: true,
   createdAt: true,
 });
@@ -73,7 +88,9 @@ export type CoachingChange = typeof coachingChanges.$inferSelect;
 
 // Schema for roster opportunities
 export const rosterOpportunities = pgTable("roster_opportunities", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
   school: text("school").notNull(),
   position: text("position").notNull(),
   count: integer("count").default(1),
@@ -81,10 +98,34 @@ export const rosterOpportunities = pgTable("roster_opportunities", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertRosterOpportunitySchema = createInsertSchema(rosterOpportunities).omit({
+export const insertRosterOpportunitySchema = createInsertSchema(
+  rosterOpportunities,
+).omit({
   id: true,
   createdAt: true,
 });
 
-export type InsertRosterOpportunity = z.infer<typeof insertRosterOpportunitySchema>;
+export type InsertRosterOpportunity = z.infer<
+  typeof insertRosterOpportunitySchema
+>;
 export type RosterOpportunity = typeof rosterOpportunities.$inferSelect;
+
+// Messages table for admin to user communication
+export const messages = pgTable("messages", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  from: text("from").notNull(), // admin email
+  to: text("to"), // user email or "all"
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  sentAt: timestamp("sent_at").defaultNow(),
+  read: boolean("read").default(false),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  sentAt: true,
+});
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;
