@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, type InsertCoach } from "@shared/schema";
@@ -10,6 +10,7 @@ import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClie
 import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
 import { sportsDataService } from "./sportsdata-service";
 import * as cheerio from "cheerio";
+import crypto from "crypto";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -18,10 +19,86 @@ const anthropic = new Anthropic({
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
+// Hash password with SHA-256
+function hashPassword(password: string): string {
+  return crypto.createHash('sha256').update(password).digest('hex');
+}
+
+// Admin authentication middleware
+function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.session?.isAdmin) {
+    next();
+  } else {
+    res.status(401).json({ error: "Admin authentication required" });
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // ===== ADMIN AUTH ROUTES =====
+  
+  // Check admin session status
+  app.get("/api/admin/check", (req, res) => {
+    res.json({ 
+      isAdmin: req.session?.isAdmin || false,
+      adminId: req.session?.adminId || null
+    });
+  });
+  
+  // Admin login
+  app.post("/api/admin/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ error: "Email and password are required" });
+      }
+      
+      const admin = await storage.getAdminByEmail(email);
+      if (!admin) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      
+      const hashedPassword = hashPassword(password);
+      if (admin.password !== hashedPassword) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      
+      req.session.adminId = admin.id;
+      req.session.isAdmin = true;
+      
+      res.json({ success: true, message: "Logged in successfully" });
+    } catch (error) {
+      console.error("Admin login error:", error);
+      res.status(500).json({ error: "Login failed" });
+    }
+  });
+  
+  // Admin logout
+  app.post("/api/admin/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      res.json({ success: true, message: "Logged out successfully" });
+    });
+  });
+  
+  // Initialize admin account (run once on startup)
+  (async () => {
+    try {
+      const adminEmail = "info@ocelitefootball";
+      const adminPassword = "AuraQuest2023!";
+      const hashedPassword = hashPassword(adminPassword);
+      await storage.createOrUpdateAdmin(adminEmail, hashedPassword);
+      console.log("Admin account initialized");
+    } catch (error) {
+      console.error("Failed to initialize admin account:", error);
+    }
+  })();
   
   // ===== CHAT ENDPOINT =====
   
@@ -95,8 +172,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // Create new coach
-  app.post("/api/coaches", async (req, res) => {
+  // Create new coach (admin only)
+  app.post("/api/coaches", requireAdmin, async (req, res) => {
     try {
       const validatedData = insertCoachSchema.parse(req.body);
       const coach = await storage.createCoach(validatedData);
@@ -107,8 +184,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // Update coach
-  app.patch("/api/coaches/:id", async (req, res) => {
+  // Update coach (admin only)
+  app.patch("/api/coaches/:id", requireAdmin, async (req, res) => {
     try {
       const coach = await storage.updateCoach(req.params.id, req.body);
       if (!coach) {
@@ -121,8 +198,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // Delete coach
-  app.delete("/api/coaches/:id", async (req, res) => {
+  // Delete coach (admin only)
+  app.delete("/api/coaches/:id", requireAdmin, async (req, res) => {
     try {
       const deleted = await storage.deleteCoach(req.params.id);
       if (!deleted) {
@@ -199,9 +276,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // ===== FILE UPLOAD ENDPOINT =====
+  // ===== FILE UPLOAD ENDPOINT (admin only) =====
   
-  app.post("/api/upload", upload.single("file"), async (req, res) => {
+  app.post("/api/upload", requireAdmin, upload.single("file"), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -875,11 +952,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // ===== GREEN BOOK SYNC ROUTES =====
+  // ===== GREEN BOOK SYNC ROUTES (admin only) =====
 
   const ALLOWED_GREENBOOK_HOSTS = ['directory.footballgreenbook.com', 'www.footballgreenbook.com', 'footballgreenbook.com'];
 
-  app.post('/api/greenbook/sync-school', async (req, res) => {
+  app.post('/api/greenbook/sync-school', requireAdmin, async (req, res) => {
     try {
       const { url } = req.body;
       

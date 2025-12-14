@@ -41,6 +41,10 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUserStripeInfo(userId: string, stripeInfo: { stripeCustomerId?: string; stripeSubscriptionId?: string | null }): Promise<User | undefined>;
   updateUserSubscription(userId: string, subscriptionData: { stripeSubscriptionId?: string | null; subscriptionStatus?: string; subscriptionPriceId?: string | null; subscriptionCurrentPeriodEnd?: Date | null }): Promise<User | undefined>;
+  
+  // Admin operations
+  createOrUpdateAdmin(email: string, hashedPassword: string): Promise<User>;
+  getAdminByEmail(email: string): Promise<User | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -167,6 +171,33 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, userId))
       .returning();
     return result[0];
+  }
+
+  async createOrUpdateAdmin(email: string, hashedPassword: string): Promise<User> {
+    const existing = await this.getUserByEmail(email);
+    if (existing) {
+      const result = await this.db
+        .update(users)
+        .set({ password: hashedPassword, isAdmin: true })
+        .where(eq(users.id, existing.id))
+        .returning();
+      return result[0];
+    }
+    const result = await this.db.insert(users).values({
+      email,
+      password: hashedPassword,
+      isAdmin: true,
+    }).returning();
+    return result[0];
+  }
+
+  async getAdminByEmail(email: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.email, email));
+    const user = result[0];
+    if (user && user.isAdmin) {
+      return user;
+    }
+    return undefined;
   }
 
   // Stripe data queries from stripe schema

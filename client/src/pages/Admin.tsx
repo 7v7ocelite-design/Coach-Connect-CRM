@@ -1,5 +1,5 @@
-
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useLocation } from "wouter";
 import Layout from "@/components/Layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,14 +16,49 @@ import {
   Database,
   RefreshCw,
   Globe,
-  Activity
+  Activity,
+  LogOut
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 
 export default function Admin() {
+  const [, setLocation] = useLocation();
+  
+  const { data: authStatus, isLoading: authLoading } = useQuery({
+    queryKey: ["/api/admin/check"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/check", { credentials: "include" });
+      return res.json();
+    },
+  });
+
+  useEffect(() => {
+    if (!authLoading && !authStatus?.isAdmin) {
+      setLocation("/admin/login");
+    }
+  }, [authStatus, authLoading, setLocation]);
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/logout", { method: "POST", credentials: "include" });
+    setLocation("/admin/login");
+  };
+
+  if (authLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader2 className="h-8 w-8 animate-spin text-[#D4A843]" />
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!authStatus?.isAdmin) {
+    return null;
+  }
   const [isScanning, setIsScanning] = useState(false);
   const [foundLeads, setFoundLeads] = useState<any[]>([]);
   const [syncUrl, setSyncUrl] = useState("");
@@ -40,6 +75,7 @@ export default function Admin() {
       const res = await fetch("/api/upload", {
         method: "POST",
         body: formData,
+        credentials: 'include'
       });
       if (!res.ok) throw new Error("Upload failed");
       return res.json();
@@ -87,7 +123,8 @@ export default function Admin() {
       const response = await fetch('/api/greenbook/sync-school', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: syncUrl })
+        body: JSON.stringify({ url: syncUrl }),
+        credentials: 'include'
       });
       
       const data = await response.json();
@@ -119,9 +156,19 @@ export default function Admin() {
   return (
     <Layout>
       <div className="max-w-4xl mx-auto space-y-8">
-        <div>
-          <h1 className="text-4xl font-heading font-bold text-[#1a1a1a]">Admin Workstation</h1>
-          <p className="text-muted-foreground">Manage data integrity and run AI automation agents.</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-4xl font-heading font-bold text-[#1a1a1a]">Admin Workstation</h1>
+            <p className="text-muted-foreground">Manage data integrity and run AI automation agents.</p>
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={handleLogout}
+            className="border-gray-300 text-gray-600 hover:bg-gray-100"
+            data-testid="button-admin-logout"
+          >
+            <LogOut className="mr-2 h-4 w-4" /> Sign Out
+          </Button>
         </div>
 
         <Tabs defaultValue="sync" className="w-full">

@@ -1,13 +1,22 @@
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
+import crypto from "crypto";
 
 const app = express();
 const httpServer = createServer(app);
+
+declare module "express-session" {
+  interface SessionData {
+    adminId?: string;
+    isAdmin?: boolean;
+  }
+}
 
 declare module "http" {
   interface IncomingMessage {
@@ -109,6 +118,18 @@ async function initStripe() {
   );
 
   app.use(express.urlencoded({ extended: false }));
+
+  // Session middleware for admin authentication
+  app.use(session({
+    secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: process.env.NODE_ENV === 'production',
+      httpOnly: true,
+      maxAge: 24 * 60 * 60 * 1000 // 24 hours
+    }
+  }));
 
   app.use((req, res, next) => {
     const start = Date.now();
