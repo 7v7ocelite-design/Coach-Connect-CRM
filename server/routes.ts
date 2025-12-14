@@ -8,6 +8,7 @@ import * as XLSX from "xlsx";
 import Anthropic from "@anthropic-ai/sdk";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
+import { sportsDataService } from "./sportsdata-service";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -455,6 +456,70 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     } catch (error) {
       console.error("Error fetching products:", error);
       res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  // ===== SPORTSDATA API ROUTES =====
+
+  app.get('/api/roster-analysis/:teamId', async (req, res) => {
+    try {
+      const { teamId } = req.params;
+      const roster = await sportsDataService.getTeamRoster(teamId);
+
+      const analysis: any = {
+        totalPlayers: roster.length,
+        byPosition: {},
+        transfers: roster.filter((p: any) => p.IsTransfer),
+        byClass: {}
+      };
+
+      roster.forEach((player: any) => {
+        analysis.byPosition[player.Position] = (analysis.byPosition[player.Position] || 0) + 1;
+        analysis.byClass[player.Class] = (analysis.byClass[player.Class] || 0) + 1;
+      });
+
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error fetching roster analysis:", error);
+      res.status(500).json({ error: "Failed to fetch roster analysis" });
+    }
+  });
+
+  app.get('/api/portal-news', async (req, res) => {
+    try {
+      const allNews = await sportsDataService.getNews();
+
+      const portalNews = allNews.filter((article: any) =>
+        article.Title?.toLowerCase().includes('transfer') ||
+        article.Title?.toLowerCase().includes('portal') ||
+        article.Content?.toLowerCase().includes('enters portal')
+      );
+
+      res.json(portalNews.slice(0, 20));
+    } catch (error) {
+      console.error("Error fetching portal news:", error);
+      res.status(500).json({ error: "Failed to fetch portal news" });
+    }
+  });
+
+  app.get('/api/team/:teamId/needs', async (req, res) => {
+    try {
+      const { teamId } = req.params;
+      const roster = await sportsDataService.getTeamRoster(teamId);
+
+      const positionCounts: Record<string, number> = {};
+      roster.forEach((p: any) => {
+        positionCounts[p.Position] = (positionCounts[p.Position] || 0) + 1;
+      });
+
+      const needs = Object.entries(positionCounts)
+        .filter(([pos, count]) => count < 3)
+        .map(([pos, count]) => ({ position: pos, currentCount: count, need: 3 - count }));
+
+      res.json({ teamId, roster: positionCounts, needs });
+    } catch (error) {
+      console.error("Error fetching team needs:", error);
+      res.status(500).json({ error: "Failed to fetch team needs" });
     }
   });
 
