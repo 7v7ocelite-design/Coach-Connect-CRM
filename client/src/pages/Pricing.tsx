@@ -3,38 +3,126 @@ import { useLocation } from "wouter";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Check, Star, Zap, Shield, Users, Database, TrendingUp } from "lucide-react";
+import { 
+  Check, 
+  Star, 
+  Zap, 
+  Shield, 
+  Users, 
+  Database, 
+  TrendingUp, 
+  MessageCircle,
+  FileText,
+  Clock,
+  Mail
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ChatWidget from "@/components/ChatWidget";
 
-const WEEKLY_PRICE_ID = "price_1Se59lIYPjVdWRWCgmdLZyhk";
+const PLUS_PRICE_ID = "price_1Se59lIYPjVdWRWCgmdLZyhk";
+const PRO_PRICE_ID = "price_pro_placeholder";
+
+interface PlanFeature {
+  text: string;
+  included: boolean;
+}
+
+interface PricingPlan {
+  id: string;
+  name: string;
+  tagline: string;
+  price: string;
+  period: string;
+  priceId?: string;
+  popular?: boolean;
+  features: PlanFeature[];
+  buttonText: string;
+  buttonVariant: "default" | "outline" | "secondary";
+}
+
+const plans: PricingPlan[] = [
+  {
+    id: "free",
+    name: "Free",
+    tagline: "Get Started",
+    price: "$0",
+    period: "/week",
+    features: [
+      { text: "Limited coach database access (no contact info)", included: true },
+      { text: "See total coaches by division (FBS, FCS, etc.)", included: true },
+      { text: "Weekly newsletter with recruiting tips", included: true },
+      { text: "Full coach contacts", included: false },
+      { text: "Transfer Portal Intel", included: false },
+      { text: "AI Recruiting Assistant", included: false },
+    ],
+    buttonText: "Sign up free",
+    buttonVariant: "outline",
+  },
+  {
+    id: "plus",
+    name: "Pipeline Plus",
+    tagline: "Unlock the Database",
+    price: "$8.99",
+    period: "/week",
+    priceId: PLUS_PRICE_ID,
+    popular: true,
+    features: [
+      { text: "1,600+ verified coach contacts (names + emails)", included: true },
+      { text: "Transfer Portal Intel", included: true },
+      { text: "Roster Opportunity Tracking", included: true },
+      { text: "AI Recruiting Assistant", included: true },
+      { text: "Priority Support", included: true },
+      { text: "Weekly Updates", included: true },
+    ],
+    buttonText: "Start Now – $8.99/week",
+    buttonVariant: "default",
+  },
+  {
+    id: "pro",
+    name: "Pipeline Pro",
+    tagline: "White-Glove Support",
+    price: "$19.99",
+    period: "/week",
+    priceId: PRO_PRICE_ID,
+    features: [
+      { text: "Everything in Plus, plus:", included: true },
+      { text: "Live Agent Recruiting Guidance (chat/email)", included: true },
+      { text: "Custom Opportunity Reports (by school + position)", included: true },
+      { text: "One-on-One Portal Strategy Feedback", included: true },
+      { text: "24hr Fast-Track Support", included: true },
+    ],
+    buttonText: "Upgrade to Pro",
+    buttonVariant: "secondary",
+  },
+];
 
 export default function Pricing() {
-  const [email, setEmail] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState<string | null>(null);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const handleSubscribe = async () => {
-    if (!email) {
+  const handlePlanSelect = async (plan: PricingPlan) => {
+    if (plan.id === "free") {
+      setLocation("/dashboard");
+      return;
+    }
+
+    if (!plan.priceId || plan.priceId === PRO_PRICE_ID) {
       toast({
-        title: "Email Required",
-        description: "Please enter your email to continue.",
-        variant: "destructive",
+        title: "Coming Soon",
+        description: "Pipeline Pro is launching soon! Contact us for early access.",
       });
       return;
     }
 
-    setIsLoading(true);
+    setIsLoading(plan.id);
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
-          email, 
-          priceId: WEEKLY_PRICE_ID 
+          priceId: plan.priceId 
         }),
       });
 
@@ -52,25 +140,16 @@ export default function Pricing() {
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      setIsLoading(null);
     }
   };
 
-  const features = [
-    { icon: Database, text: "Full Coach Database Access", description: "1,600+ verified coach contacts" },
-    { icon: TrendingUp, text: "Transfer Portal Intel", description: "Real-time portal updates and analysis" },
-    { icon: Users, text: "Roster Opportunity Tracking", description: "Know which teams need your position" },
-    { icon: Zap, text: "AI Recruiting Assistant", description: "Get instant answers to recruiting questions" },
-    { icon: Shield, text: "Priority Support", description: "Direct help when you need it" },
-    { icon: Star, text: "Weekly Updates", description: "Fresh intel delivered every week" },
-  ];
-
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto py-12 px-4">
+      <div className="max-w-6xl mx-auto py-12 px-4">
         <div className="text-center mb-12">
           <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 px-4 py-1 mb-4">
-            Limited Time Offer
+            Choose Your Plan
           </Badge>
           <h1 className="text-5xl font-heading font-bold mb-4">
             Get Your <span className="text-primary">Roster Spot</span>
@@ -80,124 +159,161 @@ export default function Pricing() {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-8 items-start">
-          <Card className="border-2 border-primary shadow-luxury relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-primary text-white px-4 py-1 text-sm font-bold">
-              MOST POPULAR
-            </div>
-            <CardHeader className="pb-4">
-              <CardTitle className="text-2xl font-heading">CFB Pipeline Pro</CardTitle>
-              <CardDescription>Everything you need to get recruited</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="flex items-baseline gap-2">
-                <span className="text-5xl font-bold font-heading">$8.99</span>
-                <span className="text-muted-foreground">/week</span>
-              </div>
-              
-              <div className="space-y-3">
-                {features.map((feature, i) => (
-                  <div key={i} className="flex items-start gap-3">
-                    <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="h-4 w-4 text-primary" />
+        <div className="grid md:grid-cols-3 gap-6 mb-12">
+          {plans.map((plan) => (
+            <Card 
+              key={plan.id}
+              className={`relative overflow-hidden transition-all duration-300 hover:shadow-xl ${
+                plan.popular 
+                  ? "border-2 border-primary shadow-luxury scale-[1.02] md:scale-105" 
+                  : "border hover:border-primary/50"
+              }`}
+              data-testid={`card-plan-${plan.id}`}
+            >
+              {plan.popular && (
+                <div className="absolute top-0 left-0 right-0 bg-primary text-white text-center py-2 text-sm font-bold uppercase tracking-wider">
+                  Most Popular
+                </div>
+              )}
+              <CardHeader className={`pb-4 ${plan.popular ? "pt-12" : ""}`}>
+                <CardDescription className="text-primary font-medium uppercase tracking-wider text-xs">
+                  {plan.tagline}
+                </CardDescription>
+                <CardTitle className="text-2xl font-heading">{plan.name}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="flex items-baseline gap-1">
+                  <span className="text-5xl font-bold font-heading">{plan.price}</span>
+                  <span className="text-muted-foreground">{plan.period}</span>
+                </div>
+                
+                <div className="space-y-3 min-h-[280px]">
+                  {plan.features.map((feature, i) => (
+                    <div key={i} className="flex items-start gap-3">
+                      <div className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                        feature.included 
+                          ? "bg-primary/10 text-primary" 
+                          : "bg-muted text-muted-foreground"
+                      }`}>
+                        <Check className="h-3 w-3" />
+                      </div>
+                      <p className={`text-sm ${feature.included ? "" : "text-muted-foreground line-through"}`}>
+                        {feature.text}
+                      </p>
                     </div>
-                    <div>
-                      <p className="font-medium">{feature.text}</p>
-                      <p className="text-sm text-muted-foreground">{feature.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
 
-              <div className="space-y-3 pt-4 border-t">
-                <Input
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-12"
-                  data-testid="input-pricing-email"
-                />
                 <Button 
-                  className="w-full h-12 text-lg font-bold bg-primary hover:bg-primary/90"
-                  onClick={handleSubscribe}
-                  disabled={isLoading}
-                  data-testid="button-subscribe"
+                  className={`w-full h-12 text-base font-bold ${
+                    plan.popular ? "bg-primary hover:bg-primary/90" : ""
+                  }`}
+                  variant={plan.buttonVariant}
+                  onClick={() => handlePlanSelect(plan)}
+                  disabled={isLoading === plan.id}
+                  data-testid={`button-select-${plan.id}`}
                 >
-                  {isLoading ? "Processing..." : "Start Your Subscription"}
+                  {isLoading === plan.id ? "Processing..." : plan.buttonText}
                 </Button>
-                <p className="text-xs text-center text-muted-foreground">
-                  Cancel anytime. Secure payment via Stripe.
-                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-8">
+          <Card className="bg-secondary/30">
+            <CardContent className="pt-6">
+              <h3 className="font-heading text-xl font-bold mb-4 flex items-center gap-2">
+                <Star className="h-5 w-5 text-primary fill-primary" />
+                Why Athletes Choose Us
+              </h3>
+              <div className="space-y-4">
+                <div className="flex gap-3">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                    <Star className="h-5 w-5 text-primary fill-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">"Found my dream school in 2 weeks"</p>
+                    <p className="text-sm text-muted-foreground">- D2 Transfer, 2024</p>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                    <Star className="h-5 w-5 text-primary fill-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">"The coach database is a game-changer"</p>
+                    <p className="text-sm text-muted-foreground">- JUCO Recruit, 2024</p>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                    <Star className="h-5 w-5 text-primary fill-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">"Got 5 offers after using the portal intel"</p>
+                    <p className="text-sm text-muted-foreground">- FCS Athlete, 2024</p>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
 
-          <div className="space-y-6">
-            <Card className="bg-secondary/30">
-              <CardContent className="pt-6">
-                <h3 className="font-heading text-xl font-bold mb-3">Why Athletes Choose Us</h3>
-                <div className="space-y-4">
-                  <div className="flex gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                      <Star className="h-5 w-5 text-primary fill-primary" />
-                    </div>
-                    <div>
-                      <p className="font-medium">"Found my dream school in 2 weeks"</p>
-                      <p className="text-sm text-muted-foreground">- D2 Transfer, 2024</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                      <Star className="h-5 w-5 text-primary fill-primary" />
-                    </div>
-                    <div>
-                      <p className="font-medium">"The coach database is a game-changer"</p>
-                      <p className="text-sm text-muted-foreground">- JUCO Recruit, 2024</p>
-                    </div>
-                  </div>
+          <Card>
+            <CardContent className="pt-6">
+              <h3 className="font-heading text-xl font-bold mb-4">What's Included Across Plans</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex items-center gap-2 text-sm">
+                  <Database className="h-4 w-4 text-primary" />
+                  Coach Database
                 </div>
-              </CardContent>
-            </Card>
+                <div className="flex items-center gap-2 text-sm">
+                  <TrendingUp className="h-4 w-4 text-primary" />
+                  Portal Intel
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Users className="h-4 w-4 text-primary" />
+                  Roster Tracking
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Zap className="h-4 w-4 text-primary" />
+                  AI Assistant
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <MessageCircle className="h-4 w-4 text-primary" />
+                  Live Support
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-primary" />
+                  Custom Reports
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Clock className="h-4 w-4 text-primary" />
+                  Fast Response
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail className="h-4 w-4 text-primary" />
+                  Weekly Updates
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-4">
+                Feature availability varies by plan. See individual plans for details.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-            <Card>
-              <CardContent className="pt-6">
-                <h3 className="font-heading text-xl font-bold mb-3">What's Included</h3>
-                <ul className="space-y-2 text-sm">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-primary" />
-                    Unlimited coach contact searches
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-primary" />
-                    Real-time transfer portal alerts
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-primary" />
-                    Position-specific opportunity matching
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-primary" />
-                    AI-powered recruiting guidance
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-primary" />
-                    Coaching change notifications
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            <div className="text-center">
-              <Button 
-                variant="ghost" 
-                onClick={() => setLocation("/")}
-                data-testid="link-back-home"
-              >
-                Back to Home
-              </Button>
-            </div>
-          </div>
+        <div className="text-center mt-8">
+          <p className="text-sm text-muted-foreground mb-4">
+            Cancel anytime. Secure payment via Stripe. Questions? Contact us at support@cfbpipeline.com
+          </p>
+          <Button 
+            variant="ghost" 
+            onClick={() => setLocation("/")}
+            data-testid="link-back-home"
+          >
+            Back to Home
+          </Button>
         </div>
       </div>
       <ChatWidget />
