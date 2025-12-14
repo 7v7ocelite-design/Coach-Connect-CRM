@@ -1,5 +1,5 @@
 
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -119,6 +119,36 @@ export default function LandingPage() {
   const { scrollYProgress } = useScroll();
   const backgroundY = useTransform(scrollYProgress, [0, 1], ["0%", "20%"]);
   const footballRotate = useTransform(scrollYProgress, [0, 1], [0, 360]);
+
+  const portalOpenDate = new Date("2026-01-02T00:00:00");
+  
+  const calculateTimeLeft = () => {
+    const now = new Date();
+    const difference = portalOpenDate.getTime() - now.getTime();
+    
+    if (difference <= 0) {
+      return { days: 0, hours: 0, minutes: 0, seconds: 0 };
+    }
+    
+    return {
+      days: Math.floor(difference / (1000 * 60 * 60 * 24)),
+      hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
+      minutes: Math.floor((difference / 1000 / 60) % 60),
+      seconds: Math.floor((difference / 1000) % 60)
+    };
+  };
+
+  const [timeLeft, setTimeLeft] = useState(calculateTimeLeft());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTimeLeft(calculateTimeLeft());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  const padZero = (num: number) => num.toString().padStart(2, '0');
 
   return (
     <div className="min-h-screen bg-white text-[#1a1a1a] overflow-hidden font-sans selection:bg-[#D4A843] selection:text-white">
@@ -408,10 +438,10 @@ export default function LandingPage() {
           </h2>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
-            <CountdownBox value="11" label="Days" />
-            <CountdownBox value="04" label="Hours" />
-            <CountdownBox value="32" label="Minutes" />
-            <CountdownBox value="15" label="Seconds" />
+            <CountdownBox value={padZero(timeLeft.days)} label="Days" />
+            <CountdownBox value={padZero(timeLeft.hours)} label="Hours" />
+            <CountdownBox value={padZero(timeLeft.minutes)} label="Minutes" />
+            <CountdownBox value={padZero(timeLeft.seconds)} label="Seconds" />
           </div>
 
           <motion.div 
