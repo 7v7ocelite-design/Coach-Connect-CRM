@@ -28,8 +28,7 @@ async function importCoaches() {
     const twitter = row[8]?.toString().trim() || null;
     const email = row[9]?.toString().trim() || null;
     
-    if (!name || !school) {
-      results.skipped++;
+      if (!name || !school || name.toUpperCase().includes('SUBTOTAL') || name.toUpperCase().includes('TOTAL')) {      results.skipped++;
       continue;
     }
     
