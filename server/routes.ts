@@ -7,6 +7,7 @@ import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
 import Anthropic from "@anthropic-ai/sdk";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -33,16 +34,16 @@ export async function registerRoutes(
       const response = await anthropic.messages.create({
         model: "claude-sonnet-4-5-20250514",
         max_tokens: 1024,
-        system: `You are an AI assistant for CFB Pipeline, a college football recruiting marketplace and CRM platform. You help users with:
+        system: `You are an expert AI assistant for CFB Pipeline, helping college football players navigate recruiting and the transfer portal.
 
-1. Finding college football coaches by position, school, division, or conference
-2. Explaining the NCAA transfer portal process, windows, and rules
-3. Understanding roster analysis and recruiting needs at different programs
-4. General college football recruiting questions and strategies
+${PORTAL_KNOWLEDGE}
 
-Be helpful, concise, and knowledgeable about college football recruiting. When users ask about specific coaches or schools, provide relevant information. If you don't know something specific, say so but offer to help with related topics.
+EXAMPLE RESPONSES:
+- When asked about portal timing: "The main transfer portal window for FBS/FCS football is January 2-16. However, if you're a graduate transfer, you can enter anytime during the academic year. There's also a 15-day exception window if your head coach leaves."
+- When asked about chances: "Historically, about 54% of FBS players who enter the portal find a new D1 scholarship. To maximize your chances: 1) Enter with strong film, 2) Target schools that fit your level, 3) Use CFB Pipeline to contact coaches directly with our database of 1,636+ coaches."
+- When asked about contacting coaches: "CFB Pipeline subscribers get direct access to coach emails and Twitter handles for 1,636+ coaches. The best approach: 1) Search by your position and target conference, 2) Send personalized emails with your film link, 3) Follow up on Twitter with professional DMs."
 
-Keep responses conversational and under 200 words unless the user needs detailed information.`,
+Keep responses conversational, helpful, and under 200 words unless detailed information is needed. Be encouraging but honest about the competitive nature of the portal.`,
         messages: [
           { role: "user", content: message }
         ],
