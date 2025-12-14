@@ -9,6 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
 import { sportsDataService } from "./sportsdata-service";
+import * as cheerio from "cheerio";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -871,6 +872,196 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     } catch (error) {
       console.error("Error fetching team needs:", error);
       res.status(500).json({ error: "Failed to fetch team needs" });
+    }
+  });
+
+  // ===== GREEN BOOK SYNC ROUTES =====
+
+  const ALLOWED_GREENBOOK_HOSTS = ['directory.footballgreenbook.com', 'www.footballgreenbook.com', 'footballgreenbook.com'];
+
+  app.post('/api/greenbook/sync-school', async (req, res) => {
+    try {
+      const { url } = req.body;
+      
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ error: "URL is required" });
+      }
+
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(url);
+      } catch {
+        return res.status(400).json({ error: "Invalid URL format" });
+      }
+
+      if (parsedUrl.protocol !== 'https:') {
+        return res.status(400).json({ error: "Only HTTPS URLs are allowed" });
+      }
+
+      if (!ALLOWED_GREENBOOK_HOSTS.includes(parsedUrl.hostname)) {
+        return res.status(400).json({ error: "URL must be from footballgreenbook.com" });
+      }
+
+      const response = await fetch(parsedUrl.toString());
+      if (!response.ok) {
+        return res.status(400).json({ error: "Failed to fetch Green Book page" });
+      }
+
+      const html = await response.text();
+      const $ = cheerio.load(html);
+      
+      const schoolMatch = url.match(/\/profile\/\d+\/([^\/\?]+)/i);
+      const schoolName = schoolMatch ? decodeURIComponent(schoolMatch[1]).replace(/%20/g, ' ') : 'Unknown School';
+      
+      const results = { added: 0, updated: 0, errors: [] as string[] };
+      const coachesFound: InsertCoach[] = [];
+      
+      const staffCardSelectors = [
+        '.staff-card', '.coach-card', '.staff-member', '.team-member',
+        '[class*="staff"]', '[class*="coach"]', '.card', '.member'
+      ];
+      
+      let staffCards = $();
+      for (const selector of staffCardSelectors) {
+        const found = $(selector);
+        if (found.length > 0) {
+          staffCards = found;
+          break;
+        }
+      }
+      
+      if (staffCards.length > 0) {
+        staffCards.each((_, card) => {
+          const $card = $(card);
+          
+          const nameSelectors = ['h3', 'h4', 'h5', '.name', '.coach-name', '[class*="name"]', 'strong'];
+          let name = '';
+          for (const sel of nameSelectors) {
+            const found = $card.find(sel).first().text().trim();
+            if (found && found.length > 3 && found.length < 60 && /^[A-Z]/.test(found)) {
+              name = found;
+              break;
+            }
+          }
+          
+          const positionSelectors = ['.title', '.position', '.role', '[class*="title"]', '[class*="position"]', 'p', 'span'];
+          let position = 'Staff';
+          for (const sel of positionSelectors) {
+            const found = $card.find(sel).first().text().trim();
+            if (found && found.length > 2 && found.length < 80 && found !== name) {
+              position = found;
+              break;
+            }
+          }
+          
+          const emailLink = $card.find('a[href^="mailto:"]').first().attr('href');
+          const email = emailLink ? emailLink.replace('mailto:', '').split('?')[0] : null;
+          
+          const phoneLink = $card.find('a[href^="tel:"]').first().attr('href');
+          const phone = phoneLink ? phoneLink.replace('tel:', '') : null;
+          
+          const twitterLink = $card.find('a[href*="twitter.com"], a[href*="x.com"]').first().attr('href');
+          let twitter: string | null = null;
+          if (twitterLink) {
+            const twitterMatch = twitterLink.match(/(?:twitter\.com|x\.com)\/([a-zA-Z0-9_]+)/);
+            twitter = twitterMatch ? `@${twitterMatch[1]}` : null;
+          }
+          
+          if (name && name.length > 3) {
+            coachesFound.push({
+              name,
+              school: schoolName,
+              position,
+              division: 'FBS',
+              email,
+              phone,
+              twitter,
+              isPremium: true,
+              priority: "Medium",
+              followUps: 0,
+            });
+          }
+        });
+      }
+      
+      if (coachesFound.length === 0) {
+        const emails: string[] = [];
+        const phones: string[] = [];
+        const twitters: string[] = [];
+        
+        $('a[href^="mailto:"]').each((_, el) => {
+          const href = $(el).attr('href');
+          if (href) emails.push(href.replace('mailto:', '').split('?')[0]);
+        });
+        
+        $('a[href^="tel:"]').each((_, el) => {
+          const href = $(el).attr('href');
+          if (href) phones.push(href.replace('tel:', ''));
+        });
+        
+        $('a[href*="twitter.com"], a[href*="x.com"]').each((_, el) => {
+          const href = $(el).attr('href');
+          if (href) {
+            const match = href.match(/(?:twitter\.com|x\.com)\/([a-zA-Z0-9_]+)/);
+            if (match) twitters.push(`@${match[1]}`);
+          }
+        });
+        
+        $('h3, h4, h5').each((i, el) => {
+          const name = $(el).text().trim();
+          if (name && name.length > 3 && name.length < 60 && /^[A-Z][a-z]+\s+[A-Z]/.test(name)) {
+            if (!name.toLowerCase().includes('football') && !name.toLowerCase().includes('staff')) {
+              coachesFound.push({
+                name,
+                school: schoolName,
+                position: 'Staff',
+                division: 'FBS',
+                email: emails[i] || null,
+                phone: phones[i] || null,
+                twitter: twitters[i] || null,
+                isPremium: true,
+                priority: "Medium",
+                followUps: 0,
+              });
+            }
+          }
+        });
+      }
+      
+      for (const coach of coachesFound) {
+        try {
+          const existingCoaches = await storage.getCoaches({ search: coach.name });
+          const existing = existingCoaches.find(c => 
+            c.name.toLowerCase() === coach.name.toLowerCase() && 
+            c.school.toLowerCase() === coach.school.toLowerCase()
+          );
+          
+          if (existing) {
+            await storage.updateCoach(existing.id, coach);
+            results.updated++;
+          } else {
+            await storage.createCoach(coach);
+            results.added++;
+          }
+        } catch (err: any) {
+          if (!err.message?.includes('duplicate')) {
+            results.errors.push(`${coach.name}: ${err.message}`);
+          }
+        }
+      }
+
+      res.json({
+        success: true,
+        school: schoolName,
+        coachesFound: coachesFound.length,
+        added: results.added,
+        updated: results.updated,
+        errors: results.errors,
+        details: coachesFound.map(c => `${c.name} - ${c.position}`)
+      });
+    } catch (error) {
+      console.error("Green Book sync error:", error);
+      res.status(500).json({ error: "Failed to sync from Green Book" });
     }
   });
 

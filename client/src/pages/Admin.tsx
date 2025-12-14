@@ -74,20 +74,46 @@ export default function Admin() {
     }, 2500);
   };
 
-  const startSync = () => {
+  const startSync = async () => {
+    if (!syncUrl) {
+      setSyncStatus({ error: true, message: "Please enter a Green Book URL" });
+      return;
+    }
+    
     setIsSyncing(true);
-    setTimeout(() => {
-      setSyncStatus({
-        message: "Sync Complete",
-        changes: 3,
-        details: [
-          "Updated: Abilene Christian Univ. - Head Coach",
-          "Added: New Offensive Coordinator",
-          "Flagged: 2 Departures"
-        ]
+    setSyncStatus(null);
+    
+    try {
+      const response = await fetch('/api/greenbook/sync-school', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: syncUrl })
       });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        setSyncStatus({ error: true, message: data.error || "Sync failed" });
+      } else {
+        setSyncStatus({
+          message: `Sync Complete for ${data.school}`,
+          changes: data.added + data.updated,
+          details: [
+            `Found ${data.coachesFound} coaches`,
+            `Added: ${data.added} new coaches`,
+            `Updated: ${data.updated} existing coaches`,
+            ...(data.details?.slice(0, 5) || [])
+          ]
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+        setSyncUrl("");
+      }
+    } catch (error) {
+      setSyncStatus({ error: true, message: "Failed to connect to sync service" });
+    } finally {
       setIsSyncing(false);
-    }, 2000);
+    }
   };
 
   return (
@@ -154,16 +180,27 @@ export default function Admin() {
                   <motion.div 
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="bg-green-50 border border-green-200 rounded-lg p-4"
+                    className={`rounded-lg p-4 ${
+                      syncStatus.error 
+                        ? "bg-red-50 border border-red-200" 
+                        : "bg-green-50 border border-green-200"
+                    }`}
                   >
-                    <div className="flex items-center gap-2 text-green-700 font-bold mb-2">
-                      <Check className="h-5 w-5" /> {syncStatus.message}
+                    <div className={`flex items-center gap-2 font-bold mb-2 ${
+                      syncStatus.error ? "text-red-700" : "text-green-700"
+                    }`}>
+                      {syncStatus.error ? <X className="h-5 w-5" /> : <Check className="h-5 w-5" />} 
+                      {syncStatus.message}
                     </div>
-                    <ul className="list-disc list-inside text-sm text-green-800 space-y-1">
-                      {syncStatus.details.map((detail: string, i: number) => (
-                        <li key={i}>{detail}</li>
-                      ))}
-                    </ul>
+                    {syncStatus.details && (
+                      <ul className={`list-disc list-inside text-sm space-y-1 ${
+                        syncStatus.error ? "text-red-800" : "text-green-800"
+                      }`}>
+                        {syncStatus.details.map((detail: string, i: number) => (
+                          <li key={i}>{detail}</li>
+                        ))}
+                      </ul>
+                    )}
                   </motion.div>
                 )}
               </CardContent>
