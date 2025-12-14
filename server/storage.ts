@@ -53,7 +53,7 @@ export class DatabaseStorage implements IStorage {
     this.db = drizzle(pool);
   }
 
-  async getCoaches(filters?: { division?: string; search?: string }): Promise<Coach[]> {
+  async getCoaches(filters?: { division?: string; search?: string; state?: string; position?: string }): Promise<Coach[]> {
     let query = this.db.select().from(coaches);
     
     if (filters?.division) {
@@ -65,9 +65,18 @@ export class DatabaseStorage implements IStorage {
         or(
           ilike(coaches.name, `%${filters.search}%`),
           ilike(coaches.school, `%${filters.search}%`),
-          ilike(coaches.position, `%${filters.search}%`)
+          ilike(coaches.position, `%${filters.search}%`),
+          ilike(coaches.state, `%${filters.search}%`)
         )
       ) as any;
+    }
+    
+    if (filters?.state) {
+      query = query.where(eq(coaches.state, filters.state)) as any;
+    }
+
+    if (filters?.position) {
+      query = query.where(eq(coaches.position, filters.position)) as any;
     }
     
     const result = await query.orderBy(desc(coaches.createdAt));

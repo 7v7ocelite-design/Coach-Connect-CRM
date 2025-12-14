@@ -66,10 +66,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Get all coaches with optional filters
   app.get("/api/coaches", async (req, res) => {
     try {
-      const { division, search } = req.query;
+      const { division, search, state, position } = req.query;
       const coaches = await storage.getCoaches({
         division: division as string,
         search: search as string,
+        state: state as string,
+        position: position as string,
       });
       res.json(coaches);
     } catch (error) {

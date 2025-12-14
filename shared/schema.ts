@@ -30,6 +30,7 @@ export const coaches = pgTable("coaches", {
   school: text("school").notNull(),
   division: text("division").notNull(), // FBS, FCS, D2, D3
   conference: text("conference"),
+  state: text("state"),
   position: text("position").notNull(),
   email: text("email"),
   phone: text("phone"),
