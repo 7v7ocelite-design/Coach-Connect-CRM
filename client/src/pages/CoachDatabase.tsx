@@ -63,6 +63,15 @@ export default function CoachDatabase() {
   const hasActiveSubscription =
     subscriptionData?.hasActiveSubscription || false;
 
+  const { data: adminStatus } = useQuery({
+    queryKey: ["/api/admin/check"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/check", { credentials: "include" });
+      return res.json();
+    },
+  });
+  const isAdmin = adminStatus?.isAdmin || false;
+
   const { data: coaches = [], isLoading } = useQuery<Coach[]>({
     queryKey: [
       "/api/coaches",
@@ -114,9 +123,11 @@ export default function CoachDatabase() {
               Access premium contact information for FBS/FCS Staff
             </p>
           </div>
-          <Button className="bg-foreground text-background hover:bg-foreground/90">
-            Add New Coach
-          </Button>
+          {isAdmin && (
+            <Button className="bg-foreground text-background hover:bg-foreground/90">
+              Add New Coach
+            </Button>
+          )}
         </div>
 
         {/* Search Bar */}
@@ -266,6 +277,7 @@ export default function CoachDatabase() {
                 onEdit={() => setEditCoach(coach)}
                 onViewRoster={() => setRosterCoach(coach)}
                 hasActiveSubscription={hasActiveSubscription}
+                isAdmin={isAdmin}
               />
             ))}
           </div>
@@ -348,6 +360,7 @@ function CoachCard({
   onEdit,
   onViewRoster,
   hasActiveSubscription,
+  isAdmin,
 }: any) {
   return (
     <motion.div
@@ -366,14 +379,16 @@ function CoachCard({
           >
             <BarChart3 className="h-4 w-4" />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-primary"
-            onClick={onEdit}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
+          {isAdmin && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-primary"
+              onClick={onEdit}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+          )}
         </div>
 
         <CardContent className="p-6">

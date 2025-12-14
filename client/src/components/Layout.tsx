@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { 
@@ -17,10 +16,21 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useQuery } from "@tanstack/react-query";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  const { data: adminStatus } = useQuery({
+    queryKey: ["/api/admin/check"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/check", { credentials: "include" });
+      return res.json();
+    },
+  });
+
+  const isAdmin = adminStatus?.isAdmin || false;
 
   const navItems = [
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
@@ -28,7 +38,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Portal Intel", icon: Zap, href: "/intel" },
     { label: "Portal Tracker", icon: Users, href: "/portal-tracker" },
     { label: "Find Your Fit", icon: Target, href: "/find-fit" },
-    { label: "Admin & AI", icon: Settings, href: "/admin" },
+    ...(isAdmin ? [{ label: "Admin & AI", icon: Settings, href: "/admin" }] : []),
   ];
 
   return (
