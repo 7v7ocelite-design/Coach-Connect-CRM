@@ -488,6 +488,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   app.get('/api/portal-news', async (req, res) => {
     try {
       const allNews = await sportsDataService.getNews();
+      
+      if (!Array.isArray(allNews)) {
+        console.log("SportsData API response:", JSON.stringify(allNews).slice(0, 500));
+        return res.json({ news: [], message: "No news available", rawResponse: allNews });
+      }
 
       const portalNews = allNews.filter((article: any) =>
         article.Title?.toLowerCase().includes('transfer') ||
