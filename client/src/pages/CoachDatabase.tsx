@@ -82,12 +82,15 @@ export default function CoachDatabase() {
     ],
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (searchTerm) params.append('search', searchTerm);
-      if (stateFilter && stateFilter !== 'all') params.append('state', stateFilter);
-      if (divisionFilter && divisionFilter !== 'all') params.append('division', divisionFilter);
-      if (positionFilter && positionFilter !== 'all') params.append('position', positionFilter);
+      if (searchTerm) params.append("search", searchTerm);
+      if (stateFilter && stateFilter !== "all")
+        params.append("state", stateFilter);
+      if (divisionFilter && divisionFilter !== "all")
+        params.append("division", divisionFilter);
+      if (positionFilter && positionFilter !== "all")
+        params.append("position", positionFilter);
       const res = await fetch(`/api/coaches?${params.toString()}`);
-      if (!res.ok) throw new Error('Failed to fetch coaches');
+      if (!res.ok) throw new Error("Failed to fetch coaches");
       return res.json();
     },
   });
@@ -394,6 +397,13 @@ function CoachCard({
         <CardContent className="p-6">
           <div className="flex items-start gap-4">
             <Avatar className="h-16 w-16 border-2 border-border group-hover:border-primary transition-colors">
+              {coach.logoUrl && (
+                <img
+                  src={coach.logoUrl}
+                  alt={coach.school}
+                  className="w-full h-full object-cover"
+                />
+              )}
               <AvatarFallback className="bg-secondary text-secondary-foreground font-bold text-lg">
                 {coach.avatar}
               </AvatarFallback>
