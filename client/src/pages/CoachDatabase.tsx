@@ -31,7 +31,6 @@ import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Coach } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
-import Paywall from "@/components/Paywall";
 import RosterAnalysisModal from "@/components/RosterAnalysisModal";
 
 export default function CoachDatabase() {
@@ -86,7 +85,6 @@ export default function CoachDatabase() {
 
   return (
     <Layout>
-      <Paywall>
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -128,6 +126,7 @@ export default function CoachDatabase() {
                 index={index} 
                 onEdit={() => setEditCoach(coach)} 
                 onViewRoster={() => setRosterCoach(coach)}
+                hasActiveSubscription={hasActiveSubscription}
               />
             ))}
           </div>
@@ -178,13 +177,12 @@ export default function CoachDatabase() {
         coachName={rosterCoach?.name || ""}
         hasActiveSubscription={hasActiveSubscription}
       />
-      </Paywall>
       <ChatWidget />
     </Layout>
   );
 }
 
-function CoachCard({ coach, index, onEdit, onViewRoster }: any) {
+function CoachCard({ coach, index, onEdit, onViewRoster, hasActiveSubscription }: any) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -227,40 +225,49 @@ function CoachCard({ coach, index, onEdit, onViewRoster }: any) {
           </div>
 
           <div className="mt-6 space-y-3">
-            <Button variant="outline" className="w-full justify-start h-10 border-border hover:border-primary/30 hover:bg-primary/5 group/btn">
-              <Mail className="mr-3 h-4 w-4 text-muted-foreground group-hover/btn:text-primary" />
-              <span className="truncate">{coach.email || "No Email Found"}</span>
-            </Button>
-            
-            <Button 
-              variant="outline" 
-              className={cn(
-                "w-full justify-start h-10 border-border",
-                !coach.isPremium && "opacity-70 bg-secondary/20"
-              )}
-              disabled={!coach.isPremium}
-            >
-              {coach.isPremium ? (
-                <>
-                  <Phone className="mr-3 h-4 w-4 text-emerald-600" />
-                  <span>{coach.phone}</span>
-                </>
-              ) : (
-                <>
+            {hasActiveSubscription ? (
+              <Button variant="outline" className="w-full justify-start h-10 border-border hover:border-primary/30 hover:bg-primary/5 group/btn">
+                <Mail className="mr-3 h-4 w-4 text-muted-foreground group-hover/btn:text-primary" />
+                <span className="truncate">{coach.email || "No Email Found"}</span>
+              </Button>
+            ) : (
+              <a href="/pricing" className="block">
+                <Button variant="outline" className="w-full justify-start h-10 border-border bg-secondary/20">
                   <Lock className="mr-3 h-4 w-4 text-amber-500" />
-                  <span className="italic">Premium Only</span>
-                </>
-              )}
-            </Button>
+                  <span className="italic text-muted-foreground">Unlock Email</span>
+                </Button>
+              </a>
+            )}
+            
+            {hasActiveSubscription ? (
+              <Button variant="outline" className="w-full justify-start h-10 border-border hover:border-primary/30 hover:bg-primary/5">
+                <Phone className="mr-3 h-4 w-4 text-emerald-600" />
+                <span>{coach.phone || "No Phone"}</span>
+              </Button>
+            ) : (
+              <a href="/pricing" className="block">
+                <Button variant="outline" className="w-full justify-start h-10 border-border bg-secondary/20">
+                  <Lock className="mr-3 h-4 w-4 text-amber-500" />
+                  <span className="italic text-muted-foreground">Unlock Phone</span>
+                </Button>
+              </a>
+            )}
           </div>
 
-          {coach.twitter && (
+          {hasActiveSubscription && coach.twitter ? (
              <div className="mt-4 pt-4 border-t border-border flex justify-between items-center">
                <span className="text-xs text-muted-foreground">Social</span>
-               <a href="#" className="text-xs font-medium text-blue-500 flex items-center hover:underline">
+               <a href={`https://twitter.com/${coach.twitter.replace('@', '')}`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-blue-500 flex items-center hover:underline">
                  <Twitter className="h-3 w-3 mr-1" /> {coach.twitter}
                </a>
              </div>
+          ) : !hasActiveSubscription && (
+            <div className="mt-4 pt-4 border-t border-border flex justify-between items-center">
+              <span className="text-xs text-muted-foreground">Social</span>
+              <a href="/pricing" className="text-xs font-medium text-amber-500 flex items-center hover:underline">
+                <Lock className="h-3 w-3 mr-1" /> Unlock
+              </a>
+            </div>
           )}
         </CardContent>
       </Card>

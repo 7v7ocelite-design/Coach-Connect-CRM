@@ -18,7 +18,6 @@ import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, 
 import { useQuery } from "@tanstack/react-query";
 import { type CoachingChange } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
-import Paywall from "@/components/Paywall";
 
 export default function Dashboard() {
   const { data: stats } = useQuery({
@@ -67,7 +66,6 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <Paywall>
       <motion.div 
         variants={container}
         initial="hidden"
@@ -214,7 +212,6 @@ export default function Dashboard() {
         </motion.div>
 
       </motion.div>
-      </Paywall>
       <ChatWidget />
     </Layout>
   );

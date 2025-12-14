@@ -1,6 +1,5 @@
 import Layout from "@/components/Layout";
 import ChatWidget from "@/components/ChatWidget";
-import Paywall from "@/components/Paywall";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,7 +52,6 @@ export default function PortalTracker() {
 
   return (
     <Layout>
-      <Paywall>
         <div className="space-y-8 max-w-5xl mx-auto">
           <div className="text-center space-y-4 mb-8">
             <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 px-4 py-1">
@@ -168,7 +166,6 @@ export default function PortalTracker() {
             </Card>
           )}
         </div>
-      </Paywall>
       <ChatWidget />
     </Layout>
   );
