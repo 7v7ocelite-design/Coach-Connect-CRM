@@ -461,6 +461,103 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   // ===== SPORTSDATA API ROUTES =====
 
+  // Get all teams for mapping school names to team IDs
+  app.get('/api/teams', async (req, res) => {
+    try {
+      const teams = await sportsDataService.getTeams();
+      res.json(teams);
+    } catch (error) {
+      console.error("Error fetching teams:", error);
+      res.status(500).json({ error: "Failed to fetch teams" });
+    }
+  });
+
+  // Get roster analysis by school name
+  app.get('/api/school-roster/:schoolName', async (req, res) => {
+    try {
+      const { schoolName } = req.params;
+      const teams = await sportsDataService.getTeams();
+      
+      // Find team by school name (fuzzy match)
+      const normalizedSearch = schoolName.toLowerCase().trim();
+      const team = teams.find((t: any) => 
+        t.School?.toLowerCase().includes(normalizedSearch) ||
+        t.Name?.toLowerCase().includes(normalizedSearch) ||
+        t.TeamName?.toLowerCase().includes(normalizedSearch)
+      );
+      
+      if (!team) {
+        return res.json({ 
+          found: false, 
+          schoolName,
+          message: "School not found in SportsData database" 
+        });
+      }
+
+      const roster = await sportsDataService.getTeamRoster(team.TeamID || team.Key);
+      
+      if (!Array.isArray(roster)) {
+        return res.json({
+          found: true,
+          teamId: team.TeamID || team.Key,
+          teamName: team.School || team.Name,
+          conference: team.Conference,
+          totalPlayers: 0,
+          byPosition: {},
+          byClass: {},
+          transfersIn: 0,
+          transfersOut: 0,
+          needs: [],
+          message: "Roster data unavailable"
+        });
+      }
+
+      const analysis: Record<string, any> = {
+        found: true,
+        teamId: team.TeamID || team.Key,
+        teamName: team.School || team.Name,
+        conference: team.Conference,
+        totalPlayers: roster.length,
+        byPosition: {},
+        byClass: {},
+        transfersIn: 0,
+        transfersOut: 0,
+        needs: []
+      };
+
+      // Position ideal counts for needs calculation
+      const idealPositionCounts: Record<string, number> = {
+        'QB': 4, 'RB': 5, 'WR': 10, 'TE': 4, 'OL': 15, 'OT': 6, 'OG': 4, 'C': 2,
+        'DL': 10, 'DE': 6, 'DT': 4, 'LB': 10, 'DB': 12, 'CB': 6, 'S': 4, 'K': 2, 'P': 2
+      };
+
+      roster.forEach((player: any) => {
+        const pos = player.Position || 'Unknown';
+        analysis.byPosition[pos] = (analysis.byPosition[pos] || 0) + 1;
+        analysis.byClass[player.Class || 'Unknown'] = (analysis.byClass[player.Class || 'Unknown'] || 0) + 1;
+        
+        // Count transfers (based on IsTransfer flag or similar)
+        if (player.IsTransfer) {
+          analysis.transfersIn++;
+        }
+      });
+
+      // Calculate position needs
+      for (const [pos, ideal] of Object.entries(idealPositionCounts)) {
+        const current = analysis.byPosition[pos] || 0;
+        if (current < ideal) {
+          analysis.needs.push({ position: pos, current, ideal, need: ideal - current });
+        }
+      }
+      analysis.needs.sort((a: any, b: any) => b.need - a.need);
+
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error fetching school roster:", error);
+      res.status(500).json({ error: "Failed to fetch school roster" });
+    }
+  });
+
   app.get('/api/roster-analysis/:teamId', async (req, res) => {
     try {
       const { teamId } = req.params;

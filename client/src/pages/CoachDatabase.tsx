@@ -13,7 +13,8 @@ import {
   Twitter, 
   MoreHorizontal,
   Lock,
-  Pencil
+  Pencil,
+  BarChart3
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
@@ -31,6 +32,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Coach } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
 import Paywall from "@/components/Paywall";
+import RosterAnalysisModal from "@/components/RosterAnalysisModal";
 
 export default function CoachDatabase() {
   const [searchTerm, setSearchTerm] = useState("");
