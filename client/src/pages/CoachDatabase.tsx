@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Coach } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
+import Paywall from "@/components/Paywall";
 
 export default function CoachDatabase() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -70,6 +71,7 @@ export default function CoachDatabase() {
 
   return (
     <Layout>
+      <Paywall>
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -146,6 +148,7 @@ export default function CoachDatabase() {
           )}
         </DialogContent>
       </Dialog>
+      </Paywall>
       <ChatWidget />
     </Layout>
   );

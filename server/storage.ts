@@ -1,16 +1,19 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, ilike, or, desc } from "drizzle-orm";
+import { eq, ilike, or, desc, sql } from "drizzle-orm";
 import pg from "pg";
 import { 
   coaches, 
   coachingChanges, 
   rosterOpportunities,
+  users,
   type Coach,
   type InsertCoach,
   type CoachingChange,
   type InsertCoachingChange,
   type RosterOpportunity,
-  type InsertRosterOpportunity
+  type InsertRosterOpportunity,
+  type User,
+  type InsertUser
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -30,6 +33,14 @@ export interface IStorage {
   // Roster opportunities
   getRosterOpportunities(): Promise<RosterOpportunity[]>;
   createRosterOpportunity(opportunity: InsertRosterOpportunity): Promise<RosterOpportunity>;
+  
+  // User operations
+  getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByStripeCustomerId(stripeCustomerId: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUserStripeInfo(userId: string, stripeInfo: { stripeCustomerId?: string; stripeSubscriptionId?: string | null }): Promise<User | undefined>;
+  updateUserSubscription(userId: string, subscriptionData: { stripeSubscriptionId?: string | null; subscriptionStatus?: string; subscriptionPriceId?: string | null; subscriptionCurrentPeriodEnd?: Date | null }): Promise<User | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -103,6 +114,102 @@ export class DatabaseStorage implements IStorage {
   async createRosterOpportunity(opportunity: InsertRosterOpportunity): Promise<RosterOpportunity> {
     const result = await this.db.insert(rosterOpportunities).values(opportunity).returning();
     return result[0];
+  }
+
+  // User operations
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.id, id));
+    return result[0];
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.email, email));
+    return result[0];
+  }
+
+  async getUserByStripeCustomerId(stripeCustomerId: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.stripeCustomerId, stripeCustomerId));
+    return result[0];
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const result = await this.db.insert(users).values(insertUser).returning();
+    return result[0];
+  }
+
+  async updateUserStripeInfo(userId: string, stripeInfo: { stripeCustomerId?: string; stripeSubscriptionId?: string | null }): Promise<User | undefined> {
+    const result = await this.db
+      .update(users)
+      .set(stripeInfo)
+      .where(eq(users.id, userId))
+      .returning();
+    return result[0];
+  }
+
+  async updateUserSubscription(userId: string, subscriptionData: { 
+    stripeSubscriptionId?: string | null; 
+    subscriptionStatus?: string; 
+    subscriptionPriceId?: string | null; 
+    subscriptionCurrentPeriodEnd?: Date | null 
+  }): Promise<User | undefined> {
+    const result = await this.db
+      .update(users)
+      .set(subscriptionData)
+      .where(eq(users.id, userId))
+      .returning();
+    return result[0];
+  }
+
+  // Stripe data queries from stripe schema
+  async getProduct(productId: string) {
+    const result = await this.db.execute(
+      sql`SELECT * FROM stripe.products WHERE id = ${productId}`
+    );
+    return result.rows[0] || null;
+  }
+
+  async listProducts(active = true) {
+    const result = await this.db.execute(
+      sql`SELECT * FROM stripe.products WHERE active = ${active}`
+    );
+    return result.rows;
+  }
+
+  async listProductsWithPrices(active = true) {
+    const result = await this.db.execute(
+      sql`
+        SELECT 
+          p.id as product_id,
+          p.name as product_name,
+          p.description as product_description,
+          p.active as product_active,
+          p.metadata as product_metadata,
+          pr.id as price_id,
+          pr.unit_amount,
+          pr.currency,
+          pr.recurring,
+          pr.active as price_active
+        FROM stripe.products p
+        LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
+        WHERE p.active = ${active}
+        ORDER BY p.id, pr.unit_amount
+      `
+    );
+    return result.rows;
+  }
+
+  async getPrice(priceId: string) {
+    const result = await this.db.execute(
+      sql`SELECT * FROM stripe.prices WHERE id = ${priceId}`
+    );
+    return result.rows[0] || null;
+  }
+
+  async getSubscription(subscriptionId: string) {
+    const result = await this.db.execute(
+      sql`SELECT * FROM stripe.subscriptions WHERE id = ${subscriptionId}`
+    );
+    return result.rows[0] || null;
   }
 }
 
