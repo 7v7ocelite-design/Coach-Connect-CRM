@@ -76,7 +76,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     if (filters?.position) {
-      query = query.where(eq(coaches.position, filters.position)) as any;
+      query = query.where(ilike(coaches.position, `%${filters.position}%`)) as any;
     }
     
     const result = await query.orderBy(desc(coaches.createdAt));
