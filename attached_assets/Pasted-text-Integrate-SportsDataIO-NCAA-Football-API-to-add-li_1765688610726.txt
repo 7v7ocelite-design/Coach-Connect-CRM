@@ -1,0 +1,264 @@
+text
+Integrate SportsDataIO NCAA Football API to add live roster analysis, transfer portal news, and school needs tracking:
+
+**SETUP:**
+
+1. API key is in Replit Secrets as SPORTSDATA_API_KEY
+
+2. Create `server/sportsdata-service.ts` with functions to:
+   - getTeams() - all FBS teams
+   - getTeamRoster(teamId) - roster for specific team
+   - getNews() - latest CFB news
+   - getPlayer(playerId) - individual player data
+
+3. Create these backend endpoints in `server/routes.ts`:
+
+   GET /api/portal-news
+   - Fetches latest CFB news from SportsDataIO
+   - Filters for transfer portal keywords ("transfer", "portal", "commits to")
+   - Returns latest 20 portal-related articles
+   - Format: { title, content, url, publishedDate, source }
+
+   GET /api/roster-analysis/:teamId
+   - Gets team roster from SportsDataIO
+   - Analyzes by position, class, transfer status
+   - Returns: { totalPlayers, byPosition: {QB: 4, WR: 12}, transfers: [], byClass: {} }
+
+   GET /api/team/:teamId/needs
+   - Calculates roster needs (positions with <3 players)
+   - Returns: { teamId, needs: [{position: "DB", currentCount: 2, need: 1}] }
+
+   GET /api/schools-with-needs/:position
+   - Searches all FBS teams for schools needing specific position
+   - Example: /api/schools-with-needs/QB returns all teams with <2 QBs
+   - Returns: [{teamName, currentCount, need, coaches: []}]
+
+**FRONTEND FEATURES:**
+
+4. Update CoachDatabase.tsx to show roster analysis:
+   - When user clicks on a coach/school, fetch /api/roster-analysis/:teamId
+   - Display:
+     * Total roster size
+     * Position breakdown chart (use shadcn chart component)
+     * "Roster Needs" section highlighting understaffed positions
+     * Transfer activity (X in, Y out this season)
+   - Paywall: Free users see total only. Paid users see full breakdown.
+
+5. Create "Portal News" section on Portal Intel page:
+   - Auto-refresh every hour
+   - Pull from /api/portal-news
+   - Display latest 20 articles in card format
+   - Each card shows: Headline, date, 2-line summary, "Read more" link
+   - Paywall: Free users see headlines only (blurred). Paid users see full articles.
+
+6. Add "Schools With Needs" search feature:
+   - User selects their position from dropdown
+   - Calls /api/schools-with-needs/:position
+   - Shows ranked list of schools needing that position
+   - Each result shows: School name, conference, current count, need, "View Coaches" button
+   - Paywall: Free users see school names. Paid users see coach contact info.
+
+7. Add roster stats to Coach cards:
+   - Under coach name/title, show:
+     "📊 Roster: 82 players | ⚠️ Needs: 2 DBs, 1 QB"
+   - Click "View Full Roster Analysis" → Shows full breakdown (paid only)
+
+**CACHING:**
+
+8. Cache SportsDataIO responses for 1 hour to avoid rate limits:
+   - Store in memory or Redis if available
+   - Invalidate cache after 1 hour
+   - Display "Last updated: X minutes ago"
+
+**ERROR HANDLING:**
+
+9. Handle API errors gracefully:
+   - If SportsDataIO is down, show cached data with banner: "Using cached data"
+   - If free trial expires, show upgrade prompt
+   - Log all API errors for debugging
+
+**TESTING:**
+
+10. Test these endpoints:
+    - /api/portal-news → Should return 20 portal articles
+    - /api/roster-analysis/USC → Should return USC roster breakdown
+    - /api/schools-with-needs/QB → Should return schools needing QBs
+
+Make roster analysis visual and compelling. Use charts, progress bars, and color coding (green = full, yellow = needs 1-2, red = critical need).
+Free Trial Limits
+SportsDataIO free trial gives you:
+
+500 API calls/day (more than enough for testing)
+
+All endpoints accessible
+
+14-30 day trial (check your account)
+
+After trial:
+
+~$50-100/month for continued access
+
+Worth it if you're making $4K/month from subscriptions
+
+Next Steps:
+Add API key to Replit Secrets (do this now)
+
+Paste the full Replit Agent prompt above
+
+Wait for Agent to build (10-15 minutes)
+
+Test endpoints in browser:
+
+https://cfbportal.live/api/portal-news
+
+https://cfbportal.live/api/roster-analysis/USC
+
+See live roster data on your coach pages
+
+This makes CFB Pipeline the only recruiting platform with live roster analysis and AI-powered school matching! 🚀
+
+Ready to paste the prompt into Replit Agent?
+
+I POSTED THIS TO AGENT Create a new backend service file at `server/sportsdata-service.ts`:
+
+const SPORTSDATA_API_KEY = process.env.SPORTSDATA_API_KEY;
+const BASE_URL = 'https://api.sportsdata.io/v3/cfb';
+export const sportsDataService = {
+// Get all FBS teams
+async getTeams() {
+const response = await fetch(
+${BASE_URL}/scores/json/Teams?key=${SPORTSDATA_API_KEY}
+);
+return response.json();
+},
+// Get team roster by team ID
+async getTeamRoster(teamId: string) {
+const response = await fetch(
+${BASE_URL}/scores/json/Players/${teamId}?key=${SPORTSDATA_API_KEY}
+);
+return response.json();
+},
+// Get player details
+async getPlayer(playerId: string) {
+const response = await fetch(
+${BASE_URL}/scores/json/Player/${playerId}?key=${SPORTSDATA_API_KEY}
+);
+return response.json();
+},
+// Get latest CFB news
+async getNews() {
+const response = await fetch(
+${BASE_URL}/scores/json/News?key=${SPORTSDATA_API_KEY}
+);
+return response.json();
+},
+// Get team schedule
+async getTeamSchedule(season: string, team: string) {
+const response = await fetch(
+${BASE_URL}/scores/json/TeamSchedule/${season}/${team}?key=${SPORTSDATA_API_KEY}
+);
+return response.json();
+}
+};
+Perfect! Replit Agent is creating the SportsDataIO service file for you. I can see it's currently publishing (in the "Bundle" phase). Here's what's happening and what to do next:​
+
+✅ What Replit Agent is Doing:
+Creating server/sportsdata-service.ts - The service file with all API functions
+
+Publishing the app - Deploying your changes to production
+
+Building the bundle - Compiling TypeScript to JavaScript
+
+Status: Building now → Will be live in 2-3 minutes
+
+⏳ Wait for Publishing to Complete
+Watch the progress bar at the top:
+
+✅ Provision (done)
+
+✅ Build (done)
+
+🔵 Bundle (in progress)
+
+⏳ Promote (next)
+
+Once it shows "KEVIN published", you're ready to test.
+
+🧪 Next Steps: Test the SportsDataIO Integration
+Step 1: Verify the Service File Was Created
+In Replit Files panel on the right, navigate to:
+
+text
+server/sportsdata-service.ts
+Open it and verify the code looks correct
+
+Should see all 5 functions: getTeams(), getTeamRoster(), getPlayer(), getNews(), getTeamSchedule()
+
+Step 2: Add the API Endpoints
+Once Agent finishes, give it this follow-up prompt:
+
+text
+Now create API endpoints in server/routes.ts to expose the SportsDataIO functions:
+
+Add these endpoints:
+
+1. GET /api/sportsdata/teams
+   - Calls sportsDataService.getTeams()
+   - Returns list of all FBS teams
+   - Cache for 24 hours (teams don't change often)
+
+2. GET /api/sportsdata/roster/:teamId
+   - Calls sportsDataService.getTeamRoster(teamId)
+   - Returns full roster for specific team
+   - Analyzes by position and class
+   - Format: { teamId, players: [], byPosition: {}, byClass: {}, totalPlayers: X }
+
+3. GET /api/sportsdata/portal-news
+   - Calls sportsDataService.getNews()
+   - Filters for transfer portal keywords: "transfer", "portal", "commits", "enters portal"
+   - Returns latest 20 portal-related articles
+   - Format: [{ title, content, url, publishedDate, source }]
+
+4. GET /api/sportsdata/player/:playerId
+   - Calls sportsDataService.getPlayer(playerId)
+   - Returns individual player details
+   - Format: { name, position, height, weight, class, school, etc. }
+
+5. GET /api/sportsdata/schools-with-needs/:position
+   - Gets all FBS teams
+   - For each team, gets roster
+   - Filters teams with <3 players at specified position
+   - Returns: [{ team, currentCount, need, coaches: [] }]
+
+Add error handling for:
+- API rate limits (500 calls/day on free trial)
+- Network errors
+- Invalid team/player IDs
+
+Add caching using in-memory cache (expires after 1 hour for roster data, 15 minutes for news).
+
+Import the sportsDataService at top of routes.ts:
+import { sportsDataService } from './sportsdata-service';
+Step 3: Test the Endpoints
+Once Agent creates the endpoints (another 5-10 minutes), test them:
+
+Test 1: Get All Teams
+
+text
+Open browser: https://cfbportal.live/api/sportsdata/teams
+Should see: JSON list of all FBS teams with names, IDs, conferences
+Test 2: Get Portal News
+
+text
+Open browser: https://cfbportal.live/api/sportsdata/portal-news
+Should see: 20 recent articles about transfer portal
+Test 3: Get Roster (Example: USC)
+
+text
+Open browser: https://cfbportal.live/api/sportsdata/roster/USC
+Should see: USC roster broken down by position, class, etc.
+Test 4: Schools Needing QBs
+
+text
+Open browser: https://cfbportal.live/api/sportsdata/schools-with-needs/QB
+Should see: List of schools with <3 QBs on roster
