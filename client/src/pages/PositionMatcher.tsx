@@ -21,8 +21,11 @@ import {
   Lock,
   Trophy,
   Users,
-  Loader2
+  Loader2,
+  TrendingUp,
+  Gauge
 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { useQuery } from "@tanstack/react-query";
 
 const POSITIONS = [
@@ -89,6 +92,22 @@ export default function PositionMatcher() {
       if (userEmail) params.append('email', userEmail);
       const res = await fetch(`/api/position-matches/${selectedPosition}?${params}`);
       if (!res.ok) throw new Error("Failed to fetch matches");
+      return res.json();
+    },
+    enabled: searchTriggered && !!selectedPosition,
+  });
+
+  // Success Probability Score query
+  const { data: successData, isLoading: successLoading } = useQuery<{
+    probability: number;
+    schoolsWithNeed: number;
+    message: string;
+    factors: { positionDemand: number; levelTransitionRate: number; marketNeed: number };
+  }>({
+    queryKey: ["success-probability", selectedPosition],
+    queryFn: async () => {
+      const res = await fetch(`/api/success-probability?position=${selectedPosition}&currentLevel=FBS`);
+      if (!res.ok) throw new Error("Failed to fetch probability");
       return res.json();
     },
     enabled: searchTriggered && !!selectedPosition,
@@ -190,6 +209,36 @@ export default function PositionMatcher() {
               <p className="text-lg font-medium">Analyzing FBS Rosters...</p>
               <p className="text-sm text-muted-foreground">Finding schools that need {selectedPosition}s</p>
             </div>
+          )}
+
+          {successData && !successLoading && (
+            <Card className="border-emerald-200 bg-gradient-to-r from-emerald-50 to-transparent shadow-luxury">
+              <CardContent className="p-6">
+                <div className="flex items-start gap-6">
+                  <div className="h-16 w-16 bg-emerald-100 rounded-xl flex items-center justify-center shrink-0">
+                    <Gauge className="h-8 w-8 text-emerald-600" />
+                  </div>
+                  <div className="flex-1 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-lg">Portal Success Probability</h3>
+                      <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-lg px-3">
+                        {successData.probability}%
+                      </Badge>
+                    </div>
+                    <Progress value={successData.probability} className="h-3" />
+                    <p className="text-sm text-muted-foreground" data-testid="text-success-message">
+                      {successData.message}
+                    </p>
+                    <div className="flex gap-4 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <TrendingUp className="h-3 w-3" /> Position Demand: {successData.factors.positionDemand}%
+                      </span>
+                      <span>Level Transition: {successData.factors.levelTransitionRate}%</span>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           {matchData && !isLoading && (

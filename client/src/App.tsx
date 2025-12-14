@@ -13,6 +13,7 @@ import Intel from "@/pages/Intel";
 import Admin from "@/pages/Admin";
 import Pricing from "@/pages/Pricing";
 import PositionMatcher from "@/pages/PositionMatcher";
+import PortalTracker from "@/pages/PortalTracker";
 
 function Router() {
   return (
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/database" component={CoachDatabase} />
       <Route path="/intel" component={Intel} />
       <Route path="/find-fit" component={PositionMatcher} />
+      <Route path="/portal-tracker" component={PortalTracker} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>

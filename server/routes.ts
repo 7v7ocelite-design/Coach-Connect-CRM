@@ -641,6 +641,170 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // Parse portal entries from news feed
+  app.get('/api/portal-entries', async (req, res) => {
+    try {
+      const { email } = req.query;
+      
+      // Check subscription for full details
+      let hasActiveSubscription = false;
+      if (email && typeof email === 'string') {
+        const user = await storage.getUserByEmail(email);
+        hasActiveSubscription = user?.subscriptionStatus === 'active';
+      }
+
+      const allNews = await sportsDataService.getNews();
+      
+      if (!Array.isArray(allNews)) {
+        return res.json({ entries: [], message: "No news available" });
+      }
+
+      // Parse portal entries from news articles
+      const portalPatterns = [
+        /(\w+\s+\w+)\s+(?:has\s+)?enter(?:s|ed)\s+(?:the\s+)?(?:transfer\s+)?portal/i,
+        /(\w+\s+\w+),?\s+(?:a\s+)?(\w+),?\s+(?:from\s+)?(\w+)/i,
+        /(\w+)\s+(\w+)\s+enters\s+portal/i
+      ];
+
+      const entries: any[] = [];
+      const positions = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K', 'P', 'DE', 'DT'];
+      
+      for (const article of allNews.slice(0, 50)) {
+        const title = article.Title || '';
+        const content = article.Content || '';
+        const text = `${title} ${content}`;
+        
+        if (text.toLowerCase().includes('portal') || text.toLowerCase().includes('transfer')) {
+          // Try to extract player info
+          let playerName = '';
+          let position = '';
+          let school = '';
+          
+          // Look for player names in title
+          const nameMatch = title.match(/^([A-Z][a-z]+\s+[A-Z][a-z]+)/);
+          if (nameMatch) {
+            playerName = nameMatch[1];
+          }
+          
+          // Find position
+          for (const pos of positions) {
+            if (text.includes(` ${pos} `) || text.includes(`(${pos})`) || text.includes(`, ${pos},`)) {
+              position = pos;
+              break;
+            }
+          }
+          
+          // Try to find school
+          const schoolMatch = text.match(/from\s+([A-Z][a-zA-Z\s]+?)(?:\s+has|\s+enters|\s+to|\.|,)/i);
+          if (schoolMatch) {
+            school = schoolMatch[1].trim();
+          }
+          
+          if (playerName || title.toLowerCase().includes('enters portal')) {
+            entries.push({
+              playerName: hasActiveSubscription ? (playerName || 'Unknown Player') : null,
+              position: position || 'N/A',
+              previousSchool: hasActiveSubscription ? (school || 'Unknown') : null,
+              date: article.Updated ? new Date(article.Updated).toLocaleDateString() : 'Recent',
+              headline: article.Title,
+              isBlurred: !hasActiveSubscription
+            });
+          }
+        }
+      }
+
+      res.json({ 
+        entries: entries.slice(0, 20),
+        total: entries.length,
+        hasActiveSubscription 
+      });
+    } catch (error) {
+      console.error("Error fetching portal entries:", error);
+      res.status(500).json({ error: "Failed to fetch portal entries" });
+    }
+  });
+
+  // Portal Success Probability Score
+  app.get('/api/success-probability', async (req, res) => {
+    try {
+      const { position, currentLevel } = req.query;
+      
+      if (!position) {
+        return res.status(400).json({ error: "Position is required" });
+      }
+
+      const normalizedPosition = (position as string).toUpperCase();
+      const level = (currentLevel as string) || 'FBS';
+
+      // Position demand scores (higher = more demand)
+      const positionDemand: Record<string, number> = {
+        'QB': 85, 'RB': 70, 'WR': 75, 'TE': 65, 'OL': 80, 'OT': 78, 'OG': 75, 'C': 72,
+        'DL': 75, 'DE': 78, 'DT': 72, 'LB': 70, 'DB': 72, 'CB': 74, 'S': 68, 'K': 45, 'P': 40
+      };
+
+      // Level transition success rates
+      const levelSuccess: Record<string, Record<string, number>> = {
+        'FBS': { 'FBS': 65, 'FCS': 85, 'D2': 90 },
+        'FCS': { 'FBS': 35, 'FCS': 70, 'D2': 80 },
+        'D2': { 'FBS': 15, 'FCS': 45, 'D2': 65 }
+      };
+
+      // Get roster needs across teams
+      const teams = await sportsDataService.getTeams();
+      const fbsTeams = teams.filter((t: any) => 
+        t.Conference && !t.Conference.includes('FCS')
+      );
+
+      // Count schools needing this position
+      let schoolsWithNeed = 0;
+      const idealCounts: Record<string, number> = {
+        'QB': 4, 'RB': 5, 'WR': 10, 'TE': 4, 'OL': 15, 'OT': 6, 'OG': 4, 'C': 2,
+        'DL': 10, 'DE': 6, 'DT': 4, 'LB': 10, 'DB': 12, 'CB': 6, 'S': 4, 'K': 2, 'P': 2
+      };
+
+      // Sample a few teams to estimate needs
+      for (const team of fbsTeams.slice(0, 15)) {
+        try {
+          const roster = await sportsDataService.getTeamRoster(team.TeamID || team.Key);
+          if (Array.isArray(roster)) {
+            const posCount = roster.filter((p: any) => p.Position?.toUpperCase() === normalizedPosition).length;
+            const ideal = idealCounts[normalizedPosition] || 4;
+            if (posCount < ideal) schoolsWithNeed++;
+          }
+        } catch { continue; }
+      }
+
+      // Extrapolate to all FBS teams
+      const estimatedSchoolsWithNeed = Math.round((schoolsWithNeed / 15) * fbsTeams.length);
+
+      // Calculate probability
+      const baseDemand = positionDemand[normalizedPosition] || 60;
+      const levelBonus = levelSuccess[level]?.['FBS'] || 54;
+      const needsBonus = Math.min(20, estimatedSchoolsWithNeed / 5);
+      
+      // Weighted calculation
+      let probability = (baseDemand * 0.4) + (levelBonus * 0.4) + (needsBonus * 0.2);
+      probability = Math.max(25, Math.min(95, probability)); // Clamp between 25-95%
+
+      res.json({
+        position: normalizedPosition,
+        currentLevel: level,
+        probability: Math.round(probability),
+        schoolsWithNeed: estimatedSchoolsWithNeed,
+        totalFBSSchools: fbsTeams.length,
+        factors: {
+          positionDemand: baseDemand,
+          levelTransitionRate: levelBonus,
+          marketNeed: needsBonus
+        },
+        message: `Based on ${estimatedSchoolsWithNeed} schools needing ${normalizedPosition}s, your success probability: ${Math.round(probability)}%`
+      });
+    } catch (error) {
+      console.error("Error calculating success probability:", error);
+      res.status(500).json({ error: "Failed to calculate success probability" });
+    }
+  });
+
   app.get('/api/roster-analysis/:teamId', async (req, res) => {
     try {
       const { teamId } = req.params;

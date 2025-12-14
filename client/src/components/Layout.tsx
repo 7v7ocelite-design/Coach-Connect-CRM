@@ -26,8 +26,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { label: "Coach Database", icon: Users, href: "/database" },
     { label: "Portal Intel", icon: Zap, href: "/intel" },
+    { label: "Portal Tracker", icon: Users, href: "/portal-tracker" },
     { label: "Find Your Fit", icon: Target, href: "/find-fit" },
-    { label: "Opportunities", icon: Briefcase, href: "/opportunities" },
     { label: "Admin & AI", icon: Settings, href: "/admin" },
   ];
 
