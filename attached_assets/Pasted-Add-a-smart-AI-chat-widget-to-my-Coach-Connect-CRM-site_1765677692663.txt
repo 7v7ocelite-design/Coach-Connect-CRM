@@ -1,0 +1,36 @@
+Add a smart AI chat widget to my Coach Connect CRM site that users can interact with to get answers about recruiting, coaches, and the transfer portal.
+
+**Requirements:**
+
+1. **Create a ChatWidget component** at `client/src/components/ChatWidget.tsx` with:
+   - A floating chat bubble button fixed to the bottom-right corner of the page (orange/gold color to match our brand)
+   - When clicked, opens a chat panel (400px wide, 600px tall) with smooth slide-up animation
+   - Message input field at the bottom with a Send button
+   - Scrollable message history showing user messages (right-aligned, blue) and AI responses (left-aligned, gray)
+   - Typing indicator (three animated dots) when AI is responding
+   - Close button to minimize back to the bubble
+   - Modern, clean design using our existing UI components from shadcn
+
+2. **Create a chat API endpoint** in `server/routes.ts`:
+   - POST endpoint at `/api/chat` that accepts `{ message: string }`
+   - Uses the ANTHROPIC_API_KEY from environment variables to call Claude AI
+   - System prompt should tell Claude it's an assistant for CFB Pipeline helping with:
+     * Finding college football coaches by position, school, or conference
+     * Explaining the transfer portal process and windows
+     * Roster analysis and recruiting needs
+     * General college football recruiting questions
+   - Returns `{ reply: string }` with the AI's response
+   - Handle errors gracefully
+
+3. **Add the ChatWidget to all pages**:
+   - Import `<ChatWidget />` in `client/src/pages/LandingPage.tsx` and render it at the bottom of the return statement
+   - Also add it to `Dashboard.tsx`, `CoachDatabase.tsx`, and `Intel.tsx` so it's available site-wide
+   - Make sure it doesn't interfere with other page elements (use z-index properly)
+
+4. **Test the integration**:
+   - Verify the chat bubble appears on all pages
+   - Test sending a message like "How do I find cornerback coaches in the SEC?"
+   - Confirm the AI responds with relevant information
+   - Check that the chat history persists during the session (use React state)
+
+Use TypeScript, follow the existing code style in the project, and make sure the chat widget is mobile-responsive.
