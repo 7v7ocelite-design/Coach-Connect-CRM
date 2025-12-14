@@ -558,6 +558,89 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // Find schools with needs at a specific position
+  app.get('/api/position-matches/:position', async (req, res) => {
+    try {
+      const { position } = req.params;
+      const { email } = req.query;
+      
+      // Check if user has active subscription for contact info
+      let hasActiveSubscription = false;
+      if (email && typeof email === 'string') {
+        const user = await storage.getUserByEmail(email);
+        hasActiveSubscription = user?.subscriptionStatus === 'active';
+      }
+      
+      const teams = await sportsDataService.getTeams();
+      
+      // Filter to FBS teams only
+      const fbsTeams = teams.filter((t: any) => 
+        t.Conference && !t.Conference.includes('FCS') && !t.Conference.includes('Division II')
+      ).slice(0, 50); // Limit to avoid API rate limits
+
+      const idealCounts: Record<string, number> = {
+        'QB': 4, 'RB': 5, 'WR': 10, 'TE': 4, 'OL': 15, 'OT': 6, 'OG': 4, 'C': 2,
+        'DL': 10, 'DE': 6, 'DT': 4, 'LB': 10, 'DB': 12, 'CB': 6, 'S': 4, 'K': 2, 'P': 2
+      };
+
+      const normalizedPosition = position.toUpperCase();
+      const idealCount = idealCounts[normalizedPosition] || 4;
+      
+      const matches: any[] = [];
+      
+      for (const team of fbsTeams.slice(0, 20)) { // Limit to prevent timeout
+        try {
+          const roster = await sportsDataService.getTeamRoster(team.TeamID || team.Key);
+          if (!Array.isArray(roster)) continue;
+          
+          const positionCount = roster.filter((p: any) => 
+            p.Position?.toUpperCase() === normalizedPosition
+          ).length;
+          
+          if (positionCount < idealCount) {
+            // Find position coach
+            const coaches = await storage.getCoaches({ search: team.School });
+            const positionCoach = coaches.find((c: any) => 
+              c.position?.toLowerCase().includes(position.toLowerCase()) ||
+              c.position?.toLowerCase().includes('coordinator')
+            ) || coaches[0];
+
+            matches.push({
+              teamId: team.TeamID || team.Key,
+              school: team.School || team.Name,
+              conference: team.Conference,
+              currentCount: positionCount,
+              idealCount,
+              need: idealCount - positionCount,
+              coach: positionCoach ? {
+                id: positionCoach.id,
+                name: positionCoach.name,
+                position: positionCoach.position,
+                email: hasActiveSubscription ? positionCoach.email : null,
+                twitter: hasActiveSubscription ? positionCoach.twitter : null
+              } : null
+            });
+          }
+        } catch (err) {
+          // Skip teams with API errors
+          continue;
+        }
+      }
+
+      // Sort by need (highest first)
+      matches.sort((a, b) => b.need - a.need);
+
+      res.json({ 
+        position: normalizedPosition, 
+        matches: matches.slice(0, 15),
+        total: matches.length 
+      });
+    } catch (error) {
+      console.error("Error finding position matches:", error);
+      res.status(500).json({ error: "Failed to find position matches" });
+    }
+  });
+
   app.get('/api/roster-analysis/:teamId', async (req, res) => {
     try {
       const { teamId } = req.params;

@@ -37,7 +37,20 @@ import RosterAnalysisModal from "@/components/RosterAnalysisModal";
 export default function CoachDatabase() {
   const [searchTerm, setSearchTerm] = useState("");
   const [editCoach, setEditCoach] = useState<Coach | null>(null);
+  const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
   const queryClient = useQueryClient();
+
+  const userEmail = localStorage.getItem("cfb_user_email");
+  const { data: subscriptionData } = useQuery({
+    queryKey: ["subscription", userEmail],
+    queryFn: async () => {
+      if (!userEmail) return { hasActiveSubscription: false };
+      const res = await fetch(`/api/subscription/check/${encodeURIComponent(userEmail)}`);
+      return res.json();
+    },
+    enabled: !!userEmail,
+  });
+  const hasActiveSubscription = subscriptionData?.hasActiveSubscription || false;
 
   const { data: coaches = [], isLoading } = useQuery<Coach[]>({
     queryKey: ['/api/coaches', searchTerm],
@@ -109,7 +122,13 @@ export default function CoachDatabase() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {coaches.map((coach, index) => (
-              <CoachCard key={coach.id} coach={coach} index={index} onEdit={() => setEditCoach(coach)} />
+              <CoachCard 
+                key={coach.id} 
+                coach={coach} 
+                index={index} 
+                onEdit={() => setEditCoach(coach)} 
+                onViewRoster={() => setRosterCoach(coach)}
+              />
             ))}
           </div>
         )}
@@ -150,13 +169,22 @@ export default function CoachDatabase() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Roster Analysis Modal */}
+      <RosterAnalysisModal
+        open={!!rosterCoach}
+        onOpenChange={() => setRosterCoach(null)}
+        schoolName={rosterCoach?.school || ""}
+        coachName={rosterCoach?.name || ""}
+        hasActiveSubscription={hasActiveSubscription}
+      />
       </Paywall>
       <ChatWidget />
     </Layout>
   );
 }
 
-function CoachCard({ coach, index, onEdit }: any) {
+function CoachCard({ coach, index, onEdit, onViewRoster }: any) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -164,7 +192,16 @@ function CoachCard({ coach, index, onEdit }: any) {
       transition={{ delay: index * 0.05 }}
     >
       <Card className="h-full group hover:shadow-luxury transition-all duration-300 border-border hover:border-primary/50 overflow-hidden relative">
-        <div className="absolute top-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="absolute top-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-8 w-8 text-muted-foreground hover:text-primary" 
+            onClick={onViewRoster}
+            data-testid={`button-roster-${coach.id}`}
+          >
+            <BarChart3 className="h-4 w-4" />
+          </Button>
           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={onEdit}>
             <Pencil className="h-4 w-4" />
           </Button>
