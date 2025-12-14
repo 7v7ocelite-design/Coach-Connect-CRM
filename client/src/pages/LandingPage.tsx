@@ -234,7 +234,7 @@ export default function LandingPage() {
               <div className="flex items-center gap-6 text-sm text-gray-500 pt-4 font-mono uppercase tracking-widest">
                 <div className="flex items-center gap-2">
                   <Star className="h-4 w-4 text-[#D4A843] fill-[#D4A843]" />
-                  <span>500+ Active Coaches</span>
+                  <span>1,600+ Active Coaches</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-4 w-4 text-[#D4A843]" />
@@ -329,8 +329,8 @@ export default function LandingPage() {
               viewport={{ once: true }}
             >
               <h2 className="text-5xl md:text-7xl font-heading font-bold text-[#1a1a1a] leading-none">
-                500+ COACHES. <br />
-                <span className="text-[#D4A843]">ONE SEARCH.</span>
+                1,600+ COACHES. <br />
+                <span className="text-[#D4A843]">OVER 200+ SCHOOLS.</span>
               </h2>
             </motion.div>
             
@@ -356,23 +356,23 @@ export default function LandingPage() {
           {/* 3D Parallax Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 perspective-1000">
              <CoachParallaxCard 
-               name="Lincoln Riley" 
-               school="USC" 
-               title="Head Coach" 
+               name="Marcus Thompson" 
+               school="Georgia" 
+               title="Quality Control Analyst" 
                division="FBS" 
                delay={0}
              />
              <CoachParallaxCard 
-               name="Ryan Day" 
-               school="Ohio State" 
-               title="Head Coach" 
+               name="David Mitchell" 
+               school="Penn State" 
+               title="Tight Ends Coach" 
                division="FBS" 
                delay={0.1}
              />
              <CoachParallaxCard 
-               name="Deion Sanders" 
-               school="Colorado" 
-               title="Head Coach" 
+               name="Sarah Williams" 
+               school="Texas A&M" 
+               title="Director of Player Personnel" 
                division="FBS" 
                delay={0.2}
              />
