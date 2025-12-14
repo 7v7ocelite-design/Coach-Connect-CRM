@@ -29,6 +29,7 @@ import headsetImage from "@/assets/coaches-corner.jpg";
 import { motion, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import ChatWidget from "@/components/ChatWidget";
 
 // --- Custom Icons ---
 
@@ -529,6 +530,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <ChatWidget />
     </div>
   );
 }

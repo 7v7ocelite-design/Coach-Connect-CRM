@@ -29,6 +29,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Coach } from "@shared/schema";
+import ChatWidget from "@/components/ChatWidget";
 
 export default function CoachDatabase() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -145,6 +146,7 @@ export default function CoachDatabase() {
           )}
         </DialogContent>
       </Dialog>
+      <ChatWidget />
     </Layout>
   );
 }

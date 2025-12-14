@@ -1,5 +1,6 @@
 
 import Layout from "@/components/Layout";
+import ChatWidget from "@/components/ChatWidget";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { 
@@ -90,6 +91,7 @@ export default function Intel() {
         </div>
 
       </div>
+      <ChatWidget />
     </Layout>
   );
 }

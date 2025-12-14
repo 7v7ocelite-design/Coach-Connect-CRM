@@ -17,6 +17,7 @@ import { motion } from "framer-motion";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { useQuery } from "@tanstack/react-query";
 import { type CoachingChange } from "@shared/schema";
+import ChatWidget from "@/components/ChatWidget";
 
 export default function Dashboard() {
   const { data: stats } = useQuery({
@@ -211,6 +212,7 @@ export default function Dashboard() {
         </motion.div>
 
       </motion.div>
+      <ChatWidget />
     </Layout>
   );
 }

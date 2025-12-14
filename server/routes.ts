@@ -5,14 +5,59 @@ import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunityS
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
+import Anthropic from "@anthropic-ai/sdk";
 
 const upload = multer({ storage: multer.memoryStorage() });
+
+const anthropic = new Anthropic({
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+});
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
+  // ===== CHAT ENDPOINT =====
+  
+  app.post("/api/chat", async (req, res) => {
+    try {
+      const { message } = req.body;
+      
+      if (!message || typeof message !== "string") {
+        return res.status(400).json({ error: "Message is required" });
+      }
+
+      const response = await anthropic.messages.create({
+        model: "claude-sonnet-4-5-20250514",
+        max_tokens: 1024,
+        system: `You are an AI assistant for CFB Pipeline, a college football recruiting marketplace and CRM platform. You help users with:
+
+1. Finding college football coaches by position, school, division, or conference
+2. Explaining the NCAA transfer portal process, windows, and rules
+3. Understanding roster analysis and recruiting needs at different programs
+4. General college football recruiting questions and strategies
+
+Be helpful, concise, and knowledgeable about college football recruiting. When users ask about specific coaches or schools, provide relevant information. If you don't know something specific, say so but offer to help with related topics.
+
+Keep responses conversational and under 200 words unless the user needs detailed information.`,
+        messages: [
+          { role: "user", content: message }
+        ],
+      });
+
+      const reply = response.content[0].type === "text" 
+        ? response.content[0].text 
+        : "I couldn't generate a response.";
+
+      res.json({ reply });
+    } catch (error) {
+      console.error("Chat error:", error);
+      res.status(500).json({ error: "Failed to process chat message" });
+    }
+  });
+
   // ===== COACH ROUTES =====
   
   // Get all coaches with optional filters
