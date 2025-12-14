@@ -26,6 +26,7 @@ import {
   DoorOpen
 } from "lucide-react";
 import heroImage from "@assets/Gemini_Generated_Image_5hn15j5hn15j5hn1_1765685449411.png";
+import coachesCornerImage from "@assets/yo_1765687973422.jpg";
 import { motion, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -352,6 +353,20 @@ export default function LandingPage() {
               </div>
             </motion.div>
           </div>
+
+          {/* Coaches Corner Image */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="mb-12"
+          >
+            <img 
+              src={coachesCornerImage} 
+              alt="Coaches Corner - headset and whistle" 
+              className="w-full max-w-2xl mx-auto rounded-2xl shadow-xl border border-gray-100"
+            />
+          </motion.div>
 
           {/* 3D Parallax Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 perspective-1000">
