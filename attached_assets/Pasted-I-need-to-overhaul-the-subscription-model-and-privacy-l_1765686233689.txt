@@ -1,0 +1,71 @@
+I need to overhaul the subscription model and privacy logic for "CFB Pipeline". We are moving to a 3-tier model and implementing strict privacy controls for coach phone numbers.
+
+CRITICAL PRIVACY RULE:
+
+Never send coach phone numbers to the client-side (frontend).
+
+The "Phone" field must never be visible. Instead, it will be a "Request Number" button that triggers an admin alert.
+
+1. The Three Tiers:
+
+Free Tier (Viewer):
+
+Access: Can search/browse database.
+
+Visible: Names, Schools, Positions, Location.
+
+Hidden: Email (Blurred), Twitter (Blurred), Phone (Hidden).
+
+CTA: "Upgrade to Unlock".
+
+Standard Tier ($8.99/week):
+
+Access: Unlocks Emails (Copyable) and Twitter (Clickable).
+
+Features: Portal News, AI Chat, Roster Needs.
+
+Phone Logic: Shows a "Request Phone Number" button.
+
+Action: Clicking sends an alert to the Admin (me) to review. It does NOT show the number.
+
+Premier Pro Tier ($50/week) - NEW:
+
+Access: Everything in Standard.
+
+Exclusive Feature: "Live Recruiting Agent".
+
+UI: Add a "Concierge Dashboard" where these users can submit requests (e.g., "Please text Coach Smith for me").
+
+2. Implementation Tasks:
+
+Task A: Update CoachDatabase.tsx (Privacy Logic)
+
+Remove any code that renders the phone number string.
+
+Replace the phone icon/text with a button component RequestPhoneBtn.
+
+Logic:
+
+If Free: Button is disabled/locked.
+
+If Standard/Premier: Button is active. On click, call API /api/request-phone (logs request in DB, sends Admin notification). Show Toast: "Request sent for approval."
+
+Task B: Rebuild Pricing Page (UI Update)
+
+Redesign the Pricing Page (currently showing one card) to display 3 Columns:
+
+Free: "Scout" (List free features).
+
+Standard ($8.99/wk): "Recruit" (Highlight: Unlimited Emails/Twitter + AI).
+
+Premier Pro ($50/wk): "Commit" (Highlight: Live Agent Service, Manual Assistance).
+
+Use the existing Gold/Black styling (as seen in my current UI).
+
+The "Premier Pro" card should be highlighted as the "Ultimate" option.
+
+Task C: Backend & Database
+
+Update User model to handle 3 tier values: free, standard, premier.
+
+Create a new table/model AgentRequests to store the messages from Premier users (e.g., Request Type, Target Coach, Message Content, Status)
