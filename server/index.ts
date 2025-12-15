@@ -13,6 +13,7 @@ const httpServer = createServer(app);
 
 declare module "express-session" {
   interface SessionData {
+    userId?: string;
     adminId?: string;
     isAdmin?: boolean;
   }

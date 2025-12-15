@@ -11,6 +11,7 @@ import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
 import { sportsDataService } from "./sportsdata-service";
 import * as cheerio from "cheerio";
 import crypto from "crypto";
+import { promisify } from "util";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -19,8 +20,23 @@ const anthropic = new Anthropic({
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
-// Hash password with SHA-256
-function hashPassword(password: string): string {
+const scryptAsync = promisify(crypto.scrypt);
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${salt}:${derivedKey.toString("hex")}`;
+}
+
+async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  const [salt, hash] = storedHash.split(":");
+  if (!salt || !hash) return false;
+  const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
+  const storedBuffer = Buffer.from(hash, "hex");
+  return crypto.timingSafeEqual(derivedKey, storedBuffer);
+}
+
+function hashPasswordSync(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
@@ -62,7 +78,7 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Invalid credentials" });
       }
       
-      const hashedPassword = hashPassword(password);
+      const hashedPassword = hashPasswordSync(password);
       if (admin.password !== hashedPassword) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
@@ -92,13 +108,133 @@ export async function registerRoutes(
     try {
       const adminEmail = "info@ocelitefootball";
       const adminPassword = "AuraQuest2023!";
-      const hashedPassword = hashPassword(adminPassword);
-      await storage.createOrUpdateAdmin(adminEmail, hashedPassword);
+      const hashedPwd = hashPasswordSync(adminPassword);
+      await storage.createOrUpdateAdmin(adminEmail, hashedPwd);
       console.log("Admin account initialized");
     } catch (error) {
       console.error("Failed to initialize admin account:", error);
     }
   })();
+
+  // ===== USER AUTH ROUTES =====
+
+  // Helper to check if user has active subscription
+  async function getHasActiveSubscription(req: Request): Promise<boolean> {
+    if (req.session?.isAdmin === true) {
+      return true;
+    }
+    if (req.session?.userId) {
+      const user = await storage.getUser(req.session.userId);
+      return user?.subscriptionStatus === "active";
+    }
+    return false;
+  }
+
+  // Register new user
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+
+      if (!email || typeof email !== "string" || !email.includes("@")) {
+        return res.status(400).json({ error: "Valid email is required" });
+      }
+
+      if (!password || typeof password !== "string" || password.length < 8) {
+        return res.status(400).json({ error: "Password must be at least 8 characters" });
+      }
+
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ error: "Email already registered" });
+      }
+
+      const hashedPwd = await hashPassword(password);
+      const user = await storage.createUser({ email, password: hashedPwd });
+
+      req.session.userId = user.id;
+
+      const hasActiveSubscription = user.subscriptionStatus === "active";
+
+      res.status(201).json({
+        user: { id: user.id, email: user.email },
+        hasActiveSubscription,
+        subscriptionStatus: user.subscriptionStatus,
+      });
+    } catch (error) {
+      console.error("Register error:", error);
+      res.status(500).json({ error: "Registration failed" });
+    }
+  });
+
+  // Login user
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+
+      if (!email || !password) {
+        return res.status(400).json({ error: "Email and password are required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user || !user.password) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const isValid = await verifyPassword(password, user.password);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      req.session.userId = user.id;
+
+      const hasActiveSubscription = user.subscriptionStatus === "active";
+
+      res.json({
+        user: { id: user.id, email: user.email },
+        hasActiveSubscription,
+        subscriptionStatus: user.subscriptionStatus,
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "Login failed" });
+    }
+  });
+
+  // Logout user
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      res.json({ success: true, message: "Logged out successfully" });
+    });
+  });
+
+  // Get current user info
+  app.get("/api/me", async (req, res) => {
+    try {
+      if (!req.session?.userId) {
+        return res.json({ user: null, hasActiveSubscription: false });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.json({ user: null, hasActiveSubscription: false });
+      }
+
+      const hasActiveSubscription = user.subscriptionStatus === "active" || req.session.isAdmin === true;
+
+      res.json({
+        user: { id: user.id, email: user.email, isAdmin: user.isAdmin },
+        hasActiveSubscription,
+        subscriptionStatus: user.subscriptionStatus,
+        subscriptionCurrentPeriodEnd: user.subscriptionCurrentPeriodEnd,
+      });
+    } catch (error) {
+      console.error("Get me error:", error);
+      res.status(500).json({ error: "Failed to get user info" });
+    }
+  });
   
   // ===== CHAT ENDPOINT =====
   

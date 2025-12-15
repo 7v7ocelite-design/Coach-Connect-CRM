@@ -1,0 +1,41 @@
+You are working in a TypeScript Express server in `server/index.ts` and `server/routes.ts` with a Postgres DB via Drizzle (`server/storage.ts`, `shared/schema.ts`). The app currently has only admin sessions and a fake paywall based on localStorage email.
+
+TASK: Implement real user authentication using the existing `users` table (which already has `email` and `password` columns). Use *built-in Node crypto* (scrypt) for password hashing (do NOT use SHA-256). Do NOT add new npm dependencies unless absolutely required.
+
+REQUIREMENTS:
+1) Extend express-session types in `server/index.ts` to include:
+   - `userId?: string`
+   - keep existing `adminId?: string`, `isAdmin?: boolean`
+
+2) Add password hashing utilities (scrypt) somewhere appropriate (either a new file like `server/auth.ts` or inside `server/routes.ts`):
+   - `hashPassword(password) -> string` format should include salt and hash (e.g. `salt:hash`)
+   - `verifyPassword(password, storedHash) -> boolean` using timingSafeEqual
+
+3) Add auth routes in `server/routes.ts`:
+   - POST `/api/auth/register` body: `{ email, password }`
+     - validate email and minimum password length (>= 8)
+     - create user if not exists
+     - store password hash in `users.password`
+     - set `req.session.userId = user.id`
+     - return `{ user: { id, email }, hasActiveSubscription, subscriptionStatus }` (do NOT return password)
+   - POST `/api/auth/login` body: `{ email, password }`
+     - lookup user by email
+     - verify password
+     - set session userId
+     - return same shape as register
+   - POST `/api/auth/logout` destroys session
+   - GET `/api/me`
+     - if not logged in return `{ user: null, hasActiveSubscription: false }`
+     - if logged in return `{ user: { id, email, isAdmin }, hasActiveSubscription, subscriptionStatus, subscriptionCurrentPeriodEnd }`
+
+4) Create a helper `getHasActiveSubscription(req)` that:
+   - returns true if `req.session.isAdmin === true`
+   - else if `req.session.userId` exists, load user by id and return `user.subscriptionStatus === "active"`
+   - else false
+
+5) Do NOT break existing admin login routes yet. Leave admin routes as-is for now, but ensure sessions can hold both admin + user fields safely.
+
+ACCEPTANCE TESTS (must be true after implementation):
+- POST /api/auth/register creates a user with scrypt-hashed password (not SHA256).
+- GET /api/me returns user info when logged in, otherwise user:null.
+- Session cookie works across requests.
