@@ -49,6 +49,15 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+// User authentication middleware (requires logged-in user or admin)
+function requireUser(req: Request, res: Response, next: NextFunction) {
+  if (req.session?.userId || req.session?.isAdmin) {
+    next();
+  } else {
+    res.status(401).json({ error: "Authentication required" });
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -573,27 +582,27 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   });
 
   // Create checkout session
-  app.post("/api/checkout", async (req, res) => {
+  app.post("/api/checkout", requireUser, async (req, res) => {
     try {
-      const { email, priceId } = req.body;
+      const { priceId } = req.body;
       
-      if (!email || !priceId) {
-        return res.status(400).json({ error: "Email and priceId are required" });
+      if (!priceId) {
+        return res.status(400).json({ error: "priceId is required" });
+      }
+
+      // Get user from session (not from client request)
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
       }
 
       const stripe = await getUncachableStripeClient();
-
-      // Find or create user
-      let user = await storage.getUserByEmail(email);
-      if (!user) {
-        user = await storage.createUser({ email });
-      }
 
       // Find or create Stripe customer
       let customerId = user.stripeCustomerId;
       if (!customerId) {
         const customer = await stripe.customers.create({
-          email,
+          email: user.email,
           metadata: { userId: user.id },
         });
         await storage.updateUserStripeInfo(user.id, { stripeCustomerId: customer.id });
@@ -622,16 +631,15 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   });
 
   // Create customer portal session
-  app.post("/api/customer-portal", async (req, res) => {
+  app.post("/api/customer-portal", requireUser, async (req, res) => {
     try {
-      const { email } = req.body;
-      
-      if (!email) {
-        return res.status(400).json({ error: "Email is required" });
+      // Get user from session (not from client request)
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
       }
 
-      const user = await storage.getUserByEmail(email);
-      if (!user?.stripeCustomerId) {
+      if (!user.stripeCustomerId) {
         return res.status(400).json({ error: "No subscription found" });
       }
 
