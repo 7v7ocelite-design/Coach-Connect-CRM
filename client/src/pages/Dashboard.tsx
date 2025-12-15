@@ -126,7 +126,7 @@ export default function Dashboard() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   <span>Transfer Window</span>
-                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">OPEN</Badge>
+                  <span className="text-sm text-muted-foreground">Portal opens January 2nd 2026</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col items-center justify-center py-6">
