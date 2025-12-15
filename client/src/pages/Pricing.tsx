@@ -118,9 +118,23 @@ export default function Pricing() {
 
     setIsLoading(plan.id);
     try {
+      const meRes = await fetch("/api/me", { credentials: "include" });
+      const meData = await meRes.json();
+      
+      if (!meData.user) {
+        toast({
+          title: "Sign in Required",
+          description: "Please sign in or create an account before subscribing.",
+          variant: "destructive",
+        });
+        setLocation("/coaches");
+        return;
+      }
+
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ 
           priceId: plan.priceId 
         }),

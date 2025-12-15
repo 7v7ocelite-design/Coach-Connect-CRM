@@ -48,29 +48,15 @@ export default function CoachDatabase() {
   const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
   const queryClient = useQueryClient();
 
-  const userEmail = localStorage.getItem("cfb_user_email");
-  const { data: subscriptionData } = useQuery({
-    queryKey: ["subscription", userEmail],
+  const { data: meData } = useQuery({
+    queryKey: ["/api/me"],
     queryFn: async () => {
-      if (!userEmail) return { hasActiveSubscription: false };
-      const res = await fetch(
-        `/api/subscription/check/${encodeURIComponent(userEmail)}`,
-      );
-      return res.json();
-    },
-    enabled: !!userEmail,
-  });
-  const hasActiveSubscription =
-    subscriptionData?.hasActiveSubscription || false;
-
-  const { data: adminStatus } = useQuery({
-    queryKey: ["/api/admin/check"],
-    queryFn: async () => {
-      const res = await fetch("/api/admin/check", { credentials: "include" });
+      const res = await fetch("/api/me", { credentials: "include" });
       return res.json();
     },
   });
-  const isAdmin = adminStatus?.isAdmin || false;
+  const hasActiveSubscription = meData?.hasActiveSubscription || false;
+  const isAdmin = meData?.user?.isAdmin || false;
 
   const { data: coaches = [], isLoading } = useQuery<Coach[]>({
     queryKey: [
@@ -89,7 +75,7 @@ export default function CoachDatabase() {
         params.append("division", divisionFilter);
       if (positionFilter && positionFilter !== "all")
         params.append("position", positionFilter);
-      const res = await fetch(`/api/coaches?${params.toString()}`);
+      const res = await fetch(`/api/coaches?${params.toString()}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch coaches");
       return res.json();
     },
@@ -100,6 +86,7 @@ export default function CoachDatabase() {
       const res = await fetch(`/api/coaches/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to update coach");

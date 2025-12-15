@@ -23,29 +23,23 @@ interface PortalEntry {
 }
 
 export default function PortalTracker() {
-  const userEmail = localStorage.getItem("cfb_user_email");
-  
-  const { data: subscriptionData } = useQuery({
-    queryKey: ["subscription", userEmail],
+  const { data: meData } = useQuery({
+    queryKey: ["/api/me"],
     queryFn: async () => {
-      if (!userEmail) return { hasActiveSubscription: false };
-      const res = await fetch(`/api/subscription/check/${encodeURIComponent(userEmail)}`);
+      const res = await fetch("/api/me", { credentials: "include" });
       return res.json();
     },
-    enabled: !!userEmail,
   });
-  const hasActiveSubscription = subscriptionData?.hasActiveSubscription || false;
+  const hasActiveSubscription = meData?.hasActiveSubscription || false;
 
   const { data: entriesData, isLoading, refetch, dataUpdatedAt } = useQuery<{ entries: PortalEntry[]; total: number }>({
-    queryKey: ["portal-entries", userEmail],
+    queryKey: ["portal-entries"],
     queryFn: async () => {
-      const params = new URLSearchParams();
-      if (userEmail) params.append('email', userEmail);
-      const res = await fetch(`/api/portal-entries?${params}`);
+      const res = await fetch("/api/portal-entries", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch entries");
       return res.json();
     },
-    refetchInterval: 1000 * 60 * 30, // Refresh every 30 minutes
+    refetchInterval: 1000 * 60 * 30,
   });
 
   const entries = entriesData?.entries || [];

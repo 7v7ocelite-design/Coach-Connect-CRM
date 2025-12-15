@@ -72,24 +72,19 @@ export default function PositionMatcher() {
   const [selectedClass, setSelectedClass] = useState<string>("");
   const [searchTriggered, setSearchTriggered] = useState(false);
 
-  const userEmail = localStorage.getItem("cfb_user_email");
-  const { data: subscriptionData } = useQuery({
-    queryKey: ["subscription", userEmail],
+  const { data: meData } = useQuery({
+    queryKey: ["/api/me"],
     queryFn: async () => {
-      if (!userEmail) return { hasActiveSubscription: false };
-      const res = await fetch(`/api/subscription/check/${encodeURIComponent(userEmail)}`);
+      const res = await fetch("/api/me", { credentials: "include" });
       return res.json();
     },
-    enabled: !!userEmail,
   });
-  const hasActiveSubscription = subscriptionData?.hasActiveSubscription || false;
+  const hasActiveSubscription = meData?.hasActiveSubscription || false;
 
   const { data: matchData, isLoading, refetch } = useQuery<{ position: string; matches: PositionMatch[]; total: number }>({
-    queryKey: ["position-matches", selectedPosition, userEmail],
+    queryKey: ["position-matches", selectedPosition],
     queryFn: async () => {
-      const params = new URLSearchParams();
-      if (userEmail) params.append('email', userEmail);
-      const res = await fetch(`/api/position-matches/${selectedPosition}?${params}`);
+      const res = await fetch(`/api/position-matches/${selectedPosition}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch matches");
       return res.json();
     },
