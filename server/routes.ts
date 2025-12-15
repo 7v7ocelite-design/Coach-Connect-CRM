@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, type InsertCoach } from "@shared/schema";
+import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, type InsertCoach, type Coach } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
@@ -128,6 +128,11 @@ export async function registerRoutes(
       return user?.subscriptionStatus === "active";
     }
     return false;
+  }
+
+  // Redact contact fields from coach (returns new object, does not mutate)
+  function redactCoach(coach: Coach): Coach {
+    return { ...coach, email: null, phone: null, twitter: null };
   }
 
   // Register new user
@@ -287,7 +292,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         state: state as string,
         position: position as string,
       });
-      res.json(coaches);
+      
+      const hasAccess = await getHasActiveSubscription(req);
+      const result = hasAccess ? coaches : coaches.map(redactCoach);
+      
+      res.json(result);
     } catch (error) {
       console.error("Error fetching coaches:", error);
       res.status(500).json({ error: "Failed to fetch coaches" });
@@ -301,7 +310,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (!coach) {
         return res.status(404).json({ error: "Coach not found" });
       }
-      res.json(coach);
+      
+      const hasAccess = await getHasActiveSubscription(req);
+      res.json(hasAccess ? coach : redactCoach(coach));
     } catch (error) {
       console.error("Error fetching coach:", error);
       res.status(500).json({ error: "Failed to fetch coach" });
