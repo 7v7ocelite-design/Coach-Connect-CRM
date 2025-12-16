@@ -38,6 +38,10 @@ export function log(message: string, source = "express") {
 
 async function initStripe() {
   const databaseUrl = process.env.DATABASE_URL;
+  const host = databaseUrl ? new URL(databaseUrl).hostname : "(missing)";
+  console.log('[BOOT] DATABASE_URL present =', Boolean(databaseUrl));
+  console.log('[BOOT] DB host =', host);
+  
 
   if (!databaseUrl) {
     console.warn('DATABASE_URL not set, skipping Stripe initialization');
