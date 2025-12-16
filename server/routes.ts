@@ -62,6 +62,22 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  // Database health check endpoint
+  app.get("/api/health/db", async (req, res) => {
+    try {
+      const result = await storage.db.execute(
+        `SELECT current_database() AS db,
+        current_schema() AS schema,
+        current_setting('search_path') AS search_path,
+        to_regclass('public.users') AS users_table,
+        to_regclass('public.coaches') AS coaches_table`
+        );
+      res.json(result.rows[0]);
+      } catch (error: any) {
+      res.status(500).json({ error: error.message });
+      }
+    });
   
   // ===== ADMIN AUTH ROUTES =====
   
