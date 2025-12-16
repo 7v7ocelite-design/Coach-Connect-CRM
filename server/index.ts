@@ -39,19 +39,33 @@ export function log(message: string, source = "express") {
 async function initStripe() {
   const databaseUrl = process.env.DATABASE_URL;
 
+  // Log database host for debugging (Step 2)
+  let dbHost = "(missing)";
+  try {
+    if (databaseUrl) dbHost = new URL(databaseUrl).hostname;
+  } catch {}
+  console.log('[BOOT] DATABASE_URL host =', dbHost);
+  console.log('[BOOT] PGHOST =', process.env.PGHOST ?? '(missing)');
+
   if (!databaseUrl) {
     console.warn('DATABASE_URL not set, skipping Stripe initialization');
     return;
   }
 
+  // Step 1: Separate try/catch for DB initialization
   try {
-    console.log('Initializing Stripe schema...');
+    console.log('Initializing database schema...');
     await runMigrations({ 
       databaseUrl,
       schema: 'stripe'
     });
-    console.log('Stripe schema ready');
+    console.log('Database schema ready');
+  } catch (error) {
+    console.error('[DB INIT FAILED]', error);
+    return;
+  }
 
+  try {
     const stripeSync = await getStripeSync();
 
     console.log('Setting up managed webhook...');
@@ -74,12 +88,11 @@ async function initStripe() {
         console.error('Error syncing Stripe data:', err);
       });
   } catch (error) {
-    console.error('Failed to initialize Stripe:', error);
+    console.error('[STRIPE INIT FAILED]', error);
   }
 }
-
 (async () => {
-  await initStripe();
+  await initStripe()
 
   app.post(
     '/api/stripe/webhook/:uuid',
