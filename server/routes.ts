@@ -1,4 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
+import rateLimit from 'express-rate-limit';
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, type InsertCoach, type Coach } from "@shared/schema";
@@ -12,6 +13,35 @@ import { sportsDataService } from "./sportsdata-service";
 import * as cheerio from "cheerio";
 import crypto from "crypto";
 import { promisify } from "util";
+
+// ===== RATE LIMITING CONFIGURATION =====
+
+// Strict rate limiting for authentication endpoints (prevent brute force)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 attempts per 15 minutes per IP
+  message: { error: 'Too many authentication attempts. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  });
+
+// Strict rate limiting for coaches endpoint (prevent scraping)
+const coachesLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 requests per minute per IP
+  message: { error: 'Too many requests. Please slow down.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Rate limiting for AI chat endpoint (expensive API calls)
+const chatLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10, // 10 messages per minute per IP
+  message: { error: 'Too many chat messages. Please wait a moment.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -63,21 +93,15 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
-  // Database health check endpoint
+  // Database health check endpoint (secured - no internal details exposed)
   app.get("/api/health/db", async (req, res) => {
     try {
-      const result = await storage.db.execute(
-        `SELECT current_database() AS db,
-        current_schema() AS schema,
-        current_setting('search_path') AS search_path,
-        to_regclass('public.users') AS users_table,
-        to_regclass('public.coaches') AS coaches_table`
-        );
-      res.json(result.rows[0]);
-      } catch (error: any) {
-      res.status(500).json({ error: error.message });
-      }
-    });
+      const isHealthy = await storage.healthCheck();
+      res.json({ ok: isHealthy });
+    } catch {
+      res.json({ ok: false });
+    }
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   
@@ -161,7 +185,7 @@ export async function registerRoutes(
   }
 
   // Register new user
-  app.post("/api/auth/register", async (req, res) => {
+  app.post("/api/auth/register", authLimiter, async (req, res) => {
     try {
       const { email, password } = req.body;
 
@@ -197,7 +221,7 @@ export async function registerRoutes(
   });
 
   // Login user
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", authLimiter, async (req, res) => {
     try {
       const { email, password } = req.body;
 
@@ -268,7 +292,7 @@ export async function registerRoutes(
   
   // ===== CHAT ENDPOINT =====
   
-  app.post("/api/chat", async (req, res) => {
+  app.post("/api/chat", chatLimiter, async (req, res) => {
     try {
       const { message } = req.body;
       
@@ -308,7 +332,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // ===== COACH ROUTES =====
   
   // Get all coaches with optional filters
-  app.get("/api/coaches", async (req, res) => {
+  app.get("/api/coaches", coachesLimiter, async (req, res) => {
     try {
       const { division, search, state, position } = req.query;
       const coaches = await storage.getCoaches({
@@ -329,7 +353,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   });
 
   // Get single coach
-  app.get("/api/coaches/:id", async (req, res) => {
+  app.get("/api/coaches/:id", coachesLimiter, async (req, res) => {
     try {
       const coach = await storage.getCoach(req.params.id);
       if (!coach) {

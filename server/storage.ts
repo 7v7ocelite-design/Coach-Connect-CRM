@@ -46,6 +46,9 @@ export interface IStorage {
   // Admin operations
   createOrUpdateAdmin(email: string, hashedPassword: string): Promise<User>;
   getAdminByEmail(email: string): Promise<User | undefined>;
+  
+  // Health check
+  healthCheck(): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -260,6 +263,15 @@ export class DatabaseStorage implements IStorage {
       sql`SELECT * FROM stripe.subscriptions WHERE id = ${subscriptionId}`
     );
     return result.rows[0] || null;
+  }
+
+  async healthCheck(): Promise<boolean> {
+    try {
+      await this.db.execute(sql`SELECT 1`);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
