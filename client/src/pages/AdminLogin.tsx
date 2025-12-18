@@ -34,7 +34,7 @@ export default function AdminLogin() {
         return;
       }
 
-      setLocation("/admin");
+      setLocation("/admin/dashboard");
     } catch (err) {
       setError("Failed to connect to server");
     } finally {
