@@ -41,7 +41,9 @@ export default function AdminLogin() {
       }
 
       console.log("[ADMIN LOGIN] Login successful, redirecting to /admin/dashboard");
-      window.location.href = "/admin/dashboard";
+      setTimeout(() => {
+        window.location.replace("/admin/dashboard");
+      }, 100);
     } catch (err) {
       console.error("[ADMIN LOGIN] Error:", err);
       setError("Failed to connect to server");
