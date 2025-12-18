@@ -1366,9 +1366,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       });
 
       res.json({ url: session.url, sessionId: session.id });
-    } catch (error) {
-      console.error("Error creating checkout session:", error);
-      res.status(500).json({ error: "Failed to create checkout session" });
+    } catch (error: any) {
+      console.error("Error creating checkout session:", error?.message || error);
+      console.error("Full error:", JSON.stringify(error, null, 2));
+      res.status(500).json({ error: error?.message || "Failed to create checkout session" });
     }
   });
 
