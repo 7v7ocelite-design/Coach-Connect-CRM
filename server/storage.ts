@@ -55,9 +55,15 @@ export class DatabaseStorage implements IStorage {
   private db;
 
   constructor() {
+    const isSupabase = process.env.DATABASE_URL?.includes('supabase') || 
+                       process.env.DATABASE_URL?.includes('pooler.supabase');
+    
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_URL?.includes('supabase') ? { rejectUnauthorized: false } : undefined,
+      ssl: isSupabase ? { rejectUnauthorized: false } : undefined,
+      connectionTimeoutMillis: 15000,
+      idleTimeoutMillis: 30000,
+      max: 10,
     });
     this.db = drizzle(pool);
   }
