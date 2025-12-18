@@ -14,6 +14,11 @@ import {
   Lock,
   Pencil,
   BarChart3,
+  Heart,
+  MapPin,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
@@ -351,6 +356,17 @@ export default function CoachDatabase() {
   );
 }
 
+function getDivisionBadgeColor(division: string | null) {
+  switch (division?.toUpperCase()) {
+    case 'FBS': return 'bg-blue-500 text-white';
+    case 'FCS': return 'bg-green-500 text-white';
+    case 'D2': return 'bg-orange-500 text-white';
+    case 'D3': return 'bg-purple-500 text-white';
+    case 'NAIA': return 'bg-rose-500 text-white';
+    default: return 'bg-gray-500 text-white';
+  }
+}
+
 function CoachCard({
   coach,
   index,
@@ -359,131 +375,257 @@ function CoachCard({
   hasActiveSubscription,
   isAdmin,
 }: any) {
+  const [expanded, setExpanded] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const handleEmailClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (hasActiveSubscription && coach.email) {
+      window.location.href = `mailto:${coach.email}`;
+    }
+  };
+
+  const handlePhoneClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (hasActiveSubscription && coach.phone) {
+      window.location.href = `tel:${coach.phone}`;
+    }
+  };
+
+  const handleSocialClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (hasActiveSubscription && coach.socialMedia) {
+      const url = coach.socialMedia.startsWith("http") 
+        ? coach.socialMedia 
+        : `https://twitter.com/${coach.socialMedia.replace("@", "")}`;
+      window.open(url, '_blank');
+    }
+  };
+
+  const handleSaveClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSaved(!saved);
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.05 }}
+      transition={{ delay: Math.min(index * 0.03, 0.3) }}
+      data-testid={`card-coach-${coach.id}`}
     >
-      <Card className="h-full group hover:shadow-luxury transition-all duration-300 border-border hover:border-primary/50 overflow-hidden relative">
-        <div className="absolute top-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-primary"
-            onClick={onViewRoster}
-            data-testid={`button-roster-${coach.id}`}
-          >
-            <BarChart3 className="h-4 w-4" />
-          </Button>
-          {isAdmin && (
+      <Card 
+        className="bg-white shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer border-0 overflow-hidden"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <CardContent className="p-5">
+          {/* Header Row */}
+          <div className="flex items-start justify-between mb-3">
+            <div className="flex-1 min-w-0">
+              {/* Coach Name */}
+              <h3 className="font-bold text-xl text-gray-900 truncate" data-testid={`text-coach-name-${coach.id}`}>
+                {coach.firstName} {coach.lastName}
+              </h3>
+              
+              {/* School + Division Badge */}
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <span className="text-sm font-medium text-gray-600 truncate">
+                  {coach.schoolName || "Unknown School"}
+                </span>
+                {coach.divisionLevel && (
+                  <Badge className={`text-xs font-semibold px-2 py-0.5 ${getDivisionBadgeColor(coach.divisionLevel)}`}>
+                    {coach.divisionLevel}
+                  </Badge>
+                )}
+              </div>
+            </div>
+
+            {/* Save Button */}
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-primary"
-              onClick={onEdit}
+              className={`h-9 w-9 rounded-full ${saved ? 'text-red-500' : 'text-gray-400 hover:text-red-400'}`}
+              onClick={handleSaveClick}
+              data-testid={`button-save-${coach.id}`}
             >
-              <Pencil className="h-4 w-4" />
+              <Heart className={`h-5 w-5 ${saved ? 'fill-current' : ''}`} />
             </Button>
+          </div>
+
+          {/* Position Title */}
+          <p className="text-sm text-gray-500 mb-2">
+            {coach.positionTitle || "Staff"}
+          </p>
+
+          {/* State */}
+          {coach.state && (
+            <div className="flex items-center gap-1 text-sm text-gray-400 mb-4">
+              <MapPin className="h-3.5 w-3.5" />
+              <span>{coach.state}</span>
+            </div>
           )}
-        </div>
 
-        <CardContent className="p-6">
-          <div className="flex items-start gap-4">
-            <Avatar className="h-16 w-16 border-2 border-border group-hover:border-primary transition-colors">
-              <AvatarFallback className="bg-secondary text-secondary-foreground font-bold text-lg">
-                {coach.firstName?.[0]}{coach.lastName?.[0]}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <h3 className="font-bold text-lg leading-tight">{coach.firstName} {coach.lastName}</h3>
-              <p className="text-primary font-medium text-sm">{coach.schoolName || "Unknown School"}</p>
-              <div className="flex items-center gap-2 mt-1">
-                <Badge
-                  variant="secondary"
-                  className="text-xs font-normal bg-secondary/50 text-muted-foreground border-transparent"
-                >
-                  {coach.divisionLevel || "N/A"}
-                </Badge>
-                <span className="text-xs text-muted-foreground">
-                  • {coach.positionTitle || "Staff"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 space-y-3">
+          {/* Contact Icons Row */}
+          <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
+            {/* Email */}
             {hasActiveSubscription ? (
-              <Button
-                variant="outline"
-                className="w-full justify-start h-10 border-border hover:border-primary/30 hover:bg-primary/5 group/btn"
-              >
-                <Mail className="mr-3 h-4 w-4 text-muted-foreground group-hover/btn:text-primary" />
-                <span className="truncate">
-                  {coach.email || "No Email Found"}
-                </span>
-              </Button>
-            ) : (
-              <a href="/pricing" className="block">
+              coach.email ? (
                 <Button
-                  variant="outline"
-                  className="w-full justify-start h-10 border-border bg-secondary/20"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100"
+                  onClick={handleEmailClick}
+                  data-testid={`button-email-${coach.id}`}
                 >
-                  <Lock className="mr-3 h-4 w-4 text-amber-500" />
-                  <span className="italic text-muted-foreground">
-                    Unlock Email
-                  </span>
+                  <Mail className="h-4 w-4" />
                 </Button>
+              ) : (
+                <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
+                  <Mail className="h-4 w-4 text-gray-300" />
+                </div>
+              )
+            ) : (
+              <a href="/pricing" onClick={e => e.stopPropagation()}>
+                <div className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center">
+                  <Lock className="h-4 w-4 text-amber-500" />
+                </div>
               </a>
             )}
 
+            {/* Phone */}
             {hasActiveSubscription ? (
-              <Button
-                variant="outline"
-                className="w-full justify-start h-10 border-border hover:border-primary/30 hover:bg-primary/5"
-              >
-                <Phone className="mr-3 h-4 w-4 text-emerald-600" />
-                <span>{coach.phone || "No Phone"}</span>
-              </Button>
-            ) : (
-              <a href="/pricing" className="block">
+              coach.phone ? (
                 <Button
-                  variant="outline"
-                  className="w-full justify-start h-10 border-border bg-secondary/20"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full bg-green-50 text-green-600 hover:bg-green-100"
+                  onClick={handlePhoneClick}
+                  data-testid={`button-phone-${coach.id}`}
                 >
-                  <Lock className="mr-3 h-4 w-4 text-amber-500" />
-                  <span className="italic text-muted-foreground">
-                    Unlock Phone
-                  </span>
+                  <Phone className="h-4 w-4" />
                 </Button>
+              ) : (
+                <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
+                  <Phone className="h-4 w-4 text-gray-300" />
+                </div>
+              )
+            ) : (
+              <a href="/pricing" onClick={e => e.stopPropagation()}>
+                <div className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center">
+                  <Lock className="h-4 w-4 text-amber-500" />
+                </div>
               </a>
             )}
+
+            {/* Twitter/Social */}
+            {hasActiveSubscription ? (
+              coach.socialMedia ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full bg-sky-50 text-sky-500 hover:bg-sky-100"
+                  onClick={handleSocialClick}
+                  data-testid={`button-social-${coach.id}`}
+                >
+                  <Twitter className="h-4 w-4" />
+                </Button>
+              ) : (
+                <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
+                  <Twitter className="h-4 w-4 text-gray-300" />
+                </div>
+              )
+            ) : (
+              <a href="/pricing" onClick={e => e.stopPropagation()}>
+                <div className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center">
+                  <Lock className="h-4 w-4 text-amber-500" />
+                </div>
+              </a>
+            )}
+
+            {/* Spacer */}
+            <div className="flex-1" />
+
+            {/* Admin/Roster Actions */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 rounded-full text-gray-400 hover:text-primary hover:bg-primary/10"
+              onClick={(e) => { e.stopPropagation(); onViewRoster(); }}
+              data-testid={`button-roster-${coach.id}`}
+            >
+              <BarChart3 className="h-4 w-4" />
+            </Button>
+
+            {isAdmin && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 rounded-full text-gray-400 hover:text-primary hover:bg-primary/10"
+                onClick={(e) => { e.stopPropagation(); onEdit(); }}
+                data-testid={`button-edit-${coach.id}`}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
+
+            {/* Expand indicator */}
+            <div className="text-gray-300">
+              {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </div>
           </div>
 
-          {hasActiveSubscription && coach.socialMedia ? (
-            <div className="mt-4 pt-4 border-t border-border flex justify-between items-center">
-              <span className="text-xs text-muted-foreground">Social</span>
-              <a
-                href={coach.socialMedia.startsWith("http") ? coach.socialMedia : `https://twitter.com/${coach.socialMedia.replace("@", "")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-medium text-blue-500 flex items-center hover:underline"
-              >
-                <Twitter className="h-3 w-3 mr-1" /> {coach.socialMedia}
-              </a>
-            </div>
-          ) : (
-            !hasActiveSubscription && (
-              <div className="mt-4 pt-4 border-t border-border flex justify-between items-center">
-                <span className="text-xs text-muted-foreground">Social</span>
-                <a
-                  href="/pricing"
-                  className="text-xs font-medium text-amber-500 flex items-center hover:underline"
-                >
-                  <Lock className="h-3 w-3 mr-1" /> Unlock
-                </a>
-              </div>
-            )
+          {/* Expanded Details */}
+          {expanded && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-4 pt-4 border-t border-gray-100 space-y-3"
+            >
+              {hasActiveSubscription ? (
+                <>
+                  {coach.email && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <Mail className="h-4 w-4 text-blue-500" />
+                      <a href={`mailto:${coach.email}`} className="text-blue-600 hover:underline" onClick={e => e.stopPropagation()}>
+                        {coach.email}
+                      </a>
+                    </div>
+                  )}
+                  {coach.phone && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <Phone className="h-4 w-4 text-green-500" />
+                      <a href={`tel:${coach.phone}`} className="text-green-600 hover:underline" onClick={e => e.stopPropagation()}>
+                        {coach.phone}
+                      </a>
+                    </div>
+                  )}
+                  {coach.socialMedia && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <Twitter className="h-4 w-4 text-sky-500" />
+                      <a 
+                        href={coach.socialMedia.startsWith("http") ? coach.socialMedia : `https://twitter.com/${coach.socialMedia.replace("@", "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sky-600 hover:underline flex items-center gap-1"
+                        onClick={e => e.stopPropagation()}
+                      >
+                        {coach.socialMedia} <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
+                  {!coach.email && !coach.phone && !coach.socialMedia && (
+                    <p className="text-sm text-gray-400 italic">No contact information available</p>
+                  )}
+                </>
+              ) : (
+                <div className="text-center py-2">
+                  <a href="/pricing" className="text-amber-600 hover:underline font-medium text-sm" onClick={e => e.stopPropagation()}>
+                    Subscribe to view full contact details
+                  </a>
+                </div>
+              )}
+            </motion.div>
           )}
         </CardContent>
       </Card>
