@@ -460,15 +460,17 @@ export async function registerRoutes(
 
   // ===== DASHBOARD LAYOUT ROUTES =====
 
-  // Get user's dashboard layout
-  app.get("/api/dashboard-layout", requireUser, async (req, res) => {
+  // Get user's dashboard layout (accepts both user and admin sessions)
+  app.get("/api/dashboard-layout", async (req, res) => {
     try {
-      const userId = (req.session as any)?.userId || (req.session as any)?.adminId;
-      if (!userId) {
+      const session = req.session as any;
+      const userId = session?.userId || session?.adminId;
+      if (!userId && !session?.isAdmin) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      const layout = await storage.getDashboardLayout(userId);
+      const effectiveUserId = userId || "admin";
+      const layout = await storage.getDashboardLayout(effectiveUserId);
       res.json(layout || null);
     } catch (error) {
       console.error("Error fetching dashboard layout:", error);
@@ -476,20 +478,22 @@ export async function registerRoutes(
     }
   });
 
-  // Save user's dashboard layout
-  app.post("/api/dashboard-layout", requireUser, async (req, res) => {
+  // Save user's dashboard layout (accepts both user and admin sessions)
+  app.post("/api/dashboard-layout", async (req, res) => {
     try {
-      const userId = (req.session as any)?.userId || (req.session as any)?.adminId;
-      if (!userId) {
+      const session = req.session as any;
+      const userId = session?.userId || session?.adminId;
+      if (!userId && !session?.isAdmin) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
+      const effectiveUserId = userId || "admin";
       const { widgetOrder, hiddenWidgets } = req.body;
       if (!Array.isArray(widgetOrder)) {
         return res.status(400).json({ error: "widgetOrder must be an array" });
       }
       
-      const layout = await storage.saveDashboardLayout(userId, widgetOrder, hiddenWidgets);
+      const layout = await storage.saveDashboardLayout(effectiveUserId, widgetOrder, hiddenWidgets);
       res.json(layout);
     } catch (error) {
       console.error("Error saving dashboard layout:", error);
