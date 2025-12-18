@@ -605,6 +605,79 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== SAVED COACHES ROUTES =====
+
+  // Get user's saved coaches
+  app.get("/api/saved-coaches", async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const userId = (req.user as any).id;
+      const savedCoaches = await storage.getSavedCoaches(userId);
+      res.json(savedCoaches);
+    } catch (error) {
+      console.error("Error fetching saved coaches:", error);
+      res.status(500).json({ error: "Failed to fetch saved coaches" });
+    }
+  });
+
+  // Get user's saved coach IDs (for quick checking)
+  app.get("/api/saved-coaches/ids", async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.json({ ids: [] });
+      }
+      const userId = (req.user as any).id;
+      const ids = await storage.getSavedCoachIds(userId);
+      res.json({ ids });
+    } catch (error) {
+      console.error("Error fetching saved coach IDs:", error);
+      res.status(500).json({ error: "Failed to fetch saved coach IDs" });
+    }
+  });
+
+  // Save a coach
+  app.post("/api/saved-coaches", async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Not authenticated", requiresLogin: true });
+      }
+      const userId = (req.user as any).id;
+      const { coachId, priority, status } = req.body;
+      
+      if (!coachId) {
+        return res.status(400).json({ error: "Coach ID is required" });
+      }
+      
+      const saved = await storage.saveCoach(userId, coachId, priority, status);
+      res.status(201).json(saved);
+    } catch (error) {
+      console.error("Error saving coach:", error);
+      res.status(500).json({ error: "Failed to save coach" });
+    }
+  });
+
+  // Unsave a coach
+  app.delete("/api/saved-coaches/:coachId", async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const userId = (req.user as any).id;
+      const { coachId } = req.params;
+      
+      const removed = await storage.unsaveCoach(userId, coachId);
+      if (!removed) {
+        return res.status(404).json({ error: "Saved coach not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error unsaving coach:", error);
+      res.status(500).json({ error: "Failed to unsave coach" });
+    }
+  });
+
   // ===== COACHING CHANGES ROUTES =====
   
   app.get("/api/coaching-changes", async (req, res) => {

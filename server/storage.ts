@@ -6,6 +6,7 @@ import {
   coachingChanges, 
   rosterOpportunities,
   users,
+  savedCoaches,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -13,8 +14,10 @@ import {
   type RosterOpportunity,
   type InsertRosterOpportunity,
   type User,
-  type InsertUser
+  type InsertUser,
+  type SavedCoach
 } from "@shared/schema";
+import { and } from "drizzle-orm";
 
 const { Pool } = pg;
 
@@ -46,6 +49,13 @@ export interface IStorage {
   // Admin operations
   createOrUpdateAdmin(email: string, hashedPassword: string): Promise<User>;
   getAdminByEmail(email: string): Promise<User | undefined>;
+  
+  // Saved coaches
+  getSavedCoaches(userId: string): Promise<any[]>;
+  getSavedCoachIds(userId: string): Promise<string[]>;
+  saveCoach(userId: string, coachId: string, priority?: string, status?: string): Promise<any>;
+  unsaveCoach(userId: string, coachId: string): Promise<boolean>;
+  isSaved(userId: string, coachId: string): Promise<boolean>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -280,6 +290,58 @@ export class DatabaseStorage implements IStorage {
     } catch {
       return false;
     }
+  }
+
+  // Saved coaches methods
+  async getSavedCoaches(userId: string): Promise<SavedCoach[]> {
+    const result = await this.db
+      .select()
+      .from(savedCoaches)
+      .where(eq(savedCoaches.userId, userId))
+      .orderBy(desc(savedCoaches.savedAt));
+    return result;
+  }
+
+  async getSavedCoachIds(userId: string): Promise<string[]> {
+    const result = await this.db
+      .select({ coachId: savedCoaches.coachId })
+      .from(savedCoaches)
+      .where(eq(savedCoaches.userId, userId));
+    return result.map(r => r.coachId);
+  }
+
+  async saveCoach(userId: string, coachId: string, priority = "target", status = "researching"): Promise<SavedCoach> {
+    // Check if already saved
+    const existing = await this.db
+      .select()
+      .from(savedCoaches)
+      .where(and(eq(savedCoaches.userId, userId), eq(savedCoaches.coachId, coachId)));
+    
+    if (existing.length > 0) {
+      return existing[0];
+    }
+
+    const result = await this.db
+      .insert(savedCoaches)
+      .values({ userId, coachId, priority, status })
+      .returning();
+    return result[0];
+  }
+
+  async unsaveCoach(userId: string, coachId: string): Promise<boolean> {
+    const result = await this.db
+      .delete(savedCoaches)
+      .where(and(eq(savedCoaches.userId, userId), eq(savedCoaches.coachId, coachId)))
+      .returning();
+    return result.length > 0;
+  }
+
+  async isSaved(userId: string, coachId: string): Promise<boolean> {
+    const result = await this.db
+      .select()
+      .from(savedCoaches)
+      .where(and(eq(savedCoaches.userId, userId), eq(savedCoaches.coachId, coachId)));
+    return result.length > 0;
   }
 }
 

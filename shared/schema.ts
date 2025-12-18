@@ -132,3 +132,23 @@ export const insertMessageSchema = createInsertSchema(messages).omit({
 });
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
+
+// Saved coaches table for users to save coaches they're interested in
+export const savedCoaches = pgTable("saved_coaches", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  coachId: varchar("coach_id").notNull(),
+  priority: text("priority").default("target"), // target, backup, dream
+  status: text("status").default("researching"), // researching, contacted, responded, interviewing
+  notes: text("notes"),
+  savedAt: timestamp("saved_at").defaultNow(),
+});
+
+export const insertSavedCoachSchema = createInsertSchema(savedCoaches).omit({
+  id: true,
+  savedAt: true,
+});
+export type InsertSavedCoach = z.infer<typeof insertSavedCoachSchema>;
+export type SavedCoach = typeof savedCoaches.$inferSelect;

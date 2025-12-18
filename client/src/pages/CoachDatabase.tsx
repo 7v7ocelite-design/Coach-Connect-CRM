@@ -62,6 +62,56 @@ export default function CoachDatabase() {
   });
   const hasActiveSubscription = meData?.hasActiveSubscription || false;
   const isAdmin = meData?.user?.isAdmin || false;
+  const isLoggedIn = !!meData?.user;
+
+  // Fetch saved coach IDs
+  const { data: savedCoachData } = useQuery<{ ids: string[] }>({
+    queryKey: ["/api/saved-coaches/ids"],
+    queryFn: async () => {
+      const res = await fetch("/api/saved-coaches/ids", { credentials: "include" });
+      return res.json();
+    },
+  });
+  const savedCoachIds = new Set(savedCoachData?.ids || []);
+
+  // Save coach mutation
+  const saveMutation = useMutation({
+    mutationFn: async (coachId: string) => {
+      const res = await fetch("/api/saved-coaches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ coachId }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        if (data.requiresLogin) {
+          window.location.href = "/login";
+          throw new Error("Login required");
+        }
+        throw new Error("Failed to save coach");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
+    },
+  });
+
+  // Unsave coach mutation
+  const unsaveMutation = useMutation({
+    mutationFn: async (coachId: string) => {
+      const res = await fetch(`/api/saved-coaches/${coachId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to unsave coach");
+      return true;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
+    },
+  });
 
   const { data: searchResult, isLoading } = useQuery<{ total: number; coaches: Coach[] }>({
     queryKey: [
@@ -280,6 +330,10 @@ export default function CoachDatabase() {
                 onViewRoster={() => setRosterCoach(coach)}
                 hasActiveSubscription={hasActiveSubscription}
                 isAdmin={isAdmin}
+                isSaved={savedCoachIds.has(coach.id)}
+                isLoggedIn={isLoggedIn}
+                onSave={() => saveMutation.mutate(coach.id)}
+                onUnsave={() => unsaveMutation.mutate(coach.id)}
               />
             ))}
           </div>
@@ -374,9 +428,12 @@ function CoachCard({
   onViewRoster,
   hasActiveSubscription,
   isAdmin,
+  isSaved,
+  isLoggedIn,
+  onSave,
+  onUnsave,
 }: any) {
   const [expanded, setExpanded] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const handleEmailClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -404,7 +461,15 @@ function CoachCard({
 
   const handleSaveClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setSaved(!saved);
+    if (!isLoggedIn) {
+      window.location.href = "/login";
+      return;
+    }
+    if (isSaved) {
+      onUnsave();
+    } else {
+      onSave();
+    }
   };
 
   return (
@@ -444,11 +509,11 @@ function CoachCard({
             <Button
               variant="ghost"
               size="icon"
-              className={`h-9 w-9 rounded-full ${saved ? 'text-red-500' : 'text-gray-400 hover:text-red-400'}`}
+              className={`h-9 w-9 rounded-full ${isSaved ? 'text-red-500' : 'text-gray-400 hover:text-red-400'}`}
               onClick={handleSaveClick}
               data-testid={`button-save-${coach.id}`}
             >
-              <Heart className={`h-5 w-5 ${saved ? 'fill-current' : ''}`} />
+              <Heart className={`h-5 w-5 ${isSaved ? 'fill-current' : ''}`} />
             </Button>
           </div>
 
