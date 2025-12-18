@@ -10,7 +10,8 @@ import {
   X,
   Search,
   Bell,
-  Target
+  Target,
+  ClipboardList
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { label: "Coach Database", icon: Users, href: "/database" },
+    { label: "My Board", icon: ClipboardList, href: "/recruiting-board" },
     { label: "Portal Intel", icon: Zap, href: "/intel" },
     { label: "Find Your Fit", icon: Target, href: "/find-fit" },
     ...(isAdmin ? [{ label: "Admin & AI", icon: Settings, href: "/admin" }] : []),

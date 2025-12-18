@@ -678,6 +678,42 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // Update a saved coach (priority, status, notes)
+  app.patch("/api/saved-coaches/:id", async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const userId = (req.user as any).id;
+      const { id } = req.params;
+      const { priority, status, notes } = req.body;
+      
+      const validPriorities = ["dream", "target", "safety"];
+      const validStatuses = ["researching", "contacted", "responded", "meeting"];
+      
+      if (priority && !validPriorities.includes(priority)) {
+        return res.status(400).json({ error: "Invalid priority value" });
+      }
+      if (status && !validStatuses.includes(status)) {
+        return res.status(400).json({ error: "Invalid status value" });
+      }
+      
+      const updates: any = {};
+      if (priority) updates.priority = priority;
+      if (status) updates.status = status;
+      if (notes !== undefined) updates.notes = notes;
+      
+      const updated = await storage.updateSavedCoach(userId, id, updates);
+      if (!updated) {
+        return res.status(404).json({ error: "Saved coach not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating saved coach:", error);
+      res.status(500).json({ error: "Failed to update saved coach" });
+    }
+  });
+
   // ===== COACHING CHANGES ROUTES =====
   
   app.get("/api/coaching-changes", async (req, res) => {

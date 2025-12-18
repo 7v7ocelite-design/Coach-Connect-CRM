@@ -56,6 +56,7 @@ export interface IStorage {
   saveCoach(userId: string, coachId: string, priority?: string, status?: string): Promise<any>;
   unsaveCoach(userId: string, coachId: string): Promise<boolean>;
   isSaved(userId: string, coachId: string): Promise<boolean>;
+  updateSavedCoach(userId: string, savedCoachId: string, updates: { priority?: string; status?: string; notes?: string }): Promise<any>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -293,10 +294,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Saved coaches methods
-  async getSavedCoaches(userId: string): Promise<SavedCoach[]> {
+  async getSavedCoaches(userId: string): Promise<any[]> {
     const result = await this.db
-      .select()
+      .select({
+        id: savedCoaches.id,
+        userId: savedCoaches.userId,
+        coachId: savedCoaches.coachId,
+        priority: savedCoaches.priority,
+        status: savedCoaches.status,
+        notes: savedCoaches.notes,
+        savedAt: savedCoaches.savedAt,
+        coach: {
+          id: coaches.id,
+          firstName: coaches.firstName,
+          lastName: coaches.lastName,
+          email: coaches.email,
+          phone: coaches.phone,
+          schoolName: coaches.schoolName,
+          positionTitle: coaches.positionTitle,
+          divisionLevel: coaches.divisionLevel,
+          state: coaches.state,
+          socialMedia: coaches.socialMedia,
+        }
+      })
       .from(savedCoaches)
+      .leftJoin(coaches, eq(savedCoaches.coachId, coaches.id))
       .where(eq(savedCoaches.userId, userId))
       .orderBy(desc(savedCoaches.savedAt));
     return result;
@@ -342,6 +364,15 @@ export class DatabaseStorage implements IStorage {
       .from(savedCoaches)
       .where(and(eq(savedCoaches.userId, userId), eq(savedCoaches.coachId, coachId)));
     return result.length > 0;
+  }
+
+  async updateSavedCoach(userId: string, savedCoachId: string, updates: { priority?: string; status?: string; notes?: string }): Promise<any> {
+    const result = await this.db
+      .update(savedCoaches)
+      .set(updates)
+      .where(and(eq(savedCoaches.id, savedCoachId), eq(savedCoaches.userId, userId)))
+      .returning();
+    return result[0] || null;
   }
 }
 

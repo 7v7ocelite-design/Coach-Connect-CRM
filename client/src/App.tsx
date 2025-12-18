@@ -15,6 +15,7 @@ import AdminLogin from "@/pages/AdminLogin";
 import Pricing from "@/pages/Pricing";
 import PositionMatcher from "@/pages/PositionMatcher";
 import PortalTracker from "@/pages/PortalTracker";
+import RecruitingBoard from "@/pages/RecruitingBoard";
 import { AuthProvider } from "./context/AuthContext";
 import Login from "./components/Login";
 
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/pricing" component={Pricing} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/database" component={CoachDatabase} />
+      <Route path="/recruiting-board" component={RecruitingBoard} />
       <Route path="/intel" component={Intel} />
       <Route path="/find-fit" component={PositionMatcher} />
       <Route path="/portal-tracker" component={PortalTracker} />
