@@ -209,6 +209,11 @@ async function initStripe() {
 
   app.use(express.urlencoded({ extended: false }));
 
+  // Trust proxy for production (needed for secure cookies behind reverse proxy)
+  if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+  }
+
   // Session middleware for admin authentication
   app.use(session({
     secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
@@ -217,6 +222,7 @@ async function initStripe() {
     cookie: {
       secure: process.env.NODE_ENV === 'production',
       httpOnly: true,
+      sameSite: 'lax',
       maxAge: 24 * 60 * 60 * 1000 // 24 hours
     }
   }));

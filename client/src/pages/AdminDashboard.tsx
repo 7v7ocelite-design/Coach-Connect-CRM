@@ -51,11 +51,17 @@ function formatCurrency(amount: number) {
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   
+  console.log("[DASHBOARD] Page loaded");
+  
   const { data: authStatus, isLoading: authLoading } = useQuery({
     queryKey: ["/api/admin/check"],
     queryFn: async () => {
+      console.log("[DASHBOARD] Checking session...");
       const res = await fetch("/api/admin/check", { credentials: "include" });
-      return res.json();
+      const data = await res.json();
+      console.log("[DASHBOARD] Session check result:", data);
+      console.log("[DASHBOARD] Session valid:", data.isAdmin === true);
+      return data;
     },
   });
 
@@ -80,7 +86,9 @@ export default function AdminDashboard() {
   });
 
   useEffect(() => {
+    console.log("[DASHBOARD] useEffect - authLoading:", authLoading, "isAdmin:", authStatus?.isAdmin);
     if (!authLoading && !authStatus?.isAdmin) {
+      console.log("[DASHBOARD] Not authenticated, redirecting to login...");
       setLocation("/admin/login");
     }
   }, [authStatus, authLoading, setLocation]);
