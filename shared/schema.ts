@@ -200,3 +200,21 @@ export const insertOpportunityAlertSchema = createInsertSchema(opportunityAlerts
 });
 export type InsertOpportunityAlert = z.infer<typeof insertOpportunityAlertSchema>;
 export type OpportunityAlert = typeof opportunityAlerts.$inferSelect;
+
+// Dashboard layouts table for storing user widget preferences
+export const dashboardLayouts = pgTable("dashboard_layouts", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  widgetOrder: text("widget_order").array().notNull(),
+  hiddenWidgets: text("hidden_widgets").array(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertDashboardLayoutSchema = createInsertSchema(dashboardLayouts).omit({
+  id: true,
+  updatedAt: true,
+});
+export type InsertDashboardLayout = z.infer<typeof insertDashboardLayoutSchema>;
+export type DashboardLayout = typeof dashboardLayouts.$inferSelect;

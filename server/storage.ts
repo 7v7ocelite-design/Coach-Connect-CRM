@@ -9,6 +9,7 @@ import {
   savedCoaches,
   syncLogs,
   opportunityAlerts,
+  dashboardLayouts,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -21,7 +22,9 @@ import {
   type SyncLog,
   type InsertSyncLog,
   type OpportunityAlert,
-  type InsertOpportunityAlert
+  type InsertOpportunityAlert,
+  type DashboardLayout,
+  type InsertDashboardLayout
 } from "@shared/schema";
 import { and } from "drizzle-orm";
 
@@ -83,6 +86,10 @@ export interface IStorage {
   updateOpportunityAlert(id: string, alert: Partial<InsertOpportunityAlert>): Promise<OpportunityAlert | undefined>;
   deleteOpportunityAlert(id: string): Promise<boolean>;
   getSchoolNames(): Promise<string[]>;
+  
+  // Dashboard layouts
+  getDashboardLayout(userId: string): Promise<DashboardLayout | undefined>;
+  saveDashboardLayout(userId: string, widgetOrder: string[], hiddenWidgets?: string[]): Promise<DashboardLayout>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -575,6 +582,41 @@ export class DatabaseStorage implements IStorage {
       .from(coaches)
       .where(sql`${coaches.schoolName} IS NOT NULL`);
     return result.map(r => r.schoolName).filter(Boolean) as string[];
+  }
+
+  async getDashboardLayout(userId: string): Promise<DashboardLayout | undefined> {
+    const result = await this.db
+      .select()
+      .from(dashboardLayouts)
+      .where(eq(dashboardLayouts.userId, userId));
+    return result[0];
+  }
+
+  async saveDashboardLayout(userId: string, widgetOrder: string[], hiddenWidgets?: string[]): Promise<DashboardLayout> {
+    const existing = await this.getDashboardLayout(userId);
+    
+    if (existing) {
+      const result = await this.db
+        .update(dashboardLayouts)
+        .set({ 
+          widgetOrder, 
+          hiddenWidgets: hiddenWidgets || [],
+          updatedAt: new Date()
+        })
+        .where(eq(dashboardLayouts.userId, userId))
+        .returning();
+      return result[0];
+    } else {
+      const result = await this.db
+        .insert(dashboardLayouts)
+        .values({ 
+          userId, 
+          widgetOrder, 
+          hiddenWidgets: hiddenWidgets || [] 
+        })
+        .returning();
+      return result[0];
+    }
   }
 }
 
