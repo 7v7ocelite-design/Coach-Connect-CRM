@@ -15,8 +15,8 @@ import AdminLogin from "@/pages/AdminLogin";
 import Pricing from "@/pages/Pricing";
 import PositionMatcher from "@/pages/PositionMatcher";
 import PortalTracker from "@/pages/PortalTracker";
-import. AuthProvider } from "./context/AuthContext";
-import Login from "./components/Login";{}
+import { AuthProvider } from "./context/AuthContext";
+import Login from "./components/Login";
 
 function Router() {
   return (
@@ -38,15 +38,15 @@ function Router() {
 
 function App() {
   return (
-        <AuthProvider></AuthProvider>
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <SubscriptionProvider>
-          <Toaster />
-          <Router />
-        </SubscriptionProvider>
-      </TooltipProvider>
-    </QueryClientProvider>
+    <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <SubscriptionProvider>
+            <Toaster />
+            <Router />
+          </SubscriptionProvider>
+        </TooltipProvider>
+      </QueryClientProvider>
     </AuthProvider>
   );
 }
