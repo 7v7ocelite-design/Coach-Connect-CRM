@@ -458,6 +458,45 @@ export async function registerRoutes(
     }
   });
 
+  // ===== DASHBOARD LAYOUT ROUTES =====
+
+  // Get user's dashboard layout
+  app.get("/api/dashboard-layout", requireUser, async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req.session as any)?.adminId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const layout = await storage.getDashboardLayout(userId);
+      res.json(layout || null);
+    } catch (error) {
+      console.error("Error fetching dashboard layout:", error);
+      res.status(500).json({ error: "Failed to fetch layout" });
+    }
+  });
+
+  // Save user's dashboard layout
+  app.post("/api/dashboard-layout", requireUser, async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req.session as any)?.adminId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { widgetOrder, hiddenWidgets } = req.body;
+      if (!Array.isArray(widgetOrder)) {
+        return res.status(400).json({ error: "widgetOrder must be an array" });
+      }
+      
+      const layout = await storage.saveDashboardLayout(userId, widgetOrder, hiddenWidgets);
+      res.json(layout);
+    } catch (error) {
+      console.error("Error saving dashboard layout:", error);
+      res.status(500).json({ error: "Failed to save layout" });
+    }
+  });
+
   // ===== OPPORTUNITY ALERTS ROUTES =====
 
   // Get active opportunities (public)
