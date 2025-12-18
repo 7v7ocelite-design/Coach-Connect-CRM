@@ -155,7 +155,7 @@ export async function registerRoutes(
   // Initialize admin account (run once on startup)
   (async () => {
     try {
-      const adminEmail = "info@ocelitefootball";
+      const adminEmail = "info@ocelitefootball.com";
       const adminPassword = "AuraQuest2023!";
       const hashedPwd = hashPasswordSync(adminPassword);
       await storage.createOrUpdateAdmin(adminEmail, hashedPwd);
