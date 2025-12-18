@@ -7,6 +7,10 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import crypto from "crypto";
+import { storage } from "./storage";
+import XLSX from "xlsx";
+import { readFileSync, existsSync } from "fs";
+import { type InsertCoach } from "@shared/schema";
 
 const app = express();
 const httpServer = createServer(app);
@@ -34,6 +38,86 @@ export function log(message: string, source = "express") {
   });
 
   console.log(`${formattedTime} [${source}] ${message}`);
+}
+
+async function seedCoachesIfEmpty() {
+  try {
+    const coaches = await storage.getCoaches();
+    if (coaches.length > 0) {
+      console.log(`[seed] Database already has ${coaches.length} coaches, skipping seed`);
+      return;
+    }
+
+    console.log('[seed] Database is empty, importing coaches from Excel...');
+    
+    const excelPath = "attached_assets/New_College_Coaches_Report-2025-12-11-10-18-53_1765484183501.xlsx";
+    if (!existsSync(excelPath)) {
+      console.warn('[seed] Excel file not found, skipping seed');
+      return;
+    }
+
+    const buffer = readFileSync(excelPath);
+    const workbook = XLSX.read(buffer, { type: "buffer" });
+    const sheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+
+    const results = { added: 0, skipped: 0, errors: 0 };
+
+    for (let i = 9; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || row.length < 5) continue;
+
+      const name = row[1]?.toString().trim();
+      const school = row[4]?.toString().trim();
+      const division = row[5]?.toString().trim() || "FBS";
+      const phone = row[6]?.toString().trim() || null;
+      const position = row[7]?.toString().trim() || "Staff";
+      const twitter = row[8]?.toString().trim() || null;
+      const email = row[9]?.toString().trim() || null;
+
+      if (!name || !school || name.toUpperCase().includes('SUBTOTAL') || name.toUpperCase().includes('TOTAL')) {
+        results.skipped++;
+        continue;
+      }
+
+      const cleanTwitter = twitter ? twitter.split('\r\n')[0].replace('(Follows)', '').trim() : null;
+
+      try {
+        const coachData: InsertCoach = {
+          name,
+          school,
+          division,
+          position,
+          email: email || null,
+          phone: phone || null,
+          twitter: cleanTwitter,
+          isPremium: true,
+          priority: "Medium",
+          followUps: 0,
+          conference: null,
+          notes: null,
+        };
+
+        await storage.createCoach(coachData);
+        results.added++;
+
+        if (results.added % 100 === 0) {
+          console.log(`[seed] Progress: ${results.added} coaches added...`);
+        }
+      } catch (err: any) {
+        if (err.message?.includes('duplicate') || err.code === '23505') {
+          results.skipped++;
+        } else {
+          results.errors++;
+        }
+      }
+    }
+
+    console.log(`[seed] Import complete! Added: ${results.added}, Skipped: ${results.skipped}, Errors: ${results.errors}`);
+  } catch (error) {
+    console.error('[seed] Failed to seed coaches:', error);
+  }
 }
 
 async function initStripe() {
@@ -84,6 +168,7 @@ async function initStripe() {
 
 (async () => {
   await initStripe();
+  await seedCoachesIfEmpty();
 
   app.post(
     '/api/stripe/webhook/:uuid',
