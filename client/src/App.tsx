@@ -15,6 +15,8 @@ import AdminLogin from "@/pages/AdminLogin";
 import Pricing from "@/pages/Pricing";
 import PositionMatcher from "@/pages/PositionMatcher";
 import PortalTracker from "@/pages/PortalTracker";
+import. AuthProvider } from "./context/AuthContext";
+import Login from "./components/Login";{}
 
 function Router() {
   return (
@@ -28,6 +30,7 @@ function Router() {
       <Route path="/portal-tracker" component={PortalTracker} />
       <Route path="/admin" component={Admin} />
       <Route path="/admin/login" component={AdminLogin} />
+              <Route path="/login" component={Login} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -35,6 +38,7 @@ function Router() {
 
 function App() {
   return (
+        <AuthProvider></AuthProvider>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <SubscriptionProvider>
@@ -43,6 +47,7 @@ function App() {
         </SubscriptionProvider>
       </TooltipProvider>
     </QueryClientProvider>
+    </AuthProvider>
   );
 }
 
