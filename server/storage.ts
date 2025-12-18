@@ -7,6 +7,7 @@ import {
   rosterOpportunities,
   users,
   savedCoaches,
+  syncLogs,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -15,7 +16,9 @@ import {
   type InsertRosterOpportunity,
   type User,
   type InsertUser,
-  type SavedCoach
+  type SavedCoach,
+  type SyncLog,
+  type InsertSyncLog
 } from "@shared/schema";
 import { and } from "drizzle-orm";
 
@@ -63,6 +66,12 @@ export interface IStorage {
   getRecentUsers(limit?: number): Promise<User[]>;
   getAllUsers(filters?: { status?: string; search?: string }): Promise<User[]>;
   updateUserSubscriptionStatus(userId: string, status: string): Promise<User | undefined>;
+  
+  // Sync operations
+  getSyncLogs(limit?: number): Promise<SyncLog[]>;
+  createSyncLog(log: InsertSyncLog): Promise<SyncLog>;
+  upsertCoach(coach: InsertCoach): Promise<{ status: 'added' | 'updated' | 'unchanged'; coach: Coach }>;
+  getCoachByEmail(email: string): Promise<Coach | undefined>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -438,6 +447,65 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, userId))
       .returning();
     return result[0];
+  }
+
+  async getSyncLogs(limit = 20): Promise<SyncLog[]> {
+    const result = await this.db
+      .select()
+      .from(syncLogs)
+      .orderBy(desc(syncLogs.syncedAt))
+      .limit(limit);
+    return result;
+  }
+
+  async createSyncLog(log: InsertSyncLog): Promise<SyncLog> {
+    const result = await this.db.insert(syncLogs).values(log).returning();
+    return result[0];
+  }
+
+  async getCoachByEmail(email: string): Promise<Coach | undefined> {
+    const result = await this.db
+      .select()
+      .from(coaches)
+      .where(eq(coaches.email, email.toLowerCase()));
+    return result[0];
+  }
+
+  async upsertCoach(coach: InsertCoach): Promise<{ status: 'added' | 'updated' | 'unchanged'; coach: Coach }> {
+    const existing = await this.getCoachByEmail(coach.email);
+    
+    if (!existing) {
+      const result = await this.db.insert(coaches).values({
+        ...coach,
+        email: coach.email.toLowerCase()
+      }).returning();
+      return { status: 'added', coach: result[0] };
+    }
+    
+    const hasChanges = 
+      existing.firstName !== coach.firstName ||
+      existing.lastName !== coach.lastName ||
+      existing.phone !== coach.phone ||
+      existing.schoolName !== coach.schoolName ||
+      existing.positionTitle !== coach.positionTitle ||
+      existing.divisionLevel !== coach.divisionLevel ||
+      existing.state !== coach.state ||
+      existing.socialMedia !== coach.socialMedia;
+    
+    if (hasChanges) {
+      const result = await this.db
+        .update(coaches)
+        .set({
+          ...coach,
+          email: coach.email.toLowerCase(),
+          updatedAt: new Date()
+        })
+        .where(eq(coaches.id, existing.id))
+        .returning();
+      return { status: 'updated', coach: result[0] };
+    }
+    
+    return { status: 'unchanged', coach: existing };
   }
 }
 

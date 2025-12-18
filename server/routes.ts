@@ -319,6 +319,145 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to update subscription" });
     }
   });
+
+  // Get sync logs history
+  app.get("/api/admin/sync-logs", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const logs = await storage.getSyncLogs(20);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching sync logs:", error);
+      res.status(500).json({ error: "Failed to fetch sync logs" });
+    }
+  });
+
+  // Parse coaches with Claude AI
+  app.post("/api/admin/parse-coaches", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const { text } = req.body;
+      if (!text || typeof text !== "string") {
+        return res.status(400).json({ error: "Text content is required" });
+      }
+
+      const client = new Anthropic();
+      const response = await client.messages.create({
+        model: "claude-3-haiku-20240307",
+        max_tokens: 4096,
+        system: "Extract college football coach info from the provided text. Return ONLY a valid JSON array with objects containing: first_name, last_name, email, phone, school_name, position_title, division_level, state, social_media. Use null for any missing data. Do not include any explanation, just the JSON array.",
+        messages: [{ role: "user", content: text }]
+      });
+
+      const content = response.content[0];
+      if (content.type !== "text") {
+        return res.status(500).json({ error: "Unexpected response format from AI" });
+      }
+
+      let parsed;
+      try {
+        const jsonStr = content.text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+        parsed = JSON.parse(jsonStr);
+      } catch (e) {
+        return res.status(400).json({ error: "Failed to parse AI response as JSON", raw: content.text });
+      }
+
+      if (!Array.isArray(parsed)) {
+        return res.status(400).json({ error: "AI response is not an array" });
+      }
+
+      const coaches = await Promise.all(parsed.map(async (c: any) => {
+        const email = c.email?.toLowerCase() || "";
+        const existing = email ? await storage.getCoachByEmail(email) : null;
+        return {
+          ...c,
+          email,
+          status: existing ? (JSON.stringify({
+            firstName: existing.firstName,
+            lastName: existing.lastName,
+            phone: existing.phone,
+            schoolName: existing.schoolName,
+            positionTitle: existing.positionTitle,
+            divisionLevel: existing.divisionLevel,
+            state: existing.state,
+            socialMedia: existing.socialMedia
+          }) === JSON.stringify({
+            firstName: c.first_name,
+            lastName: c.last_name,
+            phone: c.phone,
+            schoolName: c.school_name,
+            positionTitle: c.position_title,
+            divisionLevel: c.division_level,
+            state: c.state,
+            socialMedia: c.social_media
+          }) ? "unchanged" : "updated") : "new"
+        };
+      }));
+
+      res.json({ coaches });
+    } catch (error) {
+      console.error("Error parsing coaches:", error);
+      res.status(500).json({ error: "Failed to parse coaches" });
+    }
+  });
+
+  // Sync parsed coaches to database
+  app.post("/api/admin/sync-coaches", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const { coaches: coachData } = req.body;
+      if (!Array.isArray(coachData)) {
+        return res.status(400).json({ error: "Coaches array is required" });
+      }
+
+      let added = 0, updated = 0, unchanged = 0;
+
+      for (const c of coachData) {
+        if (!c.email) continue;
+        
+        const result = await storage.upsertCoach({
+          firstName: c.first_name || "",
+          lastName: c.last_name || "",
+          email: c.email,
+          phone: c.phone || "",
+          schoolName: c.school_name,
+          positionTitle: c.position_title,
+          divisionLevel: c.division_level,
+          state: c.state,
+          socialMedia: c.social_media
+        });
+
+        if (result.status === "added") added++;
+        else if (result.status === "updated") updated++;
+        else unchanged++;
+      }
+
+      await storage.createSyncLog({
+        syncedBy: session.userId || "admin",
+        addedCount: added,
+        updatedCount: updated,
+        unchangedCount: unchanged,
+        source: "greenbook"
+      });
+
+      res.json({ added, updated, unchanged });
+    } catch (error) {
+      console.error("Error syncing coaches:", error);
+      res.status(500).json({ error: "Failed to sync coaches" });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {

@@ -152,3 +152,23 @@ export const insertSavedCoachSchema = createInsertSchema(savedCoaches).omit({
 });
 export type InsertSavedCoach = z.infer<typeof insertSavedCoachSchema>;
 export type SavedCoach = typeof savedCoaches.$inferSelect;
+
+// Sync logs table for tracking coach data syncs
+export const syncLogs = pgTable("sync_logs", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  syncedBy: varchar("synced_by"),
+  addedCount: integer("added_count").default(0),
+  updatedCount: integer("updated_count").default(0),
+  unchangedCount: integer("unchanged_count").default(0),
+  source: text("source").default("manual"),
+  syncedAt: timestamp("synced_at").defaultNow(),
+});
+
+export const insertSyncLogSchema = createInsertSchema(syncLogs).omit({
+  id: true,
+  syncedAt: true,
+});
+export type InsertSyncLog = z.infer<typeof insertSyncLogSchema>;
+export type SyncLog = typeof syncLogs.$inferSelect;
