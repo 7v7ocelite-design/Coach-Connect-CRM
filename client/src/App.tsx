@@ -23,6 +23,7 @@ import AdminOpportunities from "@/pages/AdminOpportunities";
 import Opportunities from "@/pages/Opportunities";
 import { AuthProvider } from "./context/AuthContext";
 import Login from "./components/Login";
+import AuthPage from "@/pages/AuthPage";
 
 function Router() {
   return (
@@ -42,7 +43,8 @@ function Router() {
       <Route path="/admin/opportunities" component={AdminOpportunities} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/opportunities" component={Opportunities} />
-              <Route path="/login" component={Login} />
+      <Route path="/login" component={Login} />
+      <Route path="/auth" component={AuthPage} />
       <Route component={NotFound} />
     </Switch>
   );

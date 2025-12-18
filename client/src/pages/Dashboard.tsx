@@ -14,8 +14,13 @@ import {
   GripVertical,
   Settings2,
   RotateCcw,
-  Check
+  Check,
+  Crown,
+  User,
+  Loader2
 } from "lucide-react";
+import { Link } from "wouter";
+import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -41,6 +46,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_WIDGET_ORDER = [
+  "account",
   "stats",
   "transfer-window",
   "market-composition",
@@ -96,6 +102,7 @@ function SortableWidget({ id, isEditMode, children, className }: WidgetProps) {
 
 export default function Dashboard() {
   const queryClient = useQueryClient();
+  const { user, hasActiveSubscription, subscriptionStatus, loading: authLoading } = useAuth();
   const [isEditMode, setIsEditMode] = useState(false);
   const [widgetOrder, setWidgetOrder] = useState<string[]>(DEFAULT_WIDGET_ORDER);
 
@@ -202,8 +209,107 @@ export default function Dashboard() {
     { name: 'Big 12', value: 195 },
   ];
 
+  const handleManageSubscription = async () => {
+    try {
+      const res = await fetch('/api/customer-portal', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (error) {
+      console.error('Portal error:', error);
+    }
+  };
+
   const renderWidget = (widgetId: string) => {
     switch (widgetId) {
+      case "account":
+        return (
+          <SortableWidget key="account" id="account" isEditMode={isEditMode} className="col-span-full relative">
+            <motion.div variants={item}>
+              <Card className="shadow-luxury border-border hover:border-primary/30 transition-colors bg-gradient-to-r from-white to-primary/5">
+                <CardContent className="p-6">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center">
+                        {hasActiveSubscription ? (
+                          <Crown className="h-7 w-7 text-primary" />
+                        ) : (
+                          <User className="h-7 w-7 text-gray-400" />
+                        )}
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-heading font-bold text-foreground">
+                          {authLoading ? 'Loading...' : user ? `Welcome back!` : 'Welcome to CFB Pipeline'}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          {user ? user.email : 'Sign in to access premium features'}
+                        </p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-3">
+                      {authLoading ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                      ) : user ? (
+                        <>
+                          <Badge 
+                            className={hasActiveSubscription 
+                              ? "bg-primary text-white px-3 py-1" 
+                              : "bg-gray-100 text-gray-600 px-3 py-1"
+                            }
+                          >
+                            {hasActiveSubscription ? (
+                              <>
+                                <Crown className="h-3 w-3 mr-1" />
+                                Premium
+                              </>
+                            ) : 'Free Plan'}
+                          </Badge>
+                          {hasActiveSubscription ? (
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={handleManageSubscription}
+                              data-testid="button-manage-subscription"
+                            >
+                              Manage Subscription
+                            </Button>
+                          ) : (
+                            <Link href="/pricing">
+                              <Button 
+                                size="sm"
+                                className="bg-primary hover:bg-primary/90"
+                                data-testid="button-upgrade"
+                              >
+                                <Crown className="h-3 w-3 mr-1" />
+                                Upgrade to Premium
+                              </Button>
+                            </Link>
+                          )}
+                        </>
+                      ) : (
+                        <Link href="/auth">
+                          <Button 
+                            size="sm"
+                            className="bg-primary hover:bg-primary/90"
+                            data-testid="button-signin-dashboard"
+                          >
+                            Sign In
+                          </Button>
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </SortableWidget>
+        );
+
       case "stats":
         return (
           <SortableWidget key="stats" id="stats" isEditMode={isEditMode} className="col-span-full relative">

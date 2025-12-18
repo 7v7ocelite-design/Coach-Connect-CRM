@@ -20,7 +20,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import ChatWidget from "@/components/ChatWidget";
 
-const PLUS_PRICE_ID = "price_1Se59lIYPjVdWRWCgmdLZyhk";
+const PLUS_PRICE_ID = "price_1RRMcPKSaXz9hfCqUcLTD08s";
 const PRO_PRICE_ID = "price_pro_placeholder";
 
 interface PlanFeature {

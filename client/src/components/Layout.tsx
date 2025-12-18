@@ -12,17 +12,22 @@ import {
   Bell,
   Target,
   ClipboardList,
-  Flame
+  Flame,
+  LogOut,
+  LogIn,
+  Crown
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/context/AuthContext";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const { user, hasActiveSubscription, signOut, loading: authLoading } = useAuth();
 
   const { data: adminStatus } = useQuery({
     queryKey: ["/api/admin/check"],
@@ -33,6 +38,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   });
 
   const isAdmin = adminStatus?.isAdmin || false;
+
+  const handleSignOut = async () => {
+    await signOut();
+    setLocation('/');
+  };
+
+  const getUserInitials = () => {
+    if (!user?.email) return '?';
+    return user.email.charAt(0).toUpperCase();
+  };
 
   const navItems = [
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
@@ -93,16 +108,50 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           {/* User Profile */}
           <div className="p-4 border-t border-sidebar-border">
-            <div className="flex items-center gap-3">
-              <Avatar className="h-9 w-9 border border-border">
-                <AvatarImage src="https://github.com/shadcn.png" />
-                <AvatarFallback>JD</AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">John Doe</p>
-                <p className="text-xs text-muted-foreground truncate">Premium Agent</p>
+            {user ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-9 w-9 border border-border">
+                    <AvatarFallback className={hasActiveSubscription ? "bg-primary text-white" : "bg-gray-200"}>
+                      {getUserInitials()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{user.email}</p>
+                    <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                      {hasActiveSubscription ? (
+                        <>
+                          <Crown className="h-3 w-3 text-primary" />
+                          Premium
+                        </>
+                      ) : 'Free Plan'}
+                    </p>
+                  </div>
+                </div>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="w-full justify-start text-muted-foreground hover:text-foreground"
+                  onClick={handleSignOut}
+                  data-testid="button-signout"
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  Sign Out
+                </Button>
               </div>
-            </div>
+            ) : (
+              <Link href="/auth">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full justify-start"
+                  data-testid="button-sidebar-signin"
+                >
+                  <LogIn className="h-4 w-4 mr-2" />
+                  Sign In
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </aside>

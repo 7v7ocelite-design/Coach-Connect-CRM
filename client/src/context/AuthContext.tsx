@@ -1,12 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+
+interface User {
+  id: string;
+  email: string;
+  isAdmin?: boolean;
+}
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  hasActiveSubscription: boolean;
+  subscriptionStatus: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -14,36 +22,94 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
+
+  const refreshUser = async () => {
+    try {
+      const res = await fetch('/api/me', { credentials: 'include' });
+      const data = await res.json();
+      
+      if (data.user) {
+        setUser(data.user);
+        setHasActiveSubscription(data.hasActiveSubscription || false);
+        setSubscriptionStatus(data.subscriptionStatus || null);
+      } else {
+        setUser(null);
+        setHasActiveSubscription(false);
+        setSubscriptionStatus(null);
+      }
+    } catch (error) {
+      console.error('Failed to fetch user:', error);
+      setUser(null);
+      setHasActiveSubscription(false);
+      setSubscriptionStatus(null);
+    }
+  };
 
   useEffect(() => {
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => {
-        setUser(session?.user ?? null);
-        setLoading(false);
-      })
-      .catch(() => {
-        setLoading(false);
-      });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
+    refreshUser().finally(() => setLoading(false));
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ email, password }),
+    });
+    
+    const data = await res.json();
+    
+    if (!res.ok) {
+      throw new Error(data.error || 'Login failed');
+    }
+    
+    setUser(data.user);
+    setHasActiveSubscription(data.hasActiveSubscription || false);
+    setSubscriptionStatus(data.subscriptionStatus || null);
+  };
+
+  const signUp = async (email: string, password: string) => {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ email, password }),
+    });
+    
+    const data = await res.json();
+    
+    if (!res.ok) {
+      throw new Error(data.error || 'Registration failed');
+    }
+    
+    setUser(data.user);
+    setHasActiveSubscription(data.hasActiveSubscription || false);
+    setSubscriptionStatus(data.subscriptionStatus || null);
   };
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    setUser(null);
+    setHasActiveSubscription(false);
+    setSubscriptionStatus(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ 
+      user, 
+      loading, 
+      hasActiveSubscription, 
+      subscriptionStatus, 
+      signIn, 
+      signUp, 
+      signOut, 
+      refreshUser 
+    }}>
       {children}
     </AuthContext.Provider>
   );
