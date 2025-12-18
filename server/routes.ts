@@ -349,8 +349,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Text content is required" });
       }
 
-      const client = new Anthropic();
-      const response = await client.messages.create({
+      const response = await anthropic.messages.create({
         model: "claude-3-haiku-20240307",
         max_tokens: 4096,
         system: "Extract college football coach info from the provided text. Return ONLY a valid JSON array with objects containing: first_name, last_name, email, phone, school_name, position_title, division_level, state, social_media. Use null for any missing data. Do not include any explanation, just the JSON array.",
