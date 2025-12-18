@@ -22,7 +22,7 @@ export default function Login() {
       await signIn(email, password);
       setLocation('/dashboard');
     } catch (err: any) {
-      setError(err.message || 'Failed to sign in');
+      setError(err.message || 'Failed to sign in. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }
