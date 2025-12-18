@@ -39,19 +39,20 @@ export const coaches = pgTable("coaches", {
   id: varchar("id")
     .primaryKey()
     .default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  school: text("school").notNull(),
-  division: text("division").notNull(), // FBS, FCS, D2, D3
-  conference: text("conference"),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone").notNull(),
+  schoolName: text("school_name"),
+  positionTitle: text("position_title"),
+  yearsExperience: text("years_experience"),
+  sport: text("sport"),
+  divisionLevel: text("division_level"),
   state: text("state"),
-  position: text("position").notNull(),
-  email: text("email"),
-  phone: text("phone"),
-  twitter: text("twitter"),
-  isPremium: boolean("is_premium").default(true),
-  priority: text("priority").default("Medium"), // High, Medium, Low
-  followUps: integer("follow_ups").default(0),
-  notes: text("notes"),
+  bio: text("bio"),
+  isVerified: boolean("is_verified").default(false),
+  socialMedia: text("social_media"),
+  userId: varchar("user_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

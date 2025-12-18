@@ -335,8 +335,8 @@ export default function CoachDatabase() {
       <RosterAnalysisModal
         open={!!rosterCoach}
         onOpenChange={() => setRosterCoach(null)}
-        schoolName={rosterCoach?.school || ""}
-        coachName={rosterCoach?.name || ""}
+        schoolName={rosterCoach?.schoolName || ""}
+        coachName={rosterCoach ? `${rosterCoach.firstName} ${rosterCoach.lastName}` : ""}
         hasActiveSubscription={hasActiveSubscription}
       />
       <ChatWidget />
@@ -384,29 +384,22 @@ function CoachCard({
         <CardContent className="p-6">
           <div className="flex items-start gap-4">
             <Avatar className="h-16 w-16 border-2 border-border group-hover:border-primary transition-colors">
-              {coach.logoUrl && (
-                <img
-                  src={coach.logoUrl}
-                  alt={coach.school}
-                  className="w-full h-full object-cover"
-                />
-              )}
               <AvatarFallback className="bg-secondary text-secondary-foreground font-bold text-lg">
-                {coach.avatar}
+                {coach.firstName?.[0]}{coach.lastName?.[0]}
               </AvatarFallback>
             </Avatar>
             <div>
-              <h3 className="font-bold text-lg leading-tight">{coach.name}</h3>
-              <p className="text-primary font-medium text-sm">{coach.school}</p>
+              <h3 className="font-bold text-lg leading-tight">{coach.firstName} {coach.lastName}</h3>
+              <p className="text-primary font-medium text-sm">{coach.schoolName || "Unknown School"}</p>
               <div className="flex items-center gap-2 mt-1">
                 <Badge
                   variant="secondary"
                   className="text-xs font-normal bg-secondary/50 text-muted-foreground border-transparent"
                 >
-                  {coach.division}
+                  {coach.divisionLevel || "N/A"}
                 </Badge>
                 <span className="text-xs text-muted-foreground">
-                  • {coach.position}
+                  • {coach.positionTitle || "Staff"}
                 </span>
               </div>
             </div>
@@ -460,16 +453,16 @@ function CoachCard({
             )}
           </div>
 
-          {hasActiveSubscription && coach.twitter ? (
+          {hasActiveSubscription && coach.socialMedia ? (
             <div className="mt-4 pt-4 border-t border-border flex justify-between items-center">
               <span className="text-xs text-muted-foreground">Social</span>
               <a
-                href={`https://twitter.com/${coach.twitter.replace("@", "")}`}
+                href={coach.socialMedia.startsWith("http") ? coach.socialMedia : `https://twitter.com/${coach.socialMedia.replace("@", "")}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs font-medium text-blue-500 flex items-center hover:underline"
               >
-                <Twitter className="h-3 w-3 mr-1" /> {coach.twitter}
+                <Twitter className="h-3 w-3 mr-1" /> {coach.socialMedia}
               </a>
             </div>
           ) : (

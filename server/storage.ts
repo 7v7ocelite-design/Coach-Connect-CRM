@@ -72,15 +72,16 @@ export class DatabaseStorage implements IStorage {
     let query = this.db.select().from(coaches);
     
     if (filters?.division) {
-      query = query.where(eq(coaches.division, filters.division)) as any;
+      query = query.where(eq(coaches.divisionLevel, filters.division)) as any;
     }
     
     if (filters?.search) {
       query = query.where(
         or(
-          ilike(coaches.name, `%${filters.search}%`),
-          ilike(coaches.school, `%${filters.search}%`),
-          ilike(coaches.position, `%${filters.search}%`),
+          ilike(coaches.firstName, `%${filters.search}%`),
+          ilike(coaches.lastName, `%${filters.search}%`),
+          ilike(coaches.schoolName, `%${filters.search}%`),
+          ilike(coaches.positionTitle, `%${filters.search}%`),
           ilike(coaches.state, `%${filters.search}%`)
         )
       ) as any;
@@ -91,7 +92,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     if (filters?.position) {
-      query = query.where(ilike(coaches.position, `%${filters.position}%`)) as any;
+      query = query.where(ilike(coaches.positionTitle, `%${filters.position}%`)) as any;
     }
     
     const result = await query.orderBy(desc(coaches.createdAt));
