@@ -45,6 +45,63 @@ const chatLimiter = rateLimit({
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+// ===== SMART SEARCH MAPPINGS =====
+
+// State name to abbreviation mapping
+const STATE_MAP: Record<string, string> = {
+  'alabama': 'AL', 'alaska': 'AK', 'arizona': 'AZ', 'arkansas': 'AR', 'california': 'CA',
+  'colorado': 'CO', 'connecticut': 'CT', 'delaware': 'DE', 'florida': 'FL', 'georgia': 'GA',
+  'hawaii': 'HI', 'idaho': 'ID', 'illinois': 'IL', 'indiana': 'IN', 'iowa': 'IA',
+  'kansas': 'KS', 'kentucky': 'KY', 'louisiana': 'LA', 'maine': 'ME', 'maryland': 'MD',
+  'massachusetts': 'MA', 'michigan': 'MI', 'minnesota': 'MN', 'mississippi': 'MS', 'missouri': 'MO',
+  'montana': 'MT', 'nebraska': 'NE', 'nevada': 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ',
+  'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', 'ohio': 'OH',
+  'oklahoma': 'OK', 'oregon': 'OR', 'pennsylvania': 'PA', 'rhode island': 'RI', 'south carolina': 'SC',
+  'south dakota': 'SD', 'tennessee': 'TN', 'texas': 'TX', 'utah': 'UT', 'vermont': 'VT',
+  'virginia': 'VA', 'washington': 'WA', 'west virginia': 'WV', 'wisconsin': 'WI', 'wyoming': 'WY'
+};
+
+// Abbreviation to state name mapping (reverse)
+const ABBREV_TO_STATE: Record<string, string> = Object.fromEntries(
+  Object.entries(STATE_MAP).map(([name, abbrev]) => [abbrev.toLowerCase(), name])
+);
+
+// Division aliases
+const DIVISION_ALIASES: Record<string, string[]> = {
+  'd1': ['FBS', 'FCS'],
+  'd-1': ['FBS', 'FCS'],
+  'division 1': ['FBS', 'FCS'],
+  'division i': ['FBS', 'FCS'],
+  'di': ['FBS', 'FCS'],
+  'd2': ['D2', 'Division II', 'DII'],
+  'd-2': ['D2', 'Division II', 'DII'],
+  'division 2': ['D2', 'Division II', 'DII'],
+  'division ii': ['D2', 'Division II', 'DII'],
+  'dii': ['D2', 'Division II', 'DII'],
+  'd3': ['D3', 'Division III', 'DIII'],
+  'd-3': ['D3', 'Division III', 'DIII'],
+  'division 3': ['D3', 'Division III', 'DIII'],
+  'division iii': ['D3', 'Division III', 'DIII'],
+  'diii': ['D3', 'Division III', 'DIII'],
+  'fbs': ['FBS'],
+  'fcs': ['FCS'],
+  'naia': ['NAIA'],
+};
+
+// Helper function to normalize state input
+function normalizeState(input: string): string | null {
+  const lower = input.toLowerCase().trim();
+  if (STATE_MAP[lower]) return STATE_MAP[lower];
+  if (lower.length === 2 && ABBREV_TO_STATE[lower]) return lower.toUpperCase();
+  return null;
+}
+
+// Helper function to get division matches
+function getDivisionMatches(input: string): string[] {
+  const lower = input.toLowerCase().trim();
+  return DIVISION_ALIASES[lower] || [];
+}
+
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
@@ -331,6 +388,146 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   // ===== COACH ROUTES =====
   
+  // Smart search endpoint with intelligent matching
+  app.get("/api/coaches/search", coachesLimiter, async (req, res) => {
+    try {
+      const { q, division, state, position } = req.query;
+      const searchQuery = (q as string || '').trim();
+      
+      // Get all coaches first
+      let allCoaches = await storage.getCoaches({});
+      
+      // Apply smart filtering
+      let filteredCoaches = allCoaches;
+      
+      // Apply division filter (dropdown)
+      if (division && division !== 'all') {
+        const divMatches = getDivisionMatches(division as string);
+        if (divMatches.length > 0) {
+          filteredCoaches = filteredCoaches.filter(c => 
+            divMatches.some(d => c.divisionLevel?.toLowerCase() === d.toLowerCase())
+          );
+        } else {
+          filteredCoaches = filteredCoaches.filter(c => 
+            c.divisionLevel?.toLowerCase() === (division as string).toLowerCase()
+          );
+        }
+      }
+      
+      // Apply state filter (dropdown)
+      if (state && state !== 'all') {
+        const normalizedState = normalizeState(state as string);
+        if (normalizedState) {
+          filteredCoaches = filteredCoaches.filter(c => 
+            c.state?.toUpperCase() === normalizedState
+          );
+        }
+      }
+      
+      // Apply position filter (dropdown)
+      if (position && position !== 'all') {
+        filteredCoaches = filteredCoaches.filter(c => 
+          c.positionTitle?.toLowerCase().includes((position as string).toLowerCase())
+        );
+      }
+      
+      // Apply smart text search if provided
+      if (searchQuery) {
+        const searchLower = searchQuery.toLowerCase();
+        const searchTerms = searchLower.split(/\s+/).filter(t => t.length > 0);
+        
+        // Check for division aliases in search
+        const divisionMatches = getDivisionMatches(searchLower);
+        
+        // Check for state in search
+        const stateMatch = normalizeState(searchLower);
+        
+        // Score and filter coaches
+        const scoredCoaches = filteredCoaches.map(coach => {
+          let score = 0;
+          let divisionMatch = false;
+          let stateMatchFound = false;
+          const fullName = `${coach.firstName || ''} ${coach.lastName || ''}`.toLowerCase();
+          const schoolName = (coach.schoolName || '').toLowerCase();
+          const positionTitle = (coach.positionTitle || '').toLowerCase();
+          const divisionLevel = (coach.divisionLevel || '').toLowerCase();
+          const coachState = (coach.state || '').toLowerCase();
+          const socialMedia = (coach.socialMedia || '').toLowerCase();
+          
+          // Check for division match (high priority) - MUST match if division keyword detected
+          if (divisionMatches.length > 0) {
+            divisionMatch = divisionMatches.some(d => divisionLevel === d.toLowerCase());
+            if (divisionMatch) score += 100;
+          }
+          
+          // Check for state match (high priority) - MUST match if state detected
+          if (stateMatch) {
+            stateMatchFound = coachState === stateMatch.toLowerCase();
+            if (stateMatchFound) score += 100;
+          }
+          
+          // Multi-term search (each term must match something)
+          let allTermsMatch = true;
+          for (const term of searchTerms) {
+            // Skip if term is a division alias we already matched
+            if (getDivisionMatches(term).length > 0 && divisionMatches.length > 0) continue;
+            // Skip if term is a state we already matched
+            if (normalizeState(term) && stateMatch) continue;
+            
+            const termMatches = 
+              fullName.includes(term) ||
+              schoolName.includes(term) ||
+              positionTitle.includes(term) ||
+              divisionLevel.includes(term) ||
+              coachState.includes(term) ||
+              socialMedia.includes(term);
+            
+            if (!termMatches) {
+              allTermsMatch = false;
+              break;
+            }
+            
+            // Add score based on match quality
+            if (fullName.includes(term)) score += 50;
+            if (schoolName.includes(term)) score += 40;
+            if (positionTitle.includes(term)) score += 30;
+            if (divisionLevel.includes(term)) score += 20;
+            if (socialMedia.includes(term)) score += 10;
+          }
+          
+          // Exact match bonuses
+          if (fullName === searchLower) score += 200;
+          if (schoolName === searchLower) score += 150;
+          if (positionTitle === searchLower) score += 100;
+          
+          // Determine if this coach matches: must match division/state if those were in query
+          const matchesDivisionRequirement = divisionMatches.length === 0 || divisionMatch;
+          const matchesStateRequirement = !stateMatch || stateMatchFound;
+          const matches = matchesDivisionRequirement && matchesStateRequirement && allTermsMatch;
+          
+          return { coach, score, matches };
+        });
+        
+        // Filter and sort by relevance
+        filteredCoaches = scoredCoaches
+          .filter(s => s.matches)
+          .sort((a, b) => b.score - a.score)
+          .map(s => s.coach);
+      }
+      
+      const hasAccess = await getHasActiveSubscription(req);
+      const result = hasAccess ? filteredCoaches : filteredCoaches.map(redactCoach);
+      
+      res.json({
+        total: result.length,
+        coaches: result,
+      });
+    } catch (error) {
+      console.error("Error in smart search:", error);
+      res.status(500).json({ error: "Failed to search coaches" });
+    }
+  });
+
   // Get all coaches with optional filters
   app.get("/api/coaches", coachesLimiter, async (req, res) => {
     try {

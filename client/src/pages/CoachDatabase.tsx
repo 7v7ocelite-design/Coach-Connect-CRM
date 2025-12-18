@@ -58,9 +58,9 @@ export default function CoachDatabase() {
   const hasActiveSubscription = meData?.hasActiveSubscription || false;
   const isAdmin = meData?.user?.isAdmin || false;
 
-  const { data: coaches = [], isLoading } = useQuery<Coach[]>({
+  const { data: searchResult, isLoading } = useQuery<{ total: number; coaches: Coach[] }>({
     queryKey: [
-      "/api/coaches",
+      "/api/coaches/search",
       searchTerm,
       stateFilter,
       divisionFilter,
@@ -68,18 +68,21 @@ export default function CoachDatabase() {
     ],
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (searchTerm) params.append("search", searchTerm);
+      if (searchTerm) params.append("q", searchTerm);
       if (stateFilter && stateFilter !== "all")
         params.append("state", stateFilter);
       if (divisionFilter && divisionFilter !== "all")
         params.append("division", divisionFilter);
       if (positionFilter && positionFilter !== "all")
         params.append("position", positionFilter);
-      const res = await fetch(`/api/coaches?${params.toString()}`, { credentials: "include" });
+      const res = await fetch(`/api/coaches/search?${params.toString()}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch coaches");
       return res.json();
     },
   });
+  
+  const coaches = searchResult?.coaches || [];
+  const totalCount = searchResult?.total || 0;
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Coach> }) => {
@@ -93,7 +96,7 @@ export default function CoachDatabase() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/coaches/search"] });
     },
   });
 
@@ -234,19 +237,37 @@ export default function CoachDatabase() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
             <Input
-              placeholder="Search by Name, School, or Position..."
+              placeholder="Smart search: Try 'D2', 'California', 'Head Coach', 'Smith Texas'..."
               className="pl-10 h-11 bg-secondary/30 border-transparent focus:bg-background"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              data-testid="input-search"
             />
           </div>
-          <Button
-            variant="outline"
-            className="h-11 px-6 border-border hover:border-primary/50 hover:bg-primary/5"
-          >
-            <Filter className="mr-2 h-4 w-4" /> Filters
-          </Button>
+          {(searchTerm || stateFilter !== "" || divisionFilter !== "" || positionFilter !== "") && (
+            <Button
+              variant="ghost"
+              className="h-11 px-4 text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setSearchTerm("");
+                setStateFilter("");
+                setDivisionFilter("");
+                setPositionFilter("");
+              }}
+              data-testid="button-clear-filters"
+            >
+              Clear
+            </Button>
+          )}
         </div>
+
+        {/* Results Count */}
+        {!isLoading && (
+          <div className="text-sm text-muted-foreground">
+            Showing <span className="font-semibold text-foreground">{totalCount.toLocaleString()}</span> coaches
+            {(searchTerm || stateFilter || divisionFilter || positionFilter) && " matching your criteria"}
+          </div>
+        )}
 
         {/* Coach Grid */}
         {isLoading ? (
