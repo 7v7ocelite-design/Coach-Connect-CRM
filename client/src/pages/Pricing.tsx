@@ -125,9 +125,8 @@ export default function Pricing() {
         toast({
           title: "Sign in Required",
           description: "Please sign in or create an account before subscribing.",
-          variant: "destructive",
         });
-        setLocation("/coaches");
+        setLocation("/login");
         return;
       }
 
