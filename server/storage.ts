@@ -61,6 +61,8 @@ export interface IStorage {
   // Admin stats
   getAdminStats(): Promise<{ totalUsers: number; paidSubscribers: number; totalCoaches: number }>;
   getRecentUsers(limit?: number): Promise<User[]>;
+  getAllUsers(filters?: { status?: string; search?: string }): Promise<User[]>;
+  updateUserSubscriptionStatus(userId: string, status: string): Promise<User | undefined>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -400,6 +402,42 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(users.createdAt))
       .limit(limit);
     return result;
+  }
+
+  async getAllUsers(filters?: { status?: string; search?: string }): Promise<User[]> {
+    const conditions: any[] = [];
+    
+    if (filters?.status === "premium") {
+      conditions.push(eq(users.subscriptionStatus, "active"));
+    } else if (filters?.status === "free") {
+      conditions.push(or(eq(users.subscriptionStatus, "inactive"), sql`${users.subscriptionStatus} IS NULL`));
+    }
+    
+    if (filters?.search) {
+      conditions.push(
+        or(
+          ilike(users.email, `%${filters.search}%`),
+          ilike(users.name, `%${filters.search}%`)
+        )
+      );
+    }
+    
+    let query = this.db.select().from(users);
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    const result = await query.orderBy(desc(users.createdAt));
+    return result;
+  }
+
+  async updateUserSubscriptionStatus(userId: string, status: string): Promise<User | undefined> {
+    const result = await this.db
+      .update(users)
+      .set({ subscriptionStatus: status })
+      .where(eq(users.id, userId))
+      .returning();
+    return result[0];
   }
 }
 

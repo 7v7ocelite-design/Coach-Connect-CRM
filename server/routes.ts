@@ -255,6 +255,70 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to fetch users" });
     }
   });
+
+  // All users for admin with filters
+  app.get("/api/admin/users", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const { status, search } = req.query;
+      const users = await storage.getAllUsers({
+        status: status as string | undefined,
+        search: search as string | undefined,
+      });
+      
+      const safeUsers = users.map(u => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        createdAt: u.createdAt,
+        subscriptionStatus: u.subscriptionStatus,
+        subscriptionCurrentPeriodEnd: u.subscriptionCurrentPeriodEnd,
+        stripeCustomerId: u.stripeCustomerId,
+        stripeSubscriptionId: u.stripeSubscriptionId,
+        isAdmin: u.isAdmin,
+      }));
+      
+      res.json(safeUsers);
+    } catch (error) {
+      console.error("Error fetching all users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Update user subscription status (grant/revoke premium)
+  app.patch("/api/admin/users/:userId/subscription", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const { userId } = req.params;
+      const { status } = req.body;
+      
+      if (!["active", "inactive"].includes(status)) {
+        return res.status(400).json({ error: "Invalid status. Use 'active' or 'inactive'" });
+      }
+      
+      const updated = await storage.updateUserSubscriptionStatus(userId, status);
+      if (!updated) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      res.json({ 
+        id: updated.id,
+        email: updated.email,
+        subscriptionStatus: updated.subscriptionStatus,
+      });
+    } catch (error) {
+      console.error("Error updating user subscription:", error);
+      res.status(500).json({ error: "Failed to update subscription" });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {
