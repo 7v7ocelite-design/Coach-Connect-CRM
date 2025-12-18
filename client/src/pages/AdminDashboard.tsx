@@ -24,7 +24,7 @@ import { motion } from "framer-motion";
 
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard", active: true },
-  { label: "Users", icon: UserCog, href: "/admin" },
+  { label: "Users", icon: UserCog, href: "/admin/users" },
   { label: "Coach Sync", icon: RefreshCw, href: "/admin" },
   { label: "Portal News", icon: Newspaper, href: "/admin" },
   { label: "Messages", icon: MessageSquare, href: "/admin" },
