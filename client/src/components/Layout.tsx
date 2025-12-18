@@ -140,7 +140,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </Button>
               </div>
             ) : (
-              <Link href="/auth">
+              <Link href="/login">
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -179,11 +179,33 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 ml-4">
+          <div className="flex items-center gap-3 ml-4">
             <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
               <Bell className="h-5 w-5" />
               <span className="absolute top-2 right-2 h-2 w-2 bg-destructive rounded-full border-2 border-background"></span>
             </Button>
+            
+            {user ? (
+              hasActiveSubscription ? (
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-primary/10 to-primary/5 rounded-full border border-primary/20">
+                  <Crown className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-medium text-primary" data-testid="badge-premium">Premium</span>
+                </div>
+              ) : (
+                <Link href="/pricing">
+                  <Button size="sm" className="bg-primary hover:bg-primary/90" data-testid="button-upgrade-header">
+                    <Crown className="h-3.5 w-3.5 mr-1.5" />
+                    Upgrade
+                  </Button>
+                </Link>
+              )
+            ) : (
+              <Link href="/login">
+                <Button size="sm" variant="outline" data-testid="button-signin-header">
+                  Sign In
+                </Button>
+              </Link>
+            )}
           </div>
         </header>
 

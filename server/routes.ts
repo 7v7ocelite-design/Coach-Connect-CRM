@@ -636,7 +636,7 @@ export async function registerRoutes(
   // Register new user
   app.post("/api/auth/register", authLimiter, async (req, res) => {
     try {
-      const { email, password } = req.body;
+      const { email, password, name } = req.body;
 
       if (!email || typeof email !== "string" || !email.includes("@")) {
         return res.status(400).json({ error: "Valid email is required" });
@@ -652,14 +652,18 @@ export async function registerRoutes(
       }
 
       const hashedPwd = await hashPassword(password);
-      const user = await storage.createUser({ email, password: hashedPwd });
+      const user = await storage.createUser({ 
+        email, 
+        password: hashedPwd,
+        name: name || null,
+      });
 
       req.session.userId = user.id;
 
       const hasActiveSubscription = user.subscriptionStatus === "active";
 
       res.status(201).json({
-        user: { id: user.id, email: user.email },
+        user: { id: user.id, email: user.email, name: user.name },
         hasActiveSubscription,
         subscriptionStatus: user.subscriptionStatus,
       });
@@ -693,7 +697,7 @@ export async function registerRoutes(
       const hasActiveSubscription = user.subscriptionStatus === "active";
 
       res.json({
-        user: { id: user.id, email: user.email },
+        user: { id: user.id, email: user.email, name: user.name },
         hasActiveSubscription,
         subscriptionStatus: user.subscriptionStatus,
       });

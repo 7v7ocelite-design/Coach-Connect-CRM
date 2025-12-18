@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 interface User {
   id: string;
   email: string;
+  name?: string;
   isAdmin?: boolean;
 }
 
@@ -12,7 +13,7 @@ interface AuthContextType {
   hasActiveSubscription: boolean;
   subscriptionStatus: string | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, name?: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -70,12 +71,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSubscriptionStatus(data.subscriptionStatus || null);
   };
 
-  const signUp = async (email: string, password: string) => {
+  const signUp = async (email: string, password: string, name?: string) => {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, name }),
     });
     
     const data = await res.json();

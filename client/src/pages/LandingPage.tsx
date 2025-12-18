@@ -113,7 +113,11 @@ export default function LandingPage() {
   const [, setLocation] = useLocation();
 
   const handleLogin = () => {
-    setLocation("/dashboard");
+    setLocation("/login");
+  };
+
+  const handleExplore = () => {
+    setLocation("/database");
   };
 
   const { scrollYProgress } = useScroll();
@@ -256,7 +260,7 @@ export default function LandingPage() {
                 <Button 
                   size="lg" 
                   className="h-16 px-10 text-xl font-heading tracking-wide bg-[#D4A843] text-white hover:bg-[#b58d33] transition-all shadow-xl shadow-[#D4A843]/20"
-                  onClick={handleLogin}
+                  onClick={handleExplore}
                 >
                   EXPLORE FREE COACH DATABASE <ArrowRight className="ml-2 h-6 w-6" />
                 </Button>
@@ -557,7 +561,7 @@ export default function LandingPage() {
            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
              <Button 
                className="h-20 px-12 text-2xl font-bold bg-white text-[#D4A843] hover:bg-gray-100 transition-all shadow-2xl border-2 border-white/50"
-               onClick={handleLogin}
+               onClick={handleExplore}
              >
                START EXPLORING FREE
              </Button>
