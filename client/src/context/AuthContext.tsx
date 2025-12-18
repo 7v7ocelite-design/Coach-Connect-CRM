@@ -16,15 +16,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-        console.log('Fetching Supabase session...');
-    supabase.auth.getSession().then(
-            console.log('Session data:', data, 'Session:', session);({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-
-      }).catch((error) => {
+    console.log('Fetching Supabase session...');
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        console.log('Session data received:', session ? 'User logged in' : 'No session');
+        setUser(session?.user ?? null);
+        setLoading(false);
+      })
+      .catch((error) => {
         console.error('Error fetching Supabase session:', error);
         setLoading(false);
+      });
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
     });
@@ -32,17 +35,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const sig
-        console.log('Attempting sign in with email:', email);nIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string) => {
+    console.log('Attempting sign in with email:', email);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-                console.error('Sign in error:', error);
+    if (error) {
+      console.error('Sign in error:', error);
+      throw error;
+    }
   };
 
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
-    if (error) throw error;
-          console.error('Sign out error:', error);
+    if (error) {
+      console.error('Sign out error:', error);
+      throw error;
+    }
   };
 
   return (
