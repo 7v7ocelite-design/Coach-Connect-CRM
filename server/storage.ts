@@ -58,6 +58,10 @@ export interface IStorage {
   isSaved(userId: string, coachId: string): Promise<boolean>;
   updateSavedCoach(userId: string, savedCoachId: string, updates: { priority?: string; status?: string; notes?: string }): Promise<any>;
   
+  // Admin stats
+  getAdminStats(): Promise<{ totalUsers: number; paidSubscribers: number; totalCoaches: number }>;
+  getRecentUsers(limit?: number): Promise<User[]>;
+  
   // Health check
   healthCheck(): Promise<boolean>;
 }
@@ -373,6 +377,29 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(savedCoaches.id, savedCoachId), eq(savedCoaches.userId, userId)))
       .returning();
     return result[0] || null;
+  }
+
+  async getAdminStats(): Promise<{ totalUsers: number; paidSubscribers: number; totalCoaches: number }> {
+    const [userCount, subscriberCount, coachCount] = await Promise.all([
+      this.db.select({ count: sql<number>`count(*)` }).from(users),
+      this.db.select({ count: sql<number>`count(*)` }).from(users).where(eq(users.subscriptionStatus, "active")),
+      this.db.select({ count: sql<number>`count(*)` }).from(coaches),
+    ]);
+    
+    return {
+      totalUsers: Number(userCount[0]?.count || 0),
+      paidSubscribers: Number(subscriberCount[0]?.count || 0),
+      totalCoaches: Number(coachCount[0]?.count || 0),
+    };
+  }
+
+  async getRecentUsers(limit = 10): Promise<User[]> {
+    const result = await this.db
+      .select()
+      .from(users)
+      .orderBy(desc(users.createdAt))
+      .limit(limit);
+    return result;
   }
 }
 

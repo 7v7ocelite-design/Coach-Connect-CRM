@@ -208,6 +208,53 @@ export async function registerRoutes(
       res.json({ success: true, message: "Logged out successfully" });
     });
   });
+
+  // Admin dashboard stats
+  app.get("/api/admin/stats", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const stats = await storage.getAdminStats();
+      const monthlyRevenue = stats.paidSubscribers * 19.99;
+      
+      res.json({
+        ...stats,
+        monthlyRevenue,
+        coachingAlerts: 0,
+      });
+    } catch (error) {
+      console.error("Error fetching admin stats:", error);
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  // Recent users for admin
+  app.get("/api/admin/recent-users", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const users = await storage.getRecentUsers(10);
+      const safeUsers = users.map(u => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        createdAt: u.createdAt,
+        subscriptionStatus: u.subscriptionStatus,
+        isAdmin: u.isAdmin,
+      }));
+      
+      res.json(safeUsers);
+    } catch (error) {
+      console.error("Error fetching recent users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {
