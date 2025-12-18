@@ -16,10 +16,13 @@ export default function AdminLogin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    console.log("[ADMIN LOGIN] Form submitted");
+    console.log("[ADMIN LOGIN] Email entered:", email);
     setError("");
     setIsLoading(true);
 
     try {
+      console.log("[ADMIN LOGIN] Sending request to /api/admin/login");
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -27,15 +30,20 @@ export default function AdminLogin() {
         credentials: "include",
       });
 
+      console.log("[ADMIN LOGIN] Response status:", response.status);
       const data = await response.json();
+      console.log("[ADMIN LOGIN] Response data:", data);
 
       if (!response.ok) {
+        console.log("[ADMIN LOGIN] Login failed:", data.error);
         setError(data.error || "Login failed");
         return;
       }
 
-      setLocation("/admin/dashboard");
+      console.log("[ADMIN LOGIN] Login successful, redirecting to /admin/dashboard");
+      window.location.href = "/admin/dashboard";
     } catch (err) {
+      console.error("[ADMIN LOGIN] Error:", err);
       setError("Failed to connect to server");
     } finally {
       setIsLoading(false);

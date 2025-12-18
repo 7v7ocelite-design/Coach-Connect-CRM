@@ -174,27 +174,38 @@ export async function registerRoutes(
   app.post("/api/admin/login", async (req, res) => {
     try {
       const { email, password } = req.body;
+      console.log("[ADMIN LOGIN] Attempt for email:", email);
       
       if (!email || !password) {
+        console.log("[ADMIN LOGIN] Missing email or password");
         return res.status(400).json({ error: "Email and password are required" });
       }
       
       const admin = await storage.getAdminByEmail(email);
+      console.log("[ADMIN LOGIN] User found in database:", admin ? "YES" : "NO");
+      
       if (!admin) {
+        console.log("[ADMIN LOGIN] No admin user found with this email");
         return res.status(401).json({ error: "Invalid credentials" });
       }
       
       const hashedPassword = hashPasswordSync(password);
+      console.log("[ADMIN LOGIN] Entered password hash:", hashedPassword);
+      console.log("[ADMIN LOGIN] Stored password hash:", admin.password);
+      console.log("[ADMIN LOGIN] Password match:", admin.password === hashedPassword);
+      
       if (admin.password !== hashedPassword) {
+        console.log("[ADMIN LOGIN] Password mismatch - rejecting login");
         return res.status(401).json({ error: "Invalid credentials" });
       }
       
       req.session.adminId = admin.id;
       req.session.isAdmin = true;
       
+      console.log("[ADMIN LOGIN] SUCCESS - Session created, adminId:", admin.id);
       res.json({ success: true, message: "Logged in successfully" });
     } catch (error) {
-      console.error("Admin login error:", error);
+      console.error("[ADMIN LOGIN] Error:", error);
       res.status(500).json({ error: "Login failed" });
     }
   });
