@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import rateLimit from 'express-rate-limit';
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, type InsertCoach, type Coach } from "@shared/schema";
+import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, insertOpportunityAlertSchema, type InsertCoach, type Coach } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
@@ -476,13 +476,8 @@ export async function registerRoutes(
   });
 
   // Get all opportunities for admin
-  app.get("/api/admin/opportunities", async (req, res) => {
+  app.get("/api/admin/opportunities", requireAdmin, async (req, res) => {
     try {
-      const session = req.session as any;
-      if (!session?.isAdmin) {
-        return res.status(401).json({ error: "Admin access required" });
-      }
-      
       const alerts = await storage.getOpportunityAlerts({ activeOnly: false });
       res.json(alerts);
     } catch (error) {
@@ -492,13 +487,8 @@ export async function registerRoutes(
   });
 
   // Get school names for autocomplete
-  app.get("/api/admin/schools", async (req, res) => {
+  app.get("/api/admin/schools", requireAdmin, async (req, res) => {
     try {
-      const session = req.session as any;
-      if (!session?.isAdmin) {
-        return res.status(401).json({ error: "Admin access required" });
-      }
-      
       const schools = await storage.getSchoolNames();
       res.json(schools);
     } catch (error) {
@@ -508,49 +498,43 @@ export async function registerRoutes(
   });
 
   // Create opportunity alert
-  app.post("/api/admin/opportunities", async (req, res) => {
+  app.post("/api/admin/opportunities", requireAdmin, async (req, res) => {
     try {
-      const session = req.session as any;
-      if (!session?.isAdmin) {
-        return res.status(401).json({ error: "Admin access required" });
-      }
-      
-      const alert = await storage.createOpportunityAlert(req.body);
+      const validated = insertOpportunityAlertSchema.parse(req.body);
+      const alert = await storage.createOpportunityAlert(validated);
       res.json(alert);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.name === "ZodError") {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
       console.error("Error creating opportunity:", error);
       res.status(500).json({ error: "Failed to create opportunity" });
     }
   });
 
   // Update opportunity alert
-  app.patch("/api/admin/opportunities/:id", async (req, res) => {
+  app.patch("/api/admin/opportunities/:id", requireAdmin, async (req, res) => {
     try {
-      const session = req.session as any;
-      if (!session?.isAdmin) {
-        return res.status(401).json({ error: "Admin access required" });
-      }
-      
       const { id } = req.params;
-      const alert = await storage.updateOpportunityAlert(id, req.body);
+      const partialSchema = insertOpportunityAlertSchema.partial();
+      const validated = partialSchema.parse(req.body);
+      const alert = await storage.updateOpportunityAlert(id, validated);
       if (!alert) {
         return res.status(404).json({ error: "Opportunity not found" });
       }
       res.json(alert);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.name === "ZodError") {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
       console.error("Error updating opportunity:", error);
       res.status(500).json({ error: "Failed to update opportunity" });
     }
   });
 
   // Delete opportunity alert
-  app.delete("/api/admin/opportunities/:id", async (req, res) => {
+  app.delete("/api/admin/opportunities/:id", requireAdmin, async (req, res) => {
     try {
-      const session = req.session as any;
-      if (!session?.isAdmin) {
-        return res.status(401).json({ error: "Admin access required" });
-      }
-      
       const { id } = req.params;
       const deleted = await storage.deleteOpportunityAlert(id);
       if (!deleted) {
