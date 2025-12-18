@@ -436,17 +436,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         const searchLower = searchQuery.toLowerCase();
         const searchTerms = searchLower.split(/\s+/).filter(t => t.length > 0);
         
-        // Check for division aliases in search
+        // Check for division aliases in search (only for standalone division terms)
         const divisionMatches = getDivisionMatches(searchLower);
-        
-        // Check for state in search
-        const stateMatch = normalizeState(searchLower);
         
         // Score and filter coaches
         const scoredCoaches = filteredCoaches.map(coach => {
           let score = 0;
-          let divisionMatch = false;
-          let stateMatchFound = false;
           const fullName = `${coach.firstName || ''} ${coach.lastName || ''}`.toLowerCase();
           const schoolName = (coach.schoolName || '').toLowerCase();
           const positionTitle = (coach.positionTitle || '').toLowerCase();
@@ -454,25 +449,30 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
           const coachState = (coach.state || '').toLowerCase();
           const socialMedia = (coach.socialMedia || '').toLowerCase();
           
-          // Check for division match (high priority) - MUST match if division keyword detected
+          // Check for division match (high priority)
+          let divisionMatch = false;
           if (divisionMatches.length > 0) {
             divisionMatch = divisionMatches.some(d => divisionLevel === d.toLowerCase());
             if (divisionMatch) score += 100;
           }
           
-          // Check for state match (high priority) - MUST match if state detected
-          if (stateMatch) {
-            stateMatchFound = coachState === stateMatch.toLowerCase();
-            if (stateMatchFound) score += 100;
-          }
-          
-          // Multi-term search (each term must match something)
+          // Multi-term search (each term must match something in some field)
           let allTermsMatch = true;
           for (const term of searchTerms) {
             // Skip if term is a division alias we already matched
-            if (getDivisionMatches(term).length > 0 && divisionMatches.length > 0) continue;
-            // Skip if term is a state we already matched
-            if (normalizeState(term) && stateMatch) continue;
+            const termDivisions = getDivisionMatches(term);
+            if (termDivisions.length > 0) {
+              // This term is a division keyword - check if coach matches
+              if (!termDivisions.some(d => divisionLevel === d.toLowerCase())) {
+                allTermsMatch = false;
+                break;
+              }
+              score += 50;
+              continue;
+            }
+            
+            // Check if term is a state name/abbreviation - it should match EITHER state OR school name
+            const termState = normalizeState(term);
             
             const termMatches = 
               fullName.includes(term) ||
@@ -480,7 +480,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
               positionTitle.includes(term) ||
               divisionLevel.includes(term) ||
               coachState.includes(term) ||
-              socialMedia.includes(term);
+              socialMedia.includes(term) ||
+              (termState && coachState === termState.toLowerCase());
             
             if (!termMatches) {
               allTermsMatch = false;
@@ -500,12 +501,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
           if (schoolName === searchLower) score += 150;
           if (positionTitle === searchLower) score += 100;
           
-          // Determine if this coach matches: must match division/state if those were in query
-          const matchesDivisionRequirement = divisionMatches.length === 0 || divisionMatch;
-          const matchesStateRequirement = !stateMatch || stateMatchFound;
-          const matches = matchesDivisionRequirement && matchesStateRequirement && allTermsMatch;
+          // State match bonus
+          const termState = normalizeState(searchLower);
+          if (termState && coachState === termState.toLowerCase()) score += 80;
           
-          return { coach, score, matches };
+          return { coach, score, matches: allTermsMatch };
         });
         
         // Filter and sort by relevance
