@@ -172,3 +172,31 @@ export const insertSyncLogSchema = createInsertSchema(syncLogs).omit({
 });
 export type InsertSyncLog = z.infer<typeof insertSyncLogSchema>;
 export type SyncLog = typeof syncLogs.$inferSelect;
+
+// Opportunity alerts table for recruiting opportunities
+export const opportunityAlerts = pgTable("opportunity_alerts", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  alertType: text("alert_type").notNull(), // new_head_coach, new_coordinator, new_position_coach, staff_opening, roster_need, portal_window
+  priority: text("priority").default("open"), // hot, new, open
+  schoolName: text("school_name"),
+  headline: text("headline").notNull(),
+  description: text("description"),
+  whyItMatters: text("why_it_matters"),
+  actionToTake: text("action_to_take"),
+  positionsAffected: text("positions_affected").array(),
+  coachName: text("coach_name"),
+  sourceUrl: text("source_url"),
+  isFeatured: boolean("is_featured").default(false),
+  isActive: boolean("is_active").default(true),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertOpportunityAlertSchema = createInsertSchema(opportunityAlerts).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertOpportunityAlert = z.infer<typeof insertOpportunityAlertSchema>;
+export type OpportunityAlert = typeof opportunityAlerts.$inferSelect;

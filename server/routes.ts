@@ -457,6 +457,111 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to sync coaches" });
     }
   });
+
+  // ===== OPPORTUNITY ALERTS ROUTES =====
+
+  // Get active opportunities (public)
+  app.get("/api/opportunities", async (req, res) => {
+    try {
+      const { type } = req.query;
+      const alerts = await storage.getOpportunityAlerts({
+        type: type as string | undefined,
+        activeOnly: true
+      });
+      res.json(alerts);
+    } catch (error) {
+      console.error("Error fetching opportunities:", error);
+      res.status(500).json({ error: "Failed to fetch opportunities" });
+    }
+  });
+
+  // Get all opportunities for admin
+  app.get("/api/admin/opportunities", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const alerts = await storage.getOpportunityAlerts({ activeOnly: false });
+      res.json(alerts);
+    } catch (error) {
+      console.error("Error fetching admin opportunities:", error);
+      res.status(500).json({ error: "Failed to fetch opportunities" });
+    }
+  });
+
+  // Get school names for autocomplete
+  app.get("/api/admin/schools", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const schools = await storage.getSchoolNames();
+      res.json(schools);
+    } catch (error) {
+      console.error("Error fetching schools:", error);
+      res.status(500).json({ error: "Failed to fetch schools" });
+    }
+  });
+
+  // Create opportunity alert
+  app.post("/api/admin/opportunities", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const alert = await storage.createOpportunityAlert(req.body);
+      res.json(alert);
+    } catch (error) {
+      console.error("Error creating opportunity:", error);
+      res.status(500).json({ error: "Failed to create opportunity" });
+    }
+  });
+
+  // Update opportunity alert
+  app.patch("/api/admin/opportunities/:id", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const { id } = req.params;
+      const alert = await storage.updateOpportunityAlert(id, req.body);
+      if (!alert) {
+        return res.status(404).json({ error: "Opportunity not found" });
+      }
+      res.json(alert);
+    } catch (error) {
+      console.error("Error updating opportunity:", error);
+      res.status(500).json({ error: "Failed to update opportunity" });
+    }
+  });
+
+  // Delete opportunity alert
+  app.delete("/api/admin/opportunities/:id", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+      
+      const { id } = req.params;
+      const deleted = await storage.deleteOpportunityAlert(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Opportunity not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting opportunity:", error);
+      res.status(500).json({ error: "Failed to delete opportunity" });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {

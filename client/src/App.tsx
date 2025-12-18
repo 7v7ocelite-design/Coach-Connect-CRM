@@ -19,6 +19,8 @@ import RecruitingBoard from "@/pages/RecruitingBoard";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AdminUsers from "@/pages/AdminUsers";
 import AdminSync from "@/pages/AdminSync";
+import AdminOpportunities from "@/pages/AdminOpportunities";
+import Opportunities from "@/pages/Opportunities";
 import { AuthProvider } from "./context/AuthContext";
 import Login from "./components/Login";
 
@@ -37,7 +39,9 @@ function Router() {
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/users" component={AdminUsers} />
       <Route path="/admin/sync" component={AdminSync} />
+      <Route path="/admin/opportunities" component={AdminOpportunities} />
       <Route path="/admin/login" component={AdminLogin} />
+      <Route path="/opportunities" component={Opportunities} />
               <Route path="/login" component={Login} />
       <Route component={NotFound} />
     </Switch>

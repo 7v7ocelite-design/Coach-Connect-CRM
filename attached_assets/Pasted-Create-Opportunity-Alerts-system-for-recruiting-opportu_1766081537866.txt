@@ -1,0 +1,85 @@
+Create Opportunity Alerts system for recruiting opportunities.
+
+## 1. PUBLIC OPPORTUNITIES PAGE at /opportunities
+
+Show actionable recruiting opportunities:
+
+HEADER:
+- "🔥 Recruiting Opportunities" title
+- "Openings and changes that create YOUR chance to get recruited"
+- Filter buttons: All, Coaching Changes, Staff Openings, Roster Needs
+
+ALERT CARDS:
+Each opportunity shows:
+- Priority badge: 🔥 HOT (red), ⚡ NEW (orange), 📋 OPEN (blue)
+- Headline: "Texas Tech Hires New Head Coach"
+- School name + Division badge
+- WHY IT MATTERS section:
+  "New head coaches rebuild rosters. This is your window to get noticed."
+- POSITIONS AFFECTED: QB, WR, RB (if specified)
+- ACTION TO TAKE:
+  "Contact the new staff within 2 weeks of hire"
+- "View Coaches" button → links to coaches filtered by that school
+- Posted date + "Expires in X days" if applicable
+
+FEATURED ALERT:
+- Largest card at top for is_featured = true
+
+EMPTY STATE:
+- "No active opportunities right now. Check back soon!"
+
+## 2. ADMIN ALERTS PAGE at /admin/opportunities
+
+LIST VIEW:
+- Table of all opportunity_alerts
+- Columns: Headline, School, Type, Priority, Status, Created
+- Actions: Edit, Delete, Toggle Active
+
+CREATE ALERT FORM:
+- Alert Type dropdown:
+  * New Head Coach (auto-sets priority = hot)
+  * New Coordinator
+  * New Position Coach
+  * Staff Opening
+  * Roster Need (transfers out)
+  * Portal Window
+  
+- Priority dropdown: 🔥 Hot, ⚡ New, 📋 Open
+
+- School Name (autocomplete from coaches table schools)
+
+- Headline (text input)
+
+- Description (text area)
+
+- Why It Matters (text area)
+
+- Action to Take (text area)
+
+- Positions Affected (multi-select checkboxes):
+  QB, RB, WR, TE, OL, DL, LB, DB, K/P, ATH
+
+- Coach Name (optional)
+
+- Source URL (optional)
+
+- Featured toggle
+
+- Active toggle
+
+- Expires At date picker
+
+## 3. AUTO-GENERATE FROM COACH SYNC
+
+When coach sync detects HEAD COACH change:
+- alert_type: "New Head Coach"
+- priority: "hot"
+- headline: "{coach_name} hired as Head Coach at {school}"
+- why_it_matters: "New head coaches rebuild rosters. Every position is open."
+- action_to_take: "Contact the coaching staff immediately."
+- positions_affected: ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB"]
+
+## 4. NAVIGATION
+
+Add "🔥 Opportunities" to main app navigation.
+Add "Opportunities" to admin sidebar.

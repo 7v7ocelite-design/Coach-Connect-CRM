@@ -8,6 +8,7 @@ import {
   users,
   savedCoaches,
   syncLogs,
+  opportunityAlerts,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -18,7 +19,9 @@ import {
   type InsertUser,
   type SavedCoach,
   type SyncLog,
-  type InsertSyncLog
+  type InsertSyncLog,
+  type OpportunityAlert,
+  type InsertOpportunityAlert
 } from "@shared/schema";
 import { and } from "drizzle-orm";
 
@@ -72,6 +75,14 @@ export interface IStorage {
   createSyncLog(log: InsertSyncLog): Promise<SyncLog>;
   upsertCoach(coach: InsertCoach): Promise<{ status: 'added' | 'updated' | 'unchanged'; coach: Coach }>;
   getCoachByEmail(email: string): Promise<Coach | undefined>;
+  
+  // Opportunity alerts
+  getOpportunityAlerts(filters?: { type?: string; activeOnly?: boolean }): Promise<OpportunityAlert[]>;
+  getOpportunityAlert(id: string): Promise<OpportunityAlert | undefined>;
+  createOpportunityAlert(alert: InsertOpportunityAlert): Promise<OpportunityAlert>;
+  updateOpportunityAlert(id: string, alert: Partial<InsertOpportunityAlert>): Promise<OpportunityAlert | undefined>;
+  deleteOpportunityAlert(id: string): Promise<boolean>;
+  getSchoolNames(): Promise<string[]>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -506,6 +517,64 @@ export class DatabaseStorage implements IStorage {
     }
     
     return { status: 'unchanged', coach: existing };
+  }
+
+  async getOpportunityAlerts(filters?: { type?: string; activeOnly?: boolean }): Promise<OpportunityAlert[]> {
+    const conditions: any[] = [];
+    
+    if (filters?.activeOnly !== false) {
+      conditions.push(eq(opportunityAlerts.isActive, true));
+    }
+    
+    if (filters?.type && filters.type !== "all") {
+      conditions.push(eq(opportunityAlerts.alertType, filters.type));
+    }
+    
+    let query = this.db.select().from(opportunityAlerts);
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    const result = await query.orderBy(desc(opportunityAlerts.isFeatured), desc(opportunityAlerts.createdAt));
+    return result;
+  }
+
+  async getOpportunityAlert(id: string): Promise<OpportunityAlert | undefined> {
+    const result = await this.db
+      .select()
+      .from(opportunityAlerts)
+      .where(eq(opportunityAlerts.id, id));
+    return result[0];
+  }
+
+  async createOpportunityAlert(alert: InsertOpportunityAlert): Promise<OpportunityAlert> {
+    const result = await this.db.insert(opportunityAlerts).values(alert).returning();
+    return result[0];
+  }
+
+  async updateOpportunityAlert(id: string, alert: Partial<InsertOpportunityAlert>): Promise<OpportunityAlert | undefined> {
+    const result = await this.db
+      .update(opportunityAlerts)
+      .set(alert)
+      .where(eq(opportunityAlerts.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteOpportunityAlert(id: string): Promise<boolean> {
+    const result = await this.db
+      .delete(opportunityAlerts)
+      .where(eq(opportunityAlerts.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getSchoolNames(): Promise<string[]> {
+    const result = await this.db
+      .selectDistinct({ schoolName: coaches.schoolName })
+      .from(coaches)
+      .where(sql`${coaches.schoolName} IS NOT NULL`);
+    return result.map(r => r.schoolName).filter(Boolean) as string[];
   }
 }
 
