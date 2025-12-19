@@ -1323,7 +1323,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // Create checkout session
+  // Create checkout session using live Stripe keys
   app.post("/api/checkout", requireUser, async (req, res) => {
     try {
       const { priceId } = req.body;
@@ -1338,7 +1338,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "User not found" });
       }
 
-      const stripe = await getUncachableStripeClient();
+      // Use direct Stripe key from environment if available, otherwise use integration
+      const stripeSecretKey = process.env.STRIPESECRET_KEY || process.env.STRIPE_SECRET_KEY;
+      let stripe;
+      
+      if (stripeSecretKey) {
+        const Stripe = (await import('stripe')).default;
+        stripe = new Stripe(stripeSecretKey);
+      } else {
+        stripe = await getUncachableStripeClient();
+      }
 
       // Find or create Stripe customer
       let customerId = user.stripeCustomerId;
@@ -1351,8 +1360,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         customerId = customer.id;
       }
 
-      // Get the base URL for redirects
-      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      // Get the base URL for redirects - use cfbportal.live for production
+      const isProduction = process.env.REPLIT_DEPLOYMENT === '1';
+      const baseUrl = isProduction 
+        ? 'https://cfbportal.live'
+        : `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
 
       // Create checkout session
       const session = await stripe.checkout.sessions.create({
@@ -1368,7 +1380,6 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       res.json({ url: session.url, sessionId: session.id });
     } catch (error: any) {
       console.error("Error creating checkout session:", error?.message || error);
-      console.error("Full error:", JSON.stringify(error, null, 2));
       res.status(500).json({ error: error?.message || "Failed to create checkout session" });
     }
   });

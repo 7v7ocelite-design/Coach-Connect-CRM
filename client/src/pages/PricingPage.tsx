@@ -8,7 +8,7 @@ import { useLocation, Link } from 'wouter';
 import Layout from '@/components/Layout';
 import { motion } from 'framer-motion';
 
-const PRICE_ID = 'price_1Se59lIYPjVdWRWCgmdLZyhk';
+const PRICE_ID = 'price_1Se5NlFfJcxG7QvgBCJ4CypQ';
 
 const features = {
   free: [

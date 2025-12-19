@@ -20,8 +20,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import ChatWidget from "@/components/ChatWidget";
 
-const PLUS_PRICE_ID = "price_1Se59lIYPjVdWRWCgmdLZyhk";
-const PRO_PRICE_ID = "price_pro_placeholder";
+const PLUS_PRICE_ID = "price_1Se5NlFfJcxG7QvgBCJ4CypQ";
+const PRO_PRICE_ID = "price_1SfpCCFfJcxG7QvglfkG0n5C";
 
 interface PlanFeature {
   text: string;
@@ -108,10 +108,10 @@ export default function Pricing() {
       return;
     }
 
-    if (!plan.priceId || plan.priceId === PRO_PRICE_ID) {
+    if (!plan.priceId) {
       toast({
         title: "Coming Soon",
-        description: "Pipeline Pro is launching soon! Contact us for early access.",
+        description: "This plan is launching soon! Contact us for early access.",
       });
       return;
     }
