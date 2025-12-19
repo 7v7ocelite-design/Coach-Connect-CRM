@@ -1,9 +1,17 @@
-import { getUncachableStripeClient } from './stripeClient';
+import Stripe from 'stripe';
+
+function getStripeClient() {
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error('STRIPE_SECRET_KEY not set');
+  }
+  return new Stripe(secretKey);
+}
 
 async function createProducts() {
   console.log('Creating Stripe products...');
   
-  const stripe = await getUncachableStripeClient();
+  const stripe = getStripeClient();
 
   // Check if products already exist
   const existingProducts = await stripe.products.search({ 

@@ -1,8 +1,16 @@
-import { getStripeSync, getUncachableStripeClient } from './stripeClient';
+import Stripe from 'stripe';
 import { storage } from './storage';
 
+function getStripeClient() {
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error('STRIPE_SECRET_KEY not set');
+  }
+  return new Stripe(secretKey);
+}
+
 export class WebhookHandlers {
-  static async processWebhook(payload: Buffer, signature: string, uuid: string): Promise<void> {
+  static async processWebhook(payload: Buffer, signature: string, webhookSecret: string): Promise<void> {
     if (!Buffer.isBuffer(payload)) {
       throw new Error(
         'STRIPE WEBHOOK ERROR: Payload must be a Buffer. ' +
@@ -12,14 +20,11 @@ export class WebhookHandlers {
       );
     }
 
-    const sync = await getStripeSync();
-    await sync.processWebhook(payload, signature, uuid);
-
-    const stripe = await getUncachableStripeClient();
+    const stripe = getStripeClient();
     const event = stripe.webhooks.constructEvent(
       payload,
       signature,
-      uuid
+      webhookSecret
     );
 
     await WebhookHandlers.handleStripeEvent(event);

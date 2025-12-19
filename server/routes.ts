@@ -7,7 +7,7 @@ import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
 import Anthropic from "@anthropic-ai/sdk";
-import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { getStripeClient, getStripePublishableKey } from "./stripeClient";
 import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
 import { sportsDataService } from "./sportsdata-service";
 import * as cheerio from "cheerio";
@@ -1273,9 +1273,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // ===== STRIPE ROUTES =====
 
   // Get Stripe publishable key for frontend
-  app.get("/api/stripe/config", async (req, res) => {
+  app.get("/api/stripe/config", (req, res) => {
     try {
-      const publishableKey = await getStripePublishableKey();
+      const publishableKey = getStripePublishableKey();
       res.json({ publishableKey });
     } catch (error) {
       console.error("Error getting Stripe config:", error);
@@ -1332,22 +1332,23 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(400).json({ error: "priceId is required" });
       }
 
+      console.log('[STRIPE] Creating checkout for price:', priceId);
+
       // Get user from session (not from client request)
       const user = await storage.getUser(req.session.userId!);
       if (!user) {
         return res.status(401).json({ error: "User not found" });
       }
 
-      // Use direct Stripe key from environment if available, otherwise use integration
-      const stripeSecretKey = process.env.STRIPESECRET_KEY || process.env.STRIPE_SECRET_KEY;
-      let stripe;
-      
-      if (stripeSecretKey) {
-        const Stripe = (await import('stripe')).default;
-        stripe = new Stripe(stripeSecretKey);
-      } else {
-        stripe = await getUncachableStripeClient();
+      // Use STRIPE_SECRET_KEY from environment
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeSecretKey) {
+        console.error('[STRIPE] STRIPE_SECRET_KEY not set');
+        return res.status(500).json({ error: "Stripe is not configured" });
       }
+      
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(stripeSecretKey);
 
       // Find or create Stripe customer
       let customerId = user.stripeCustomerId;
@@ -1373,13 +1374,72 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         line_items: [{ price: priceId, quantity: 1 }],
         mode: 'subscription',
         success_url: `${baseUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${baseUrl}/subscription/cancel`,
+        cancel_url: `${baseUrl}/pricing`,
         metadata: { userId: user.id },
       });
 
+      console.log('[STRIPE] Checkout URL:', session.url);
       res.json({ url: session.url, sessionId: session.id });
     } catch (error: any) {
-      console.error("Error creating checkout session:", error?.message || error);
+      console.error("[STRIPE] Error creating checkout session:", error?.message || error);
+      res.status(500).json({ error: error?.message || "Failed to create checkout session" });
+    }
+  });
+
+  // Alternative checkout endpoint at /api/stripe/create-checkout
+  app.post("/api/stripe/create-checkout", requireUser, async (req, res) => {
+    try {
+      const { priceId, userEmail } = req.body;
+      
+      if (!priceId) {
+        return res.status(400).json({ error: "priceId is required" });
+      }
+
+      console.log('[STRIPE] Creating checkout for price:', priceId);
+
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeSecretKey) {
+        console.error('[STRIPE] STRIPE_SECRET_KEY not set');
+        return res.status(500).json({ error: "Stripe is not configured" });
+      }
+      
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(stripeSecretKey);
+
+      let customerId = user.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: userEmail || user.email,
+          metadata: { userId: user.id },
+        });
+        await storage.updateUserStripeInfo(user.id, { stripeCustomerId: customer.id });
+        customerId = customer.id;
+      }
+
+      const isProduction = process.env.REPLIT_DEPLOYMENT === '1';
+      const baseUrl = isProduction 
+        ? 'https://cfbportal.live'
+        : `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+
+      const session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        payment_method_types: ['card'],
+        line_items: [{ price: priceId, quantity: 1 }],
+        mode: 'subscription',
+        success_url: `${baseUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/pricing`,
+        metadata: { userId: user.id },
+      });
+
+      console.log('[STRIPE] Checkout URL:', session.url);
+      res.json({ url: session.url, sessionId: session.id });
+    } catch (error: any) {
+      console.error("[STRIPE] Error creating checkout session:", error?.message || error);
       res.status(500).json({ error: error?.message || "Failed to create checkout session" });
     }
   });
@@ -1397,7 +1457,14 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(400).json({ error: "No subscription found" });
       }
 
-      const stripe = await getUncachableStripeClient();
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeSecretKey) {
+        return res.status(500).json({ error: "Stripe is not configured" });
+      }
+      
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(stripeSecretKey);
+      
       const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
 
       const session = await stripe.billingPortal.sessions.create({

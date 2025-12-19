@@ -3,8 +3,7 @@ import session from "express-session";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
-import { runMigrations } from 'stripe-replit-sync';
-import { getStripeSync } from "./stripeClient";
+import Stripe from 'stripe';
 import { WebhookHandlers } from "./webhookHandlers";
 import crypto from "crypto";
 import { storage } from "./storage";
@@ -126,43 +125,20 @@ async function initStripe() {
   console.log('[BOOT] DATABASE_URL present =', Boolean(databaseUrl));
   console.log('[BOOT] DB host =', host);
   
-
-  if (!databaseUrl) {
-    console.warn('DATABASE_URL not set, skipping Stripe initialization');
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+  console.log('[BOOT] STRIPE_SECRET_KEY present =', Boolean(stripeSecretKey));
+  
+  if (!stripeSecretKey) {
+    console.warn('[STRIPE] STRIPE_SECRET_KEY not set - checkout will not work');
     return;
   }
 
   try {
-    console.log('Initializing Stripe schema...');
-    await runMigrations({ 
-      databaseUrl,
-      schema: 'stripe'
-    });
-    console.log('Stripe schema ready');
-
-    const stripeSync = await getStripeSync();
-
-    console.log('Setting up managed webhook...');
-    const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
-    const { webhook, uuid } = await stripeSync.findOrCreateManagedWebhook(
-      `${webhookBaseUrl}/api/stripe/webhook`,
-      {
-        enabled_events: ['*'],
-        description: 'Managed webhook for CFB Pipeline Stripe sync',
-      }
-    );
-    console.log(`Webhook configured: ${webhook.url} (UUID: ${uuid})`);
-
-    console.log('Syncing Stripe data...');
-    stripeSync.syncBackfill()
-      .then(() => {
-        console.log('Stripe data synced');
-      })
-      .catch((err: Error) => {
-        console.error('Error syncing Stripe data:', err);
-      });
-  } catch (error) {
-    console.error('Failed to initialize Stripe:', error);
+    const stripe = new Stripe(stripeSecretKey);
+    const balance = await stripe.balance.retrieve();
+    console.log('[STRIPE] Connection verified - currency:', balance.available[0]?.currency || 'usd');
+  } catch (error: any) {
+    console.error('[STRIPE] Failed to verify connection:', error?.message || error);
   }
 }
 
