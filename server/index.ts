@@ -146,31 +146,47 @@ async function initStripe() {
   await initStripe();
   await seedCoachesIfEmpty();
 
+  // Main Stripe webhook endpoint
   app.post(
-    '/api/stripe/webhook/:uuid',
+    '/api/stripe/webhook',
     express.raw({ type: 'application/json' }),
     async (req, res) => {
-      const signature = req.headers['stripe-signature'];
+      const sig = req.headers['stripe-signature'];
+      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-      if (!signature) {
-        return res.status(400).json({ error: 'Missing stripe-signature' });
+      if (!sig) {
+        console.error('[WEBHOOK] Missing stripe-signature header');
+        return res.status(400).send('Webhook Error: Missing stripe-signature');
+      }
+
+      if (!webhookSecret) {
+        console.error('[WEBHOOK] STRIPE_WEBHOOK_SECRET not configured');
+        return res.status(500).send('Webhook Error: Webhook secret not configured');
       }
 
       try {
-        const sig = Array.isArray(signature) ? signature[0] : signature;
-
         if (!Buffer.isBuffer(req.body)) {
-          console.error('STRIPE WEBHOOK ERROR: req.body is not a Buffer');
-          return res.status(500).json({ error: 'Webhook processing error' });
+          console.error('[WEBHOOK] req.body is not a Buffer');
+          return res.status(500).send('Webhook Error: Invalid body');
         }
 
-        const { uuid } = req.params;
-        await WebhookHandlers.processWebhook(req.body as Buffer, sig, uuid);
+        const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+        if (!stripeSecretKey) {
+          return res.status(500).send('Webhook Error: Stripe not configured');
+        }
 
-        res.status(200).json({ received: true });
+        const stripe = new Stripe(stripeSecretKey);
+        const signature = Array.isArray(sig) ? sig[0] : sig;
+        const event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
+        
+        console.log('[WEBHOOK] Event received:', event.type);
+
+        await WebhookHandlers.handleStripeEvent(event);
+
+        res.json({ received: true });
       } catch (error: any) {
-        console.error('Webhook error:', error.message);
-        res.status(400).json({ error: 'Webhook processing error' });
+        console.error('[WEBHOOK] Error:', error.message);
+        res.status(400).send(`Webhook Error: ${error.message}`);
       }
     }
   );
