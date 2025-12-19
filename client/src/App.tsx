@@ -24,6 +24,8 @@ import Opportunities from "@/pages/Opportunities";
 import { AuthProvider } from "./context/AuthContext";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
+import SubscriptionSuccess from "@/pages/SubscriptionSuccess";
+import SubscriptionCancel from "@/pages/SubscriptionCancel";
 
 function Router() {
   return (
@@ -45,6 +47,8 @@ function Router() {
       <Route path="/opportunities" component={Opportunities} />
       <Route path="/login" component={LoginPage} />
       <Route path="/register" component={RegisterPage} />
+      <Route path="/subscription/success" component={SubscriptionSuccess} />
+      <Route path="/subscription/cancel" component={SubscriptionCancel} />
       <Route component={NotFound} />
     </Switch>
   );

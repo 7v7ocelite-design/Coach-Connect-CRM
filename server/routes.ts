@@ -1372,8 +1372,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         payment_method_types: ['card'],
         line_items: [{ price: priceId, quantity: 1 }],
         mode: 'subscription',
-        success_url: `${baseUrl}/dashboard?subscription=success`,
-        cancel_url: `${baseUrl}/pricing?subscription=canceled`,
+        success_url: `${baseUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/subscription/cancel`,
         metadata: { userId: user.id },
       });
 

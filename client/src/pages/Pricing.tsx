@@ -104,7 +104,13 @@ export default function Pricing() {
 
   const handlePlanSelect = async (plan: PricingPlan) => {
     if (plan.id === "free") {
-      setLocation("/dashboard");
+      const meRes = await fetch("/api/me", { credentials: "include" });
+      const meData = await meRes.json();
+      if (!meData.user) {
+        setLocation("/register");
+      } else {
+        setLocation("/dashboard");
+      }
       return;
     }
 
@@ -122,11 +128,7 @@ export default function Pricing() {
       const meData = await meRes.json();
       
       if (!meData.user) {
-        toast({
-          title: "Sign in Required",
-          description: "Please sign in or create an account before subscribing.",
-        });
-        setLocation("/login");
+        setLocation("/login?redirect=/pricing");
         return;
       }
 

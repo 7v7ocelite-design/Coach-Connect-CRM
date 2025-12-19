@@ -15,9 +15,14 @@ export default function LoginPage() {
   const { user, loading: authLoading, signIn } = useAuth();
   const [, setLocation] = useLocation();
 
+  const getRedirectUrl = () => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('redirect') || '/dashboard';
+  };
+
   useEffect(() => {
     if (!authLoading && user) {
-      setLocation('/dashboard');
+      setLocation(getRedirectUrl());
     }
   }, [user, authLoading, setLocation]);
 
@@ -36,7 +41,7 @@ export default function LoginPage() {
 
     try {
       await signIn(email, password);
-      setLocation('/dashboard');
+      setLocation(getRedirectUrl());
     } catch (err: any) {
       setError(err.message || 'Failed to sign in');
     } finally {
