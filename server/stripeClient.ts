@@ -2,7 +2,19 @@ import Stripe from 'stripe';
 
 let connectionSettings: any;
 
+function getManualStripeKey() {
+  return process.env.STRIPESECRET_KEY || process.env.STRIPE_SECRET_KEY;
+}
+
 async function getCredentials() {
+  const manualKey = getManualStripeKey();
+  if (manualKey) {
+    return {
+      publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || process.env.PUBLISHABLE_KEY || '',
+      secretKey: manualKey,
+    };
+  }
+
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? 'repl ' + process.env.REPL_IDENTITY
@@ -48,7 +60,7 @@ export async function getUncachableStripeClient() {
   const { secretKey } = await getCredentials();
 
   return new Stripe(secretKey, {
-    apiVersion: '2025-08-27.basil',
+    apiVersion: '2025-03-31.basil',
   });
 }
 
