@@ -43,6 +43,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Coach } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
 import RosterAnalysisModal from "@/components/RosterAnalysisModal";
+import UpgradeModal from "@/components/UpgradeModal";
+import { useToast } from "@/hooks/use-toast";
+
+const FREE_SAVE_LIMIT = 3;
 
 export default function CoachDatabase() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -51,7 +55,9 @@ export default function CoachDatabase() {
   const [positionFilter, setPositionFilter] = useState("");
   const [editCoach, setEditCoach] = useState<Coach | null>(null);
   const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: meData } = useQuery({
     queryKey: ["/api/me"],
@@ -74,9 +80,14 @@ export default function CoachDatabase() {
   });
   const savedCoachIds = new Set(savedCoachData?.ids || []);
 
-  // Save coach mutation
+  // Save coach mutation with limit check for free users
   const saveMutation = useMutation({
     mutationFn: async (coachId: string) => {
+      // Check save limit for free users
+      if (!hasActiveSubscription && savedCoachIds.size >= FREE_SAVE_LIMIT) {
+        throw new Error("SAVE_LIMIT_REACHED");
+      }
+      
       const res = await fetch("/api/saved-coaches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -89,12 +100,24 @@ export default function CoachDatabase() {
           window.location.href = "/login";
           throw new Error("Login required");
         }
+        if (data.limitReached) {
+          throw new Error("SAVE_LIMIT_REACHED");
+        }
         throw new Error("Failed to save coach");
       }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
+    },
+    onError: (error: Error) => {
+      if (error.message === "SAVE_LIMIT_REACHED") {
+        setShowUpgradeModal(true);
+        toast({
+          title: "Save limit reached",
+          description: "Upgrade to Pipeline Plus to save unlimited coaches!",
+        });
+      }
     },
   });
 
@@ -334,6 +357,8 @@ export default function CoachDatabase() {
                 isLoggedIn={isLoggedIn}
                 onSave={() => saveMutation.mutate(coach.id)}
                 onUnsave={() => unsaveMutation.mutate(coach.id)}
+                onShowUpgradeModal={() => setShowUpgradeModal(true)}
+                savedCount={savedCoachIds.size}
               />
             ))}
           </div>
@@ -405,6 +430,10 @@ export default function CoachDatabase() {
         coachName={rosterCoach ? `${rosterCoach.firstName} ${rosterCoach.lastName}` : ""}
         hasActiveSubscription={hasActiveSubscription}
       />
+      
+      {/* Upgrade Modal */}
+      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal} />
+      
       <ChatWidget />
     </Layout>
   );
@@ -432,6 +461,8 @@ function CoachCard({
   isLoggedIn,
   onSave,
   onUnsave,
+  onShowUpgradeModal,
+  savedCount,
 }: any) {
   const [expanded, setExpanded] = useState(false);
 
@@ -457,6 +488,11 @@ function CoachCard({
         : `https://twitter.com/${coach.socialMedia.replace("@", "")}`;
       window.open(url, '_blank');
     }
+  };
+
+  const handleLockedClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onShowUpgradeModal();
   };
 
   const handleSaveClick = (e: React.MouseEvent) => {
@@ -550,11 +586,14 @@ function CoachCard({
                 </div>
               )
             ) : (
-              <a href="/pricing" onClick={e => e.stopPropagation()}>
-                <div className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center">
-                  <Lock className="h-4 w-4 text-amber-500" />
-                </div>
-              </a>
+              <button 
+                onClick={handleLockedClick}
+                className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
+                title="Upgrade to see email"
+                data-testid={`button-locked-email-${coach.id}`}
+              >
+                <Lock className="h-4 w-4 text-amber-500" />
+              </button>
             )}
 
             {/* Phone */}
@@ -575,11 +614,14 @@ function CoachCard({
                 </div>
               )
             ) : (
-              <a href="/pricing" onClick={e => e.stopPropagation()}>
-                <div className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center">
-                  <Lock className="h-4 w-4 text-amber-500" />
-                </div>
-              </a>
+              <button 
+                onClick={handleLockedClick}
+                className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
+                title="Upgrade to see phone"
+                data-testid={`button-locked-phone-${coach.id}`}
+              >
+                <Lock className="h-4 w-4 text-amber-500" />
+              </button>
             )}
 
             {/* Twitter/Social */}
@@ -600,11 +642,14 @@ function CoachCard({
                 </div>
               )
             ) : (
-              <a href="/pricing" onClick={e => e.stopPropagation()}>
-                <div className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center">
-                  <Lock className="h-4 w-4 text-amber-500" />
-                </div>
-              </a>
+              <button 
+                onClick={handleLockedClick}
+                className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
+                title="Upgrade to see social media"
+                data-testid={`button-locked-social-${coach.id}`}
+              >
+                <Lock className="h-4 w-4 text-amber-500" />
+              </button>
             )}
 
             {/* Spacer */}
@@ -685,9 +730,13 @@ function CoachCard({
                 </>
               ) : (
                 <div className="text-center py-2">
-                  <a href="/pricing" className="text-amber-600 hover:underline font-medium text-sm" onClick={e => e.stopPropagation()}>
+                  <button 
+                    className="text-amber-600 hover:underline font-medium text-sm cursor-pointer" 
+                    onClick={handleLockedClick}
+                    data-testid={`button-expand-upgrade-${coach.id}`}
+                  >
                     Subscribe to view full contact details
-                  </a>
+                  </button>
                 </div>
               )}
             </motion.div>
