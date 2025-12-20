@@ -271,7 +271,7 @@ export default function Intel() {
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="bg-green-600 px-4 py-3 flex items-center gap-2">
                   <img 
-                    src="/attached_assets/fcs_logo_1766196374748.png" 
+                    src="/attached_assets/fcs_logo_1766200320258.png" 
                     alt="FCS Logo" 
                     className="h-6 w-6 object-contain rounded"
                   />
@@ -296,12 +296,12 @@ export default function Intel() {
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="bg-purple-600 px-4 py-3 flex items-center gap-3">
                   <img 
-                    src="/attached_assets/d2_1766196740571.png" 
+                    src="/attached_assets/d2_1766200320257.png" 
                     alt="D2 Logo" 
                     className="h-6 w-6 object-contain rounded"
                   />
                   <img 
-                    src="/attached_assets/d3_1766196740572.png" 
+                    src="/attached_assets/d3_1766200320258.png" 
                     alt="D3 Logo" 
                     className="h-6 w-6 object-contain rounded"
                   />

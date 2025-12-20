@@ -517,6 +517,91 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* SECTION 6.5 - ALL DIVISIONS */}
+      <section className="py-20 bg-white border-t border-gray-100">
+        <div className="container mx-auto px-6">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center mb-12"
+          >
+            <h2 className="text-4xl md:text-5xl font-heading font-bold text-[#1a1a1a] mb-4">
+              COVERING <span className="text-[#D4A843]">ALL DIVISIONS</span>
+            </h2>
+            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+              From FBS powerhouses to D3 programs, we have intel on every level of college football.
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0 }}
+              className="bg-blue-50 rounded-2xl p-6 text-center border border-blue-100 hover:border-blue-300 hover:shadow-lg transition-all group"
+            >
+              <img 
+                src="/attached_assets/ncaa__1766200320259.png" 
+                alt="NCAA FBS Logo"
+                className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
+              />
+              <h3 className="font-heading font-bold text-xl text-blue-800">FBS</h3>
+              <p className="text-sm text-blue-600 mt-1">Power 4 & Group of 5</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+              className="bg-green-50 rounded-2xl p-6 text-center border border-green-100 hover:border-green-300 hover:shadow-lg transition-all group"
+            >
+              <img 
+                src="/attached_assets/fcs_logo_1766200320258.png" 
+                alt="NCAA FCS Logo"
+                className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
+              />
+              <h3 className="font-heading font-bold text-xl text-green-800">FCS</h3>
+              <p className="text-sm text-green-600 mt-1">Division I Scholarship</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.2 }}
+              className="bg-purple-50 rounded-2xl p-6 text-center border border-purple-100 hover:border-purple-300 hover:shadow-lg transition-all group"
+            >
+              <img 
+                src="/attached_assets/d2_1766200320257.png" 
+                alt="NCAA Division II Logo"
+                className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
+              />
+              <h3 className="font-heading font-bold text-xl text-purple-800">Division II</h3>
+              <p className="text-sm text-purple-600 mt-1">Partial Scholarships</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.3 }}
+              className="bg-orange-50 rounded-2xl p-6 text-center border border-orange-100 hover:border-orange-300 hover:shadow-lg transition-all group"
+            >
+              <img 
+                src="/attached_assets/d3_1766200320258.png" 
+                alt="NCAA Division III Logo"
+                className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
+              />
+              <h3 className="font-heading font-bold text-xl text-orange-800">Division III</h3>
+              <p className="text-sm text-orange-600 mt-1">Academic Excellence</p>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
       {/* SECTION 7 - SOCIAL PROOF */}
       <section className="py-24 bg-white relative overflow-hidden">
         <div className="container mx-auto px-6 text-center">
