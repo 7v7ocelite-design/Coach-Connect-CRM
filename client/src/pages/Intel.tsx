@@ -252,62 +252,147 @@ export default function Intel() {
             </button>
           </div>
 
-          {/* News Articles */}
-          {newsLoading ? (
-            <div className="bg-card rounded-xl border border-border p-8 text-center">
-              <RefreshCw className="h-8 w-8 animate-spin mx-auto text-primary mb-3" />
-              <p className="text-muted-foreground">Loading transfer portal news from all divisions...</p>
-            </div>
-          ) : articlesToShow.length === 0 ? (
-            <div className="bg-card rounded-xl border border-border p-8 text-center">
-              <Newspaper className="h-8 w-8 mx-auto text-muted-foreground mb-3" />
-              <p className="text-muted-foreground">No news available for {activeDivision === 'all' ? 'any division' : activeDivision.toUpperCase()}</p>
-              <p className="text-xs text-muted-foreground mt-2">News feed updates automatically every hour</p>
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {articlesToShow.map((article, i) => (
-                <Card key={`${article.source}-${i}`} className="shadow-sm border-border hover:border-primary/30 transition-all" data-testid={`card-news-${i}`}>
-                  <CardContent className="p-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 space-y-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="outline" className={getDivisionColor(article.division)}>
-                            {article.logo} {article.division}
-                          </Badge>
-                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 text-xs">
-                            {article.source}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {article.pubDate ? format(new Date(article.pubDate), "MMM d, yyyy • h:mm a") : "Recent"}
-                          </span>
+          {/* Two-Column Layout: News + Twitter */}
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            
+            {/* LEFT COLUMN: RSS News Feed (3/5 width) */}
+            <div className="lg:col-span-3 space-y-4">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-gradient-to-r from-gray-800 to-gray-900 px-4 py-3">
+                  <h3 className="font-semibold text-white flex items-center gap-2">
+                    📰 Latest Headlines
+                    <span className="text-xs bg-red-500 text-white px-2 py-0.5 rounded-full animate-pulse">
+                      LIVE
+                    </span>
+                  </h3>
+                </div>
+                {newsLoading ? (
+                  <div className="p-8 text-center">
+                    <RefreshCw className="h-8 w-8 animate-spin mx-auto text-primary mb-3" />
+                    <p className="text-muted-foreground">Loading transfer portal news...</p>
+                  </div>
+                ) : articlesToShow.length === 0 ? (
+                  <div className="p-8 text-center">
+                    <Newspaper className="h-8 w-8 mx-auto text-muted-foreground mb-3" />
+                    <p className="text-muted-foreground">No news available</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100 max-h-[700px] overflow-y-auto">
+                    {articlesToShow.map((article, i) => (
+                      <a 
+                        key={`${article.source}-${i}`}
+                        href={article.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block p-4 hover:bg-amber-50 transition-colors group"
+                        data-testid={`card-news-${i}`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <span className="text-2xl">{article.logo}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                article.division === 'FBS' ? 'bg-blue-100 text-blue-700' :
+                                article.division === 'FCS' ? 'bg-green-100 text-green-700' :
+                                article.division === 'D2' ? 'bg-purple-100 text-purple-700' :
+                                'bg-orange-100 text-orange-700'
+                              }`}>
+                                {article.division}
+                              </span>
+                              <span className="text-xs text-gray-500">{article.source}</span>
+                              <span className="text-xs text-gray-400">•</span>
+                              <span className="text-xs text-gray-500">
+                                {article.pubDate ? formatDistanceToNow(new Date(article.pubDate), { addSuffix: true }) : "Recent"}
+                              </span>
+                            </div>
+                            <p className="font-medium text-gray-900 line-clamp-2 group-hover:text-amber-600" data-testid={`text-headline-${i}`}>
+                              {article.title}
+                            </p>
+                            {article.snippet && (
+                              <p className="text-sm text-gray-500 line-clamp-1 mt-1">
+                                {article.snippet}
+                              </p>
+                            )}
+                          </div>
+                          <span className="text-gray-400 group-hover:text-amber-500 transition-colors">→</span>
                         </div>
-                        <h3 className="font-bold text-foreground leading-tight" data-testid={`text-headline-${i}`}>
-                          {article.title}
-                        </h3>
-                        {article.snippet && (
-                          <p className="text-sm text-muted-foreground leading-relaxed">
-                            {article.snippet}
-                          </p>
-                        )}
-                      </div>
-                      {article.link && (
-                        <a 
-                          href={article.link} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="shrink-0 p-2 hover:bg-secondary rounded-lg transition-colors"
-                          data-testid={`link-article-${i}`}
-                        >
-                          <ExternalLink className="h-4 w-4 text-muted-foreground" />
-                        </a>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
+
+            {/* RIGHT COLUMN: Twitter Feeds (2/5 width) */}
+            <div className="lg:col-span-2 space-y-6">
+              
+              {/* FBS Transfer Portal Twitter */}
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-blue-600 px-4 py-3">
+                  <h3 className="font-semibold text-white flex items-center gap-2">
+                    🏈 FBS Portal Updates
+                  </h3>
+                </div>
+                <div className="p-2 max-h-[350px] overflow-y-auto bg-gray-50">
+                  <a 
+                    className="twitter-timeline" 
+                    data-height="320"
+                    data-theme="light"
+                    data-chrome="noheader nofooter noborders transparent"
+                    href="https://twitter.com/On3Transfers"
+                  >
+                    <div className="p-4 text-center text-sm text-gray-500">
+                      <div className="animate-pulse">Loading @On3Transfers...</div>
+                    </div>
+                  </a>
+                </div>
+              </div>
+
+              {/* FCS Transfer Portal Twitter */}
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-green-600 px-4 py-3">
+                  <h3 className="font-semibold text-white flex items-center gap-2">
+                    🦸 FCS Portal Updates
+                  </h3>
+                </div>
+                <div className="p-2 max-h-[350px] overflow-y-auto bg-gray-50">
+                  <a 
+                    className="twitter-timeline" 
+                    data-height="320"
+                    data-theme="light"
+                    data-chrome="noheader nofooter noborders transparent"
+                    href="https://twitter.com/FCS_Transfer"
+                  >
+                    <div className="p-4 text-center text-sm text-gray-500">
+                      <div className="animate-pulse">Loading FCS Portal...</div>
+                    </div>
+                  </a>
+                </div>
+              </div>
+
+              {/* D2/D3 Updates */}
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-purple-600 px-4 py-3">
+                  <h3 className="font-semibold text-white flex items-center gap-2">
+                    🏆 D2/D3 Updates
+                  </h3>
+                </div>
+                <div className="p-2 max-h-[350px] overflow-y-auto bg-gray-50">
+                  <a 
+                    className="twitter-timeline" 
+                    data-height="320"
+                    data-theme="light"
+                    data-chrome="noheader nofooter noborders transparent"
+                    href="https://twitter.com/NCAA_DII"
+                  >
+                    <div className="p-4 text-center text-sm text-gray-500">
+                      <div className="animate-pulse">Loading D2/D3 updates...</div>
+                    </div>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
       </div>
