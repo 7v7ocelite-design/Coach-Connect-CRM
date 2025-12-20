@@ -271,7 +271,7 @@ export default function Intel() {
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="bg-green-600 px-4 py-3 flex items-center gap-2">
                   <img 
-                    src="/attached_assets/fcs_logo_1766200320258.png" 
+                    src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_33_PM_1766244440010.png" 
                     alt="FCS Logo" 
                     className="h-6 w-6 object-contain rounded"
                   />
@@ -296,12 +296,12 @@ export default function Intel() {
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="bg-purple-600 px-4 py-3 flex items-center gap-3">
                   <img 
-                    src="/attached_assets/d2_1766200320257.png" 
+                    src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_37_PM_1766244440011.png" 
                     alt="D2 Logo" 
                     className="h-6 w-6 object-contain rounded"
                   />
                   <img 
-                    src="/attached_assets/d3_1766200320258.png" 
+                    src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_29_PM_1766244440008.png" 
                     alt="D3 Logo" 
                     className="h-6 w-6 object-contain rounded"
                   />

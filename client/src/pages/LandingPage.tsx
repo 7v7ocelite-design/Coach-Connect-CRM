@@ -540,15 +540,15 @@ export default function LandingPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0 }}
-              className="bg-blue-50 rounded-2xl p-6 text-center border border-blue-100 hover:border-blue-300 hover:shadow-lg transition-all group"
+              className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/ncaa__1766200320259.png" 
+                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244420168.png" 
                 alt="NCAA FBS Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
-              <h3 className="font-heading font-bold text-xl text-blue-800">FBS</h3>
-              <p className="text-sm text-blue-600 mt-1">Power 4 & Group of 5</p>
+              <h3 className="font-heading font-bold text-xl text-[#D4A843]">FBS</h3>
+              <p className="text-sm text-gray-300 mt-1">Power 4 & Group of 5</p>
             </motion.div>
 
             <motion.div
@@ -556,15 +556,15 @@ export default function LandingPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="bg-green-50 rounded-2xl p-6 text-center border border-green-100 hover:border-green-300 hover:shadow-lg transition-all group"
+              className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/fcs_logo_1766200320258.png" 
+                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_33_PM_1766244440010.png" 
                 alt="NCAA FCS Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
-              <h3 className="font-heading font-bold text-xl text-green-800">FCS</h3>
-              <p className="text-sm text-green-600 mt-1">Division I Scholarship</p>
+              <h3 className="font-heading font-bold text-xl text-[#D4A843]">FCS</h3>
+              <p className="text-sm text-gray-300 mt-1">Division I Scholarship</p>
             </motion.div>
 
             <motion.div
@@ -572,15 +572,15 @@ export default function LandingPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.2 }}
-              className="bg-purple-50 rounded-2xl p-6 text-center border border-purple-100 hover:border-purple-300 hover:shadow-lg transition-all group"
+              className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/d2_1766200320257.png" 
+                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_37_PM_1766244440011.png" 
                 alt="NCAA Division II Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
-              <h3 className="font-heading font-bold text-xl text-purple-800">Division II</h3>
-              <p className="text-sm text-purple-600 mt-1">Partial Scholarships</p>
+              <h3 className="font-heading font-bold text-xl text-[#D4A843]">Division II</h3>
+              <p className="text-sm text-gray-300 mt-1">Partial Scholarships</p>
             </motion.div>
 
             <motion.div
@@ -588,15 +588,15 @@ export default function LandingPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.3 }}
-              className="bg-orange-50 rounded-2xl p-6 text-center border border-orange-100 hover:border-orange-300 hover:shadow-lg transition-all group"
+              className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/d3_1766200320258.png" 
+                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_29_PM_1766244440008.png" 
                 alt="NCAA Division III Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
-              <h3 className="font-heading font-bold text-xl text-orange-800">Division III</h3>
-              <p className="text-sm text-orange-600 mt-1">Academic Excellence</p>
+              <h3 className="font-heading font-bold text-xl text-[#D4A843]">Division III</h3>
+              <p className="text-sm text-gray-300 mt-1">Academic Excellence</p>
             </motion.div>
           </div>
         </div>
