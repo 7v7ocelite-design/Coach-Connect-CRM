@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { DivisionTabs, type DivisionFilter } from "@/components/ui/DivisionTabs";
 import { NewsCard } from "@/components/ui/NewsCard";
+import { usePortalNews } from "@/hooks/usePortalNews";
 import { 
   CalendarDays, 
   AlertTriangle, 
@@ -17,31 +18,7 @@ import {
   ExternalLink
 } from "lucide-react";
 import { MOCK_CHANGES } from "@/lib/mockData";
-import { useQuery } from "@tanstack/react-query";
-import { format, differenceInDays, formatDistanceToNow } from "date-fns";
-
-interface NewsArticle {
-  title: string;
-  link: string;
-  pubDate: string;
-  source: string;
-  logo: string;
-  division: string;
-  snippet: string;
-}
-
-interface NewsResponse {
-  articles: NewsArticle[];
-  byDivision: {
-    fbs: NewsArticle[];
-    fcs: NewsArticle[];
-    d2: NewsArticle[];
-    d3: NewsArticle[];
-  };
-  lastUpdated: string;
-  totalFound: number;
-  news?: any[];
-}
+import { differenceInDays, formatDistanceToNow } from "date-fns";
 
 export default function Intel() {
   const [activeDivision, setActiveDivision] = useState<DivisionFilter>("all");
@@ -65,28 +42,20 @@ export default function Intel() {
     };
   }, []);
 
-  const { data: newsData, isLoading: newsLoading, refetch: refetchNews, dataUpdatedAt } = useQuery<NewsResponse>({
-    queryKey: ["portal-news"],
-    queryFn: async () => {
-      const res = await fetch("/api/portal-news");
-      return res.json();
-    },
-    refetchInterval: 1000 * 60 * 60,
-    staleTime: 1000 * 60 * 30,
-  });
+  const { 
+    articles, 
+    totalFound, 
+    lastUpdated, 
+    loading: newsLoading, 
+    refreshNews, 
+    getArticlesByDivision 
+  } = usePortalNews();
 
-  const getArticlesToShow = (): NewsArticle[] => {
-    if (!newsData) return [];
-    if (activeDivision === "all") return newsData.articles || [];
-    const divKey = activeDivision.toLowerCase() as keyof typeof newsData.byDivision;
-    return newsData.byDivision?.[divKey] || [];
-  };
-
-  const articlesToShow = getArticlesToShow();
+  const articlesToShow = getArticlesByDivision(activeDivision);
 
   const RefreshButton = (
     <button
-      onClick={() => refetchNews()}
+      onClick={() => refreshNews()}
       className="px-3 py-1.5 bg-primary/20 hover:bg-primary/30 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
       data-testid="button-refresh-news"
     >
@@ -202,8 +171,8 @@ export default function Intel() {
                   LIVE PORTAL NEWS
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  {newsData?.totalFound ? `${newsData.totalFound} articles` : "Loading..."} • 
-                  {dataUpdatedAt ? ` Updated ${formatDistanceToNow(new Date(dataUpdatedAt), { addSuffix: true })}` : ""}
+                  {totalFound ? `${totalFound} articles` : "Loading..."} • 
+                  {lastUpdated ? ` Updated ${formatDistanceToNow(new Date(lastUpdated), { addSuffix: true })}` : ""}
                 </p>
               </div>
             </div>
