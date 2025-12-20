@@ -87,7 +87,7 @@ export default function Intel() {
           <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 px-4 py-1">2025-2026 Cycle</Badge>
           <h1 className="text-5xl font-heading font-bold">Transfer Portal Intel</h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Covering ALL divisions - FBS, FCS, D2, D3. Strategic analysis of the NCAA Transfer Portal.
+            Transfer Portal, Coaching Changes, NIL & Recruiting news across ALL divisions - FBS, FCS, D2, D3.
           </p>
         </div>
 
@@ -169,10 +169,11 @@ export default function Intel() {
                 <Newspaper className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h2 className="text-2xl font-heading font-bold">Live Portal News</h2>
+                <h2 className="text-2xl font-heading font-bold">Portal & Coaching News</h2>
                 <p className="text-sm text-muted-foreground">
-                  {dataUpdatedAt ? `Last updated: ${format(new Date(dataUpdatedAt), "MMM d, h:mm a")}` : "Auto-updates every hour"} • 
-                  {newsData?.totalFound ? ` ${newsData.totalFound} articles` : ""}
+                  Transfers, Coaching Changes, NIL & Recruiting • 
+                  {dataUpdatedAt ? ` Updated ${format(new Date(dataUpdatedAt), "h:mm a")}` : " Auto-updates"} 
+                  {newsData?.totalFound ? ` • ${newsData.totalFound} articles` : ""}
                 </p>
               </div>
             </div>

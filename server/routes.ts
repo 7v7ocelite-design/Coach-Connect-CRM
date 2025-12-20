@@ -20,22 +20,41 @@ import NodeCache from "node-cache";
 const rssParser = new Parser();
 const newsCache = new NodeCache({ stdTTL: 900 }); // 15 min cache
 
-// RSS Feeds by Division
+// RSS Feeds by Division - Focus on Transfer Portal, Coaching Changes, NIL
 const RSS_FEEDS = {
   fbs: [
     { name: 'ESPN CFB', url: 'https://www.espn.com/espn/rss/ncf/news', logo: '🏈', division: 'FBS' },
     { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/college-football/', logo: '📺', division: 'FBS' },
+    { name: 'On3 NIL', url: 'https://www.on3.com/nil/news/rss/', logo: '💰', division: 'FBS' },
   ],
   fcs: [
     { name: 'HERO Sports FCS', url: 'https://herosports.com/fcs/feed/', logo: '🦸', division: 'FCS' },
+    { name: 'FCS Football', url: 'https://www.fcsfootball.com/feed/', logo: '🏟️', division: 'FCS' },
+    { name: 'Stats Perform FCS', url: 'https://www.statsperform.com/rss/fcs-football/', logo: '📊', division: 'FCS' },
   ],
   d2: [
     { name: 'D2Football', url: 'https://www.d2football.com/feed/', logo: '🏆', division: 'D2' },
+    { name: 'NCAA D2', url: 'https://www.ncaa.com/news/football/d2/rss.xml', logo: '🎖️', division: 'D2' },
   ],
   d3: [
     { name: 'D3football', url: 'https://www.d3football.com/rss.xml', logo: '🎓', division: 'D3' },
+    { name: 'NCAA D3', url: 'https://www.ncaa.com/news/football/d3/rss.xml', logo: '📚', division: 'D3' },
   ]
 };
+
+// Keywords to filter for relevant transfer portal / coaching / NIL news
+const PORTAL_KEYWORDS = [
+  'transfer', 'portal', 'commit', 'decommit', 'flip', 'enters',
+  'coach', 'hire', 'hired', 'fired', 'firing', 'coaching change', 'new head coach',
+  'nil', 'name image likeness', 'collective', 'deal',
+  'recruit', 'recruiting', 'offer', 'visit', 'signing',
+  'departure', 'leaves', 'leaving', 'exit', 'announce'
+];
+
+function isRelevantArticle(title: string, snippet: string): boolean {
+  const text = `${title} ${snippet}`.toLowerCase();
+  return PORTAL_KEYWORDS.some(keyword => text.includes(keyword));
+}
 
 // ===== RATE LIMITING CONFIGURATION =====
 
@@ -1917,20 +1936,29 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       }
 
       let allArticles: any[] = [];
-      const allFeeds = [...RSS_FEEDS.fbs, ...RSS_FEEDS.fcs, ...RSS_FEEDS.d2, ...RSS_FEEDS.d3];
+      // Prioritize FCS, D2, D3 by fetching more items from those sources
+      const allFeeds = [
+        ...RSS_FEEDS.fcs.map(f => ({ ...f, priority: 1 })),
+        ...RSS_FEEDS.d2.map(f => ({ ...f, priority: 1 })),
+        ...RSS_FEEDS.d3.map(f => ({ ...f, priority: 1 })),
+        ...RSS_FEEDS.fbs.map(f => ({ ...f, priority: 0 })),
+      ];
 
       // Fetch all RSS feeds in parallel
       const feedPromises = allFeeds.map(async (feed) => {
         try {
           const parsed = await rssParser.parseURL(feed.url);
-          return parsed.items.slice(0, 8).map(item => ({
+          // Get more items from priority feeds (lower divisions)
+          const itemCount = feed.priority === 1 ? 15 : 10;
+          return parsed.items.slice(0, itemCount).map(item => ({
             title: item.title || '',
             link: item.link || '',
             pubDate: item.pubDate || new Date().toISOString(),
             source: feed.name,
             logo: feed.logo,
             division: feed.division,
-            snippet: item.contentSnippet?.substring(0, 150) + '...' || ''
+            snippet: item.contentSnippet?.substring(0, 200) || '',
+            priority: feed.priority
           }));
         } catch (err: any) {
           console.error(`[RSS] Error fetching ${feed.name}:`, err.message);
@@ -1939,18 +1967,32 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       });
 
       const feedResults = await Promise.all(feedPromises);
-      allArticles = feedResults.flat();
+      const rawArticles = feedResults.flat();
 
-      // Sort by date, newest first
-      allArticles.sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime());
+      // Filter for relevant transfer portal / coaching / NIL content
+      // For FCS/D2/D3, be more lenient to ensure we have content
+      allArticles = rawArticles.filter(article => {
+        // Always include lower division content (they have less volume)
+        if (article.division !== 'FBS') return true;
+        // For FBS, filter to only relevant topics
+        return isRelevantArticle(article.title, article.snippet);
+      });
+
+      // Sort: prioritize lower divisions, then by date
+      allArticles.sort((a, b) => {
+        // Priority sort first (FCS/D2/D3 before FBS)
+        if (a.priority !== b.priority) return b.priority - a.priority;
+        // Then by date
+        return new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime();
+      });
 
       const result = {
-        articles: allArticles.slice(0, 30),
+        articles: allArticles.slice(0, 40),
         byDivision: {
           fbs: allArticles.filter(a => a.division === 'FBS').slice(0, 10),
-          fcs: allArticles.filter(a => a.division === 'FCS').slice(0, 10),
-          d2: allArticles.filter(a => a.division === 'D2').slice(0, 10),
-          d3: allArticles.filter(a => a.division === 'D3').slice(0, 10),
+          fcs: allArticles.filter(a => a.division === 'FCS').slice(0, 15),
+          d2: allArticles.filter(a => a.division === 'D2').slice(0, 15),
+          d3: allArticles.filter(a => a.division === 'D3').slice(0, 15),
         },
         lastUpdated: new Date().toISOString(),
         totalFound: allArticles.length,
