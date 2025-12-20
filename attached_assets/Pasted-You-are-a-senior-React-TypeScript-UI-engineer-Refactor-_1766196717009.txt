@@ -1,0 +1,73 @@
+You are a senior React + TypeScript UI engineer. Refactor my existing “Live Portal News” dashboard into a more fluid, interactive, and compact layout.
+Goals
+1. Make the main News Feed collapsible so it does not dominate vertical space.
+2. Improve overall spacing and visual hierarchy so the interface feels cleaner and more user friendly.
+3. Add clear visual sections and icons/logos for:
+    * FBS
+    * FCS
+    * Division II
+    * Division III
+4. Keep the design responsive for desktop and tablet.
+Current setup
+* Tech stack: React + TypeScript, using pages/ structure (Next-style) and components under ui/.
+* Key files that render this screen:
+    * pages/Dashboard.tsx
+    * pages/Intel.tsx
+    * pages/PortalTracker.tsx
+    * Shared components under ui/ such as Layout.tsx, ChatWidget.tsx, and cards for portal sections.
+* The current News Feed is a full‑width list of headlines with a “Latest Headlines” header and separate sections for FBS, FCS, D2/D3 updates.
+What to build
+1. Collapsible News Feed
+    * Wrap the “Latest Headlines” list in an accordion‑style panel.
+    * Default state: collapsed to a single summary row showing:
+        * “Latest Headlines” title
+        * count of unread or total items
+        * time since last refresh
+    * When expanded, show the full list of cards exactly as now, but inside a scrollable container with a fixed max height.
+    * Add smooth open/close animation and an explicit “Hide / Show headlines” toggle button.
+2. Tabbed division filter bar
+    * Replace the current pill buttons (All / FBS / FCS / Division II / Division III) with a horizontal tab component pinned under the page title.
+    * Each tab filters news and portal widgets for that division only.
+    * Maintain an “All” tab that shows everything.
+3. Logos and branding
+    * Use the provided image assets:
+        * ncaa.jpg as the generic NCAA logo.
+        * fcs-logo.jpg for FCS.
+        * d2.jpg for Division II.
+        * d3.jpg for Division III.
+    * Implement a small badge component that shows the correct logo next to the division label on:
+        * Each tab
+        * Each section header (FBS Portal Updates, FCS Portal Updates, D2/D3 Updates)
+    * Ensure logos are displayed at consistent sizes and are accessible (alt text per division).
+4. Card layout improvements
+    * Convert each headline into a compact card with:
+        * Division badge (logo + label)
+        * Source (e.g., ESPN, NCAA)
+        * Relative timestamp
+        * Headline as main text
+        * A right‑aligned chevron or “Open” icon.
+    * Use subtle shadows, rounded corners, and consistent padding.
+    * Ensure cards show hover state and are fully clickable.
+5. Reusable components
+    * Create or update components such as:
+        * DivisionBadge
+        * CollapsibleSection (for the news feed)
+        * DivisionTabs
+        * NewsCard
+    * Keep props strongly typed with TypeScript interfaces so they can be reused in other pages.
+6. Behavior & state
+    * Store:
+        * Current active tab (All, FBS, FCS, D2, D3)
+        * Collapsed/expanded state of the news feed
+    * Filter the list of headlines and portal updates based on the active tab and existing division field in the mock/news data.
+    * Keep the existing refresh behavior, but move the Refresh button into the header area of the collapsible news feed.
+7. Styling
+    * Use the existing design system (colors, fonts) where possible.
+    * Keep background light with clear contrast for cards.
+    * Make sure the page still works well at 1280px width and scales down to ~1024px with content stacking gracefully.
+Deliverables
+* Updated React/TypeScript code for:
+    * The main dashboard page.
+    * New/updated components (DivisionBadge, DivisionTabs, CollapsibleSection, NewsCard).
+* Example usage showing how headlines and portal updates are filtered and rendered.
+* Brief inline comments where necessary to explain key UI decisions.
