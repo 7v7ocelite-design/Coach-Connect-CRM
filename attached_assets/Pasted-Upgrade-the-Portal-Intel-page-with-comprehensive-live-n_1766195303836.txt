@@ -1,0 +1,88 @@
+Upgrade the Portal Intel page with comprehensive live news feeds covering ALL divisions (FBS, FCS, D2, D3).
+
+This is a KEY differentiator - we cover ALL levels, not just Power Four.
+
+## 1. RSS NEWS FEED INTEGRATION
+
+Install dependencies:
+npm install rss-parser node-cache
+
+Create server endpoint GET /api/news/portal:
+
+const Parser = require('rss-parser');
+const NodeCache = require('node-cache');
+
+const parser = new Parser();
+const newsCache = new NodeCache({ stdTTL: 900 }); // 15 min cache
+
+// RSS FEEDS BY DIVISION
+const RSS_FEEDS = {
+  fbs: [
+    { name: 'ESPN CFB', url: 'https://www.espn.com/espn/rss/ncf/news', logo: '🏈', division: 'FBS' },
+    { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/college-football/', logo: '📺', division: 'FBS' },
+    { name: '247Sports', url: 'https://247sports.com/college/football/rss/', logo: '⭐', division: 'FBS' },
+    { name: 'On3', url: 'https://www.on3.com/news/rss/', logo: '🔥', division: 'FBS' },
+  ],
+  fcs: [
+    { name: 'HERO Sports FCS', url: 'https://herosports.com/fcs/feed/', logo: '🦸', division: 'FCS' },
+  ],
+  d2: [
+    { name: 'D2Football', url: 'https://www.d2football.com/feed/', logo: '🏆', division: 'D2' },
+  ],
+  d3: [
+    { name: 'D3football', url: 'https://www.d3football.com/rss.xml', logo: '🎓', division: 'D3' },
+  ]
+};
+
+// Keywords to filter for relevant news
+const KEYWORDS = ['transfer', 'portal', 'coach', 'hired', 'fired', 'commit', 'decommit', 'offer', 'recruiting', 'ncaa', 'fcs', 'division'];
+
+app.get('/api/news/portal', async (req, res) => {
+  try {
+    const cached = newsCache.get('portal-news');
+    if (cached) return res.json(cached);
+
+    let allArticles = [];
+    const allFeeds = [...RSS_FEEDS.fbs, ...RSS_FEEDS.fcs, ...RSS_FEEDS.d2, ...RSS_FEEDS.d3];
+
+    for (const feed of allFeeds) {
+      try {
+        const parsed = await parser.parseURL(feed.url);
+        const articles = parsed.items.slice(0, 8).map(item => ({
+          title: item.title,
+          link: item.link,
+          pubDate: item.pubDate,
+          source: feed.name,
+          logo: feed.logo,
+          division: feed.division,
+          snippet: item.contentSnippet?.substring(0, 150) + '...' || ''
+        }));
+        allArticles = [...allArticles, ...articles];
+      } catch (err) {
+        console.error(`[RSS] Error fetching ${feed.name}:`, err.message);
+      }
+    }
+
+    // Sort by date, newest first
+    allArticles.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+
+    const result = {
+      articles: allArticles.slice(0, 30),
+      byDivision: {
+        fbs: allArticles.filter(a => a.division === 'FBS').slice(0, 10),
+        fcs: allArticles.filter(a => a.division === 'FCS').slice(0, 10),
+        d2: allArticles.filter(a => a.division === 'D2').slice(0, 10),
+        d3: allArticles.filter(a => a.division === 'D3').slice(0, 10),
+      },
+      lastUpdated: new Date().toISOString(),
+      totalFound: allArticles.length
+    };
+
+    newsCache.set('portal-news', result);
+    res.json(result);
+
+  } catch (error) {
+    console.error('[RSS] Error:', error);
+    res.status(500).json({ error: 'Failed to fetch news' });
+  }
+});

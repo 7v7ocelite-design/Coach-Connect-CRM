@@ -1,8 +1,10 @@
 
+import { useState } from "react";
 import Layout from "@/components/Layout";
 import ChatWidget from "@/components/ChatWidget";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   CalendarDays, 
   AlertTriangle, 
@@ -18,15 +20,30 @@ import { useQuery } from "@tanstack/react-query";
 import { format, differenceInDays } from "date-fns";
 
 interface NewsArticle {
-  Title: string;
-  Updated: string;
-  Source: string;
-  Content: string;
-  Url?: string;
-  OriginalSource?: string;
+  title: string;
+  link: string;
+  pubDate: string;
+  source: string;
+  logo: string;
+  division: string;
+  snippet: string;
+}
+
+interface NewsResponse {
+  articles: NewsArticle[];
+  byDivision: {
+    fbs: NewsArticle[];
+    fcs: NewsArticle[];
+    d2: NewsArticle[];
+    d3: NewsArticle[];
+  };
+  lastUpdated: string;
+  totalFound: number;
+  news?: any[];
 }
 
 export default function Intel() {
+  const [activeDivision, setActiveDivision] = useState("all");
   const portalOpenDate = new Date("2026-01-02");
   const portalCloseDate = new Date("2026-01-15");
   const today = new Date();
@@ -34,22 +51,33 @@ export default function Intel() {
   const isPortalOpen = today >= portalOpenDate && today <= portalCloseDate;
   const isPortalClosed = today > portalCloseDate;
 
-  const { data: newsData, isLoading: newsLoading, refetch: refetchNews, dataUpdatedAt } = useQuery<NewsArticle[] | { news: NewsArticle[], message?: string }>({
+  const { data: newsData, isLoading: newsLoading, refetch: refetchNews, dataUpdatedAt } = useQuery<NewsResponse>({
     queryKey: ["portal-news"],
     queryFn: async () => {
       const res = await fetch("/api/portal-news");
       return res.json();
     },
-    refetchInterval: 1000 * 60 * 60, // Refresh every hour
-    staleTime: 1000 * 60 * 30, // Consider stale after 30 minutes
+    refetchInterval: 1000 * 60 * 60,
+    staleTime: 1000 * 60 * 30,
   });
 
-  const newsArticles = Array.isArray(newsData) ? newsData : (newsData?.news || []);
+  const getArticlesToShow = (): NewsArticle[] => {
+    if (!newsData) return [];
+    if (activeDivision === "all") return newsData.articles || [];
+    const divKey = activeDivision.toLowerCase() as keyof typeof newsData.byDivision;
+    return newsData.byDivision?.[divKey] || [];
+  };
 
-  const getSummary = (content: string): string => {
-    if (!content) return "";
-    const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 10);
-    return sentences.slice(0, 2).join(". ").trim() + (sentences.length > 0 ? "." : "");
+  const articlesToShow = getArticlesToShow();
+
+  const getDivisionColor = (division: string) => {
+    switch (division) {
+      case 'FBS': return 'bg-blue-100 text-blue-700 border-blue-200';
+      case 'FCS': return 'bg-green-100 text-green-700 border-green-200';
+      case 'D2': return 'bg-orange-100 text-orange-700 border-orange-200';
+      case 'D3': return 'bg-purple-100 text-purple-700 border-purple-200';
+      default: return 'bg-gray-100 text-gray-700 border-gray-200';
+    }
   };
 
   return (
@@ -59,7 +87,7 @@ export default function Intel() {
           <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 px-4 py-1">2025-2026 Cycle</Badge>
           <h1 className="text-5xl font-heading font-bold">Transfer Portal Intel</h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Strategic analysis of the NCAA Transfer Portal, Roster Cap Management, and Talent Acquisition.
+            Covering ALL divisions - FBS, FCS, D2, D3. Strategic analysis of the NCAA Transfer Portal.
           </p>
         </div>
 
@@ -143,7 +171,8 @@ export default function Intel() {
               <div>
                 <h2 className="text-2xl font-heading font-bold">Live Portal News</h2>
                 <p className="text-sm text-muted-foreground">
-                  {dataUpdatedAt ? `Last updated: ${format(new Date(dataUpdatedAt), "MMM d, h:mm a")}` : "Auto-updates every hour"}
+                  {dataUpdatedAt ? `Last updated: ${format(new Date(dataUpdatedAt), "MMM d, h:mm a")}` : "Auto-updates every hour"} • 
+                  {newsData?.totalFound ? ` ${newsData.totalFound} articles` : ""}
                 </p>
               </div>
             </div>
@@ -157,42 +186,68 @@ export default function Intel() {
             </button>
           </div>
 
+          {/* Division Tabs */}
+          <Tabs value={activeDivision} onValueChange={setActiveDivision} className="w-full">
+            <TabsList className="grid w-full grid-cols-5 mb-4">
+              <TabsTrigger value="all" data-testid="tab-all">
+                All Divisions
+              </TabsTrigger>
+              <TabsTrigger value="fbs" data-testid="tab-fbs">
+                <span className="mr-1.5">🏈</span> FBS
+              </TabsTrigger>
+              <TabsTrigger value="fcs" data-testid="tab-fcs">
+                <span className="mr-1.5">🦸</span> FCS
+              </TabsTrigger>
+              <TabsTrigger value="d2" data-testid="tab-d2">
+                <span className="mr-1.5">🏆</span> D2
+              </TabsTrigger>
+              <TabsTrigger value="d3" data-testid="tab-d3">
+                <span className="mr-1.5">🎓</span> D3
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
           {newsLoading ? (
             <div className="bg-card rounded-xl border border-border p-8 text-center">
               <RefreshCw className="h-8 w-8 animate-spin mx-auto text-primary mb-3" />
-              <p className="text-muted-foreground">Loading transfer portal news...</p>
+              <p className="text-muted-foreground">Loading transfer portal news from all divisions...</p>
             </div>
-          ) : newsArticles.length === 0 ? (
+          ) : articlesToShow.length === 0 ? (
             <div className="bg-card rounded-xl border border-border p-8 text-center">
               <Newspaper className="h-8 w-8 mx-auto text-muted-foreground mb-3" />
-              <p className="text-muted-foreground">No transfer portal news available at this time.</p>
+              <p className="text-muted-foreground">No news available for {activeDivision === 'all' ? 'any division' : activeDivision.toUpperCase()}</p>
               <p className="text-xs text-muted-foreground mt-2">News feed updates automatically every hour</p>
             </div>
           ) : (
             <div className="grid gap-4">
-              {newsArticles.slice(0, 10).map((article, i) => (
-                <Card key={i} className="shadow-sm border-border hover:border-primary/30 transition-all" data-testid={`card-news-${i}`}>
+              {articlesToShow.map((article, i) => (
+                <Card key={`${article.source}-${i}`} className="shadow-sm border-border hover:border-primary/30 transition-all" data-testid={`card-news-${i}`}>
                   <CardContent className="p-5">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 space-y-2">
                         <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant="outline" className={getDivisionColor(article.division)}>
+                            {article.logo} {article.division}
+                          </Badge>
                           <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 text-xs">
-                            {article.Source || article.OriginalSource || "CFB News"}
+                            {article.source}
                           </Badge>
                           <span className="text-xs text-muted-foreground">
-                            {article.Updated ? format(new Date(article.Updated), "MMM d, yyyy • h:mm a") : "Recent"}
+                            {article.pubDate ? format(new Date(article.pubDate), "MMM d, yyyy • h:mm a") : "Recent"}
                           </span>
                         </div>
                         <h3 className="font-bold text-foreground leading-tight" data-testid={`text-headline-${i}`}>
-                          {article.Title}
+                          {article.title}
                         </h3>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                          {getSummary(article.Content)}
-                        </p>
+                        {article.snippet && (
+                          <p className="text-sm text-muted-foreground leading-relaxed">
+                            {article.snippet}
+                          </p>
+                        )}
                       </div>
-                      {article.Url && (
+                      {article.link && (
                         <a 
-                          href={article.Url} 
+                          href={article.link} 
                           target="_blank" 
                           rel="noopener noreferrer"
                           className="shrink-0 p-2 hover:bg-secondary rounded-lg transition-colors"

@@ -13,6 +13,29 @@ import { sportsDataService } from "./sportsdata-service";
 import * as cheerio from "cheerio";
 import crypto from "crypto";
 import { promisify } from "util";
+import Parser from "rss-parser";
+import NodeCache from "node-cache";
+
+// RSS Parser and Cache for Portal News
+const rssParser = new Parser();
+const newsCache = new NodeCache({ stdTTL: 900 }); // 15 min cache
+
+// RSS Feeds by Division
+const RSS_FEEDS = {
+  fbs: [
+    { name: 'ESPN CFB', url: 'https://www.espn.com/espn/rss/ncf/news', logo: '🏈', division: 'FBS' },
+    { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/college-football/', logo: '📺', division: 'FBS' },
+  ],
+  fcs: [
+    { name: 'HERO Sports FCS', url: 'https://herosports.com/fcs/feed/', logo: '🦸', division: 'FCS' },
+  ],
+  d2: [
+    { name: 'D2Football', url: 'https://www.d2football.com/feed/', logo: '🏆', division: 'D2' },
+  ],
+  d3: [
+    { name: 'D3football', url: 'https://www.d3football.com/rss.xml', logo: '🎓', division: 'D3' },
+  ]
+};
 
 // ===== RATE LIMITING CONFIGURATION =====
 
@@ -1887,23 +1910,67 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.get('/api/portal-news', async (req, res) => {
     try {
-      const allNews = await sportsDataService.getNews();
-      
-      if (!Array.isArray(allNews)) {
-        console.log("SportsData API response:", JSON.stringify(allNews).slice(0, 500));
-        return res.json({ news: [], message: "No news available", rawResponse: allNews });
+      // Check cache first
+      const cached = newsCache.get('portal-news');
+      if (cached) {
+        return res.json(cached);
       }
 
-      const portalNews = allNews.filter((article: any) =>
-        article.Title?.toLowerCase().includes('transfer') ||
-        article.Title?.toLowerCase().includes('portal') ||
-        article.Content?.toLowerCase().includes('enters portal')
-      );
+      let allArticles: any[] = [];
+      const allFeeds = [...RSS_FEEDS.fbs, ...RSS_FEEDS.fcs, ...RSS_FEEDS.d2, ...RSS_FEEDS.d3];
 
-      res.json(portalNews.slice(0, 20));
+      // Fetch all RSS feeds in parallel
+      const feedPromises = allFeeds.map(async (feed) => {
+        try {
+          const parsed = await rssParser.parseURL(feed.url);
+          return parsed.items.slice(0, 8).map(item => ({
+            title: item.title || '',
+            link: item.link || '',
+            pubDate: item.pubDate || new Date().toISOString(),
+            source: feed.name,
+            logo: feed.logo,
+            division: feed.division,
+            snippet: item.contentSnippet?.substring(0, 150) + '...' || ''
+          }));
+        } catch (err: any) {
+          console.error(`[RSS] Error fetching ${feed.name}:`, err.message);
+          return [];
+        }
+      });
+
+      const feedResults = await Promise.all(feedPromises);
+      allArticles = feedResults.flat();
+
+      // Sort by date, newest first
+      allArticles.sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime());
+
+      const result = {
+        articles: allArticles.slice(0, 30),
+        byDivision: {
+          fbs: allArticles.filter(a => a.division === 'FBS').slice(0, 10),
+          fcs: allArticles.filter(a => a.division === 'FCS').slice(0, 10),
+          d2: allArticles.filter(a => a.division === 'D2').slice(0, 10),
+          d3: allArticles.filter(a => a.division === 'D3').slice(0, 10),
+        },
+        lastUpdated: new Date().toISOString(),
+        totalFound: allArticles.length,
+        // Also provide legacy format for backward compatibility
+        news: allArticles.slice(0, 20).map(a => ({
+          Title: a.title,
+          Updated: a.pubDate,
+          Source: a.source,
+          Content: a.snippet,
+          Url: a.link,
+          OriginalSource: a.source
+        }))
+      };
+
+      newsCache.set('portal-news', result);
+      res.json(result);
+
     } catch (error) {
-      console.error("Error fetching portal news:", error);
-      res.status(500).json({ error: "Failed to fetch portal news" });
+      console.error('[RSS] Error:', error);
+      res.status(500).json({ error: 'Failed to fetch news' });
     }
   });
 
