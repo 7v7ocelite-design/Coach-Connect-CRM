@@ -52,6 +52,19 @@ export default function Intel() {
   const isPortalOpen = today >= portalOpenDate && today <= portalCloseDate;
   const isPortalClosed = today > portalCloseDate;
 
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://platform.twitter.com/widgets.js';
+    script.async = true;
+    document.body.appendChild(script);
+    
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
+
   const { data: newsData, isLoading: newsLoading, refetch: refetchNews, dataUpdatedAt } = useQuery<NewsResponse>({
     queryKey: ["portal-news"],
     queryFn: async () => {
