@@ -325,6 +325,70 @@ export default function Intel() {
           </div>
         </section>
 
+        {/* COACHING CAROUSEL SECTION */}
+        <section className="mt-10">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-amber-500 to-amber-600 px-6 py-4">
+              <h3 className="text-xl font-bold text-white flex items-center gap-3 font-heading">
+                🎠 COACHING CAROUSEL
+                <span className="text-xs bg-white text-amber-600 px-2 py-1 rounded-full font-medium">
+                  BREAKING NEWS
+                </span>
+              </h3>
+              <p className="text-amber-100 text-sm">
+                Live coaching hires, fires, and staff changes across all divisions
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4">
+              <div className="border border-gray-200 rounded-lg overflow-hidden">
+                <div className="bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700">
+                  @Brett_McMurphy • FBS Insider
+                </div>
+                <a 
+                  className="twitter-timeline" 
+                  data-height="350"
+                  data-theme="light"
+                  data-chrome="noheader nofooter noborders"
+                  href="https://twitter.com/Brett_McMurphy"
+                >
+                  <div className="p-4 text-center text-sm text-gray-500 animate-pulse">Loading...</div>
+                </a>
+              </div>
+              
+              <div className="border border-gray-200 rounded-lg overflow-hidden">
+                <div className="bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700">
+                  @PeteThamel • ESPN
+                </div>
+                <a 
+                  className="twitter-timeline" 
+                  data-height="350"
+                  data-theme="light"
+                  data-chrome="noheader nofooter noborders"
+                  href="https://twitter.com/PeteThamel"
+                >
+                  <div className="p-4 text-center text-sm text-gray-500 animate-pulse">Loading...</div>
+                </a>
+              </div>
+
+              <div className="border border-gray-200 rounded-lg overflow-hidden">
+                <div className="bg-green-100 px-3 py-2 text-sm font-medium text-green-700">
+                  @HeroSportsFCS • FCS Coverage
+                </div>
+                <a 
+                  className="twitter-timeline" 
+                  data-height="350"
+                  data-theme="light"
+                  data-chrome="noheader nofooter noborders"
+                  href="https://twitter.com/HeroSportsCFB"
+                >
+                  <div className="p-4 text-center text-sm text-gray-500 animate-pulse">Loading...</div>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
       </div>
       <ChatWidget />
     </Layout>
