@@ -543,8 +543,8 @@ export default function LandingPage() {
               className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244811746.png" 
-                alt="NCAA FBS Logo"
+                src="/attached_assets/generated_images/fbs_division_shield_logo.png" 
+                alt="FBS Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
               <h3 className="font-heading font-bold text-xl text-[#D4A843]">FBS</h3>
@@ -559,8 +559,8 @@ export default function LandingPage() {
               className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_33_PM_1766244440010.png" 
-                alt="NCAA FCS Logo"
+                src="/attached_assets/generated_images/fcs_division_shield_logo.png" 
+                alt="FCS Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
               <h3 className="font-heading font-bold text-xl text-[#D4A843]">FCS</h3>
@@ -575,8 +575,8 @@ export default function LandingPage() {
               className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_37_PM_1766244440011.png" 
-                alt="NCAA Division II Logo"
+                src="/attached_assets/generated_images/d2_division_circle_logo.png" 
+                alt="Division II Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
               <h3 className="font-heading font-bold text-xl text-[#D4A843]">Division II</h3>
@@ -591,8 +591,8 @@ export default function LandingPage() {
               className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_09_04_29_PM_1766244440008.png" 
-                alt="NCAA Division III Logo"
+                src="/attached_assets/generated_images/d3_division_circle_logo.png" 
+                alt="Division III Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
               <h3 className="font-heading font-bold text-xl text-[#D4A843]">Division III</h3>
