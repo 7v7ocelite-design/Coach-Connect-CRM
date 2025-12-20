@@ -38,7 +38,7 @@ export function NewsCard({
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "block p-4 hover:bg-amber-50 transition-colors group border-b border-gray-100 last:border-0",
+        "block p-4 hover:bg-gradient-to-r hover:from-[#D4A843]/10 hover:to-transparent transition-all duration-200 group border-b border-gray-100 last:border-0 hover:border-l-4 hover:border-l-[#D4A843]",
         className
       )}
     >

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { DivisionTabs, type DivisionFilter } from "@/components/ui/DivisionTabs";
 import { NewsCard } from "@/components/ui/NewsCard";
+import { NewsCardSkeleton, TwitterSkeleton } from "@/components/ui/NewsCardSkeleton";
 import { usePortalNews } from "@/hooks/usePortalNews";
 import { 
   CalendarDays, 
@@ -197,9 +198,10 @@ export default function Intel() {
                 maxHeight="600px"
               >
                 {newsLoading ? (
-                  <div className="p-8 text-center">
-                    <RefreshCw className="h-8 w-8 animate-spin mx-auto text-primary mb-3" />
-                    <p className="text-muted-foreground">Loading transfer portal news...</p>
+                  <div>
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <NewsCardSkeleton key={i} />
+                    ))}
                   </div>
                 ) : articlesToShow.length === 0 ? (
                   <div className="p-8 text-center">
