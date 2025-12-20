@@ -1,6 +1,6 @@
-import { formatDistanceToNow } from "date-fns";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatTimeAgo } from "@/lib/formatTimeAgo";
 
 interface NewsCardProps {
   title: string;
@@ -30,9 +30,7 @@ export function NewsCard({
   snippet,
   className,
 }: NewsCardProps) {
-  const formattedTime = pubDate
-    ? formatDistanceToNow(new Date(pubDate), { addSuffix: true })
-    : "Recently";
+  const formattedTime = pubDate ? formatTimeAgo(pubDate) : "Recently";
 
   return (
     <a

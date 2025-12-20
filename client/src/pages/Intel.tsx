@@ -18,7 +18,8 @@ import {
   ExternalLink
 } from "lucide-react";
 import { MOCK_CHANGES } from "@/lib/mockData";
-import { differenceInDays, formatDistanceToNow } from "date-fns";
+import { differenceInDays } from "date-fns";
+import { formatTimeAgo } from "@/lib/formatTimeAgo";
 
 export default function Intel() {
   const [activeDivision, setActiveDivision] = useState<DivisionFilter>("all");
@@ -172,7 +173,7 @@ export default function Intel() {
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   {totalFound ? `${totalFound} articles` : "Loading..."} • 
-                  {lastUpdated ? ` Updated ${formatDistanceToNow(new Date(lastUpdated), { addSuffix: true })}` : ""}
+                  {lastUpdated ? ` Updated ${formatTimeAgo(lastUpdated)}` : ""}
                 </p>
               </div>
             </div>
