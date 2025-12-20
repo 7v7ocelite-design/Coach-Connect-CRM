@@ -21,14 +21,14 @@ const tabs: TabConfig[] = [
   {
     id: "all",
     label: "All News",
-    logo: "/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244420168.png",
+    logo: "/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244811746.png",
     activeClass: "bg-gray-900 text-white",
     inactiveClass: "bg-gray-100 text-gray-700 hover:bg-gray-200",
   },
   {
     id: "fbs",
     label: "FBS",
-    logo: "/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244420168.png",
+    logo: "/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244811746.png",
     activeClass: "bg-blue-600 text-white",
     inactiveClass: "bg-blue-50 text-blue-700 hover:bg-blue-100",
   },

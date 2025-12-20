@@ -543,7 +543,7 @@ export default function LandingPage() {
               className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-center border border-[#D4A843]/30 hover:border-[#D4A843] hover:shadow-lg transition-all group"
             >
               <img 
-                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244420168.png" 
+                src="/attached_assets/ChatGPT_Image_Dec_19,_2025,_08_45_11_PM_1766244811746.png" 
                 alt="NCAA FBS Logo"
                 className="h-16 w-16 object-contain mx-auto mb-3 group-hover:scale-110 transition-transform"
               />
