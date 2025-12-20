@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { MOCK_CHANGES } from "@/lib/mockData";
 import { useQuery } from "@tanstack/react-query";
-import { format, differenceInDays } from "date-fns";
+import { format, differenceInDays, formatDistanceToNow } from "date-fns";
 
 interface NewsArticle {
   title: string;
@@ -161,53 +161,98 @@ export default function Intel() {
           </div>
         </div>
 
-        {/* Live Transfer Portal News Feed */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
+        {/* Live Portal News Section */}
+        <section className="mt-12">
+          <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 bg-primary/10 rounded-lg flex items-center justify-center">
-                <Newspaper className="h-5 w-5 text-primary" />
+              <div className="w-12 h-12 rounded-full bg-red-600 flex items-center justify-center animate-pulse">
+                <span className="text-white text-xl">🔴</span>
               </div>
               <div>
-                <h2 className="text-2xl font-heading font-bold">Portal & Coaching News</h2>
+                <h2 className="text-3xl font-heading font-bold text-foreground">
+                  LIVE PORTAL NEWS
+                </h2>
                 <p className="text-sm text-muted-foreground">
-                  Transfers, Coaching Changes, NIL & Recruiting • 
-                  {dataUpdatedAt ? ` Updated ${format(new Date(dataUpdatedAt), "h:mm a")}` : " Auto-updates"} 
+                  Real-time updates across FBS, FCS, D2 & D3
                   {newsData?.totalFound ? ` • ${newsData.totalFound} articles` : ""}
                 </p>
               </div>
             </div>
+            <div className="flex items-center gap-4">
+              <span className="text-sm text-muted-foreground hidden sm:block">
+                {dataUpdatedAt ? `Updated ${formatDistanceToNow(new Date(dataUpdatedAt), { addSuffix: true })}` : ""}
+              </span>
+              <button 
+                onClick={() => refetchNews()}
+                className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 flex items-center gap-2 font-medium transition-colors"
+                data-testid="button-refresh-news"
+              >
+                <RefreshCw className={`h-4 w-4 ${newsLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          {/* Division Filter Tabs */}
+          <div className="flex gap-2 mb-6 flex-wrap">
             <button 
-              onClick={() => refetchNews()}
-              className="flex items-center gap-2 px-4 py-2 bg-secondary hover:bg-secondary/80 rounded-lg text-sm font-medium transition-colors"
-              data-testid="button-refresh-news"
+              onClick={() => setActiveDivision('all')}
+              className={`px-4 py-2 rounded-full font-medium transition-colors ${
+                activeDivision === 'all' 
+                  ? 'bg-gray-900 text-white' 
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+              data-testid="tab-all"
             >
-              <RefreshCw className={`h-4 w-4 ${newsLoading ? 'animate-spin' : ''}`} />
-              Refresh
+              📰 All News
+            </button>
+            <button 
+              onClick={() => setActiveDivision('fbs')}
+              className={`px-4 py-2 rounded-full font-medium transition-colors ${
+                activeDivision === 'fbs' 
+                  ? 'bg-blue-600 text-white' 
+                  : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+              }`}
+              data-testid="tab-fbs"
+            >
+              🏈 FBS
+            </button>
+            <button 
+              onClick={() => setActiveDivision('fcs')}
+              className={`px-4 py-2 rounded-full font-medium transition-colors ${
+                activeDivision === 'fcs' 
+                  ? 'bg-green-600 text-white' 
+                  : 'bg-green-50 text-green-700 hover:bg-green-100'
+              }`}
+              data-testid="tab-fcs"
+            >
+              🦸 FCS
+            </button>
+            <button 
+              onClick={() => setActiveDivision('d2')}
+              className={`px-4 py-2 rounded-full font-medium transition-colors ${
+                activeDivision === 'd2' 
+                  ? 'bg-purple-600 text-white' 
+                  : 'bg-purple-50 text-purple-700 hover:bg-purple-100'
+              }`}
+              data-testid="tab-d2"
+            >
+              🏆 Division II
+            </button>
+            <button 
+              onClick={() => setActiveDivision('d3')}
+              className={`px-4 py-2 rounded-full font-medium transition-colors ${
+                activeDivision === 'd3' 
+                  ? 'bg-orange-600 text-white' 
+                  : 'bg-orange-50 text-orange-700 hover:bg-orange-100'
+              }`}
+              data-testid="tab-d3"
+            >
+              🎓 Division III
             </button>
           </div>
 
-          {/* Division Tabs */}
-          <Tabs value={activeDivision} onValueChange={setActiveDivision} className="w-full">
-            <TabsList className="grid w-full grid-cols-5 mb-4">
-              <TabsTrigger value="all" data-testid="tab-all">
-                All Divisions
-              </TabsTrigger>
-              <TabsTrigger value="fbs" data-testid="tab-fbs">
-                <span className="mr-1.5">🏈</span> FBS
-              </TabsTrigger>
-              <TabsTrigger value="fcs" data-testid="tab-fcs">
-                <span className="mr-1.5">🦸</span> FCS
-              </TabsTrigger>
-              <TabsTrigger value="d2" data-testid="tab-d2">
-                <span className="mr-1.5">🏆</span> D2
-              </TabsTrigger>
-              <TabsTrigger value="d3" data-testid="tab-d3">
-                <span className="mr-1.5">🎓</span> D3
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
+          {/* News Articles */}
           {newsLoading ? (
             <div className="bg-card rounded-xl border border-border p-8 text-center">
               <RefreshCw className="h-8 w-8 animate-spin mx-auto text-primary mb-3" />
@@ -263,7 +308,7 @@ export default function Intel() {
               ))}
             </div>
           )}
-        </div>
+        </section>
 
       </div>
       <ChatWidget />
