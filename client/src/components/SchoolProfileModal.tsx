@@ -3,7 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Globe, Facebook, Twitter, Instagram, MapPin, Building, Phone, Users, ExternalLink } from 'lucide-react';
+import { Globe, Facebook, Twitter, Instagram, MapPin, Building, Phone, Users, ExternalLink, Clock } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
 
 interface SchoolProfileModalProps {
   schoolName: string;
@@ -67,6 +68,12 @@ export default function SchoolProfileModal({
                     <Badge variant="outline">{school.division}</Badge>
                   )}
                 </div>
+                {school.lastSyncedAt && (
+                  <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    Last updated: {formatDistanceToNow(new Date(school.lastSyncedAt), { addSuffix: true })}
+                  </p>
+                )}
               </div>
               {school.logoUrl && (
                 <img src={school.logoUrl} alt={school.name} className="h-16 w-16 object-contain" />
