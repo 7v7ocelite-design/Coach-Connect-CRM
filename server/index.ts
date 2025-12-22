@@ -1,5 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
@@ -10,6 +11,7 @@ import { storage } from "./storage";
 import XLSX from "xlsx";
 import { readFileSync, existsSync } from "fs";
 import { type InsertCoach } from "@shared/schema";
+import pg from "pg";
 
 const app = express();
 const httpServer = createServer(app);
@@ -206,8 +208,18 @@ async function initStripe() {
     app.set('trust proxy', 1);
   }
 
-  // Session middleware for admin authentication
+  // Session middleware with PostgreSQL storage for persistence across restarts
+  const PgSession = connectPgSimple(session);
+  const pgPool = new pg.Pool({
+    connectionString: process.env.DATABASE_URL,
+  });
+  
   app.use(session({
+    store: new PgSession({
+      pool: pgPool,
+      tableName: 'user_sessions',
+      createTableIfMissing: true,
+    }),
     secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
     resave: false,
     saveUninitialized: false,
