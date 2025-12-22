@@ -1,0 +1,104 @@
+Create a React component at client/src/components/admin/CoachImporter.tsx for importing coaches from Green Book text or CSV.
+
+Features:
+
+**1. Header:**
+- Title: "Import Coaches"
+- School name input field (required before parsing)
+
+**2. Two Tabs:**
+- "Paste Text" - For Green Book copy/paste
+- "CSV Upload" - For spreadsheet import
+
+**3. Paste Text Tab:**
+- Large textarea (min 200px height)
+- Placeholder: "Paste staff list from Green Book here..."
+- "Parse Text" button
+- Instructions: "Copy the entire staff contact table from Green Book and paste here"
+
+**4. CSV Upload Tab:**
+- File input accepting .csv, .xlsx
+- "Upload" button
+- Template download link
+- Instructions showing expected columns
+
+**5. Preview Section (after parsing):**
+- Shows parsed contacts in a table
+- Columns: Select (checkbox), Name, Title, Email, Phone, Status
+- Status badge: "New" (green) or "Update" (yellow)
+- Select All / Deselect All buttons
+- Contact count: "Found X contacts (Y new, Z updates)"
+
+**6. Action Buttons:**
+- "Import to Staging" - Calls POST /api/admin/commit-staff-contacts
+  - Only imports selected contacts
+  - Shows success toast
+- "Sync to Coaches Database" - Calls POST /api/admin/sync-staff-to-coaches
+  - Only enabled after staging import
+  - Shows results: added, updated, skipped
+
+**7. State Management:**
+```tsx
+const [schoolName, setSchoolName] = useState('');
+const [rawText, setRawText] = useState('');
+const [parsedContacts, setParsedContacts] = useState<any[]>([]);
+const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+const [isStaged, setIsStaged] = useState(false);
+const [activeTab, setActiveTab] = useState<'paste' | 'csv'>('paste');
+```
+
+**8. API Calls:**
+```tsx
+// Parse text
+const parseText = async () => {
+  const res = await fetch('/api/admin/parse-greenbook-text', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ text: rawText, schoolName }),
+  });
+  const data = await res.json();
+  setParsedContacts(data.contacts);
+  setSelectedIds(new Set(data.contacts.map((_: any, i: number) => i)));
+};
+
+// Import to staging
+const importToStaging = async () => {
+  const selected = parsedContacts.filter((_, i) => selectedIds.has(i));
+  const res = await fetch('/api/admin/commit-staff-contacts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ schoolName, contacts: selected }),
+  });
+  // Handle response, show toast, set isStaged = true
+};
+
+// Sync to coaches
+const syncToCoaches = async () => {
+  const res = await fetch('/api/admin/sync-staff-to-coaches', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ schoolName }),
+  });
+  // Handle response, show toast with results
+};
+```
+
+**Use these imports:**
+```tsx
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+import { Upload, FileText, Database, Check, Loader2 } from 'lucide-react';
+```
+
+Export the component and add it to the Admin page as a new tab called "Import Coaches".

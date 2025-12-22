@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
+import CoachImporter from "@/components/admin/CoachImporter";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -176,7 +177,7 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-5 h-12 bg-gray-100 p-1">
+          <TabsList className="grid w-full grid-cols-6 h-12 bg-gray-100 p-1">
             <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <RefreshCw className="mr-1 h-4 w-4" /> Sync
             </TabsTrigger>
@@ -185,6 +186,9 @@ export default function Admin() {
             </TabsTrigger>
             <TabsTrigger value="movements" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <ArrowRightLeft className="mr-1 h-4 w-4" /> Coaches
+            </TabsTrigger>
+            <TabsTrigger value="import" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <Upload className="mr-1 h-4 w-4" /> Import
             </TabsTrigger>
             <TabsTrigger value="upload" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <Database className="mr-1 h-4 w-4" /> Data
@@ -276,6 +280,10 @@ export default function Admin() {
 
           <TabsContent value="movements" className="mt-6">
             <CoachMovementManager />
+          </TabsContent>
+
+          <TabsContent value="import" className="mt-6">
+            <CoachImporter />
           </TabsContent>
 
           <TabsContent value="upload" className="mt-6 space-y-6">
