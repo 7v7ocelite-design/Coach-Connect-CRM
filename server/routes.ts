@@ -1514,10 +1514,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Get user's saved coaches
   app.get("/api/saved-coaches", async (req, res) => {
     try {
-      if (!req.user) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const userId = (req.user as any).id;
       const savedCoaches = await storage.getSavedCoaches(userId);
       res.json(savedCoaches);
     } catch (error) {
@@ -1529,10 +1529,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Get user's saved coach IDs (for quick checking)
   app.get("/api/saved-coaches/ids", async (req, res) => {
     try {
-      if (!req.user) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.json({ ids: [] });
       }
-      const userId = (req.user as any).id;
       const ids = await storage.getSavedCoachIds(userId);
       res.json({ ids });
     } catch (error) {
@@ -1544,10 +1544,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Save a coach
   app.post("/api/saved-coaches", async (req, res) => {
     try {
-      if (!req.user) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.status(401).json({ error: "Not authenticated", requiresLogin: true });
       }
-      const userId = (req.user as any).id;
       const { coachId, priority, status } = req.body;
       
       if (!coachId) {
@@ -1565,10 +1565,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Unsave a coach
   app.delete("/api/saved-coaches/:coachId", async (req, res) => {
     try {
-      if (!req.user) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const userId = (req.user as any).id;
       const { coachId } = req.params;
       
       const removed = await storage.unsaveCoach(userId, coachId);
@@ -1585,10 +1585,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Update a saved coach (priority, status, notes)
   app.patch("/api/saved-coaches/:id", async (req, res) => {
     try {
-      if (!req.user) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const userId = (req.user as any).id;
       const { id } = req.params;
       const { priority, status, notes } = req.body;
       
