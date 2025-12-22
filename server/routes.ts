@@ -240,6 +240,111 @@ export async function registerRoutes(
       });
     }
   });
+
+  // ===== TWITTER INTEL ROUTES =====
+  
+  // Check Twitter configuration status
+  app.get('/api/twitter/status', async (req, res) => {
+    const { isTwitterConfigured, getMonitoredAccounts, getUnprocessedTweets } = await import('./services/twitter-service');
+    
+    const configured = isTwitterConfigured();
+    let accountCount = 0;
+    let unprocessedCount = 0;
+    
+    if (configured) {
+      try {
+        const accounts = await getMonitoredAccounts();
+        const unprocessed = await getUnprocessedTweets(100);
+        accountCount = accounts.length;
+        unprocessedCount = unprocessed.length;
+      } catch (e) {
+        console.error('[Twitter] Error checking status:', e);
+      }
+    }
+    
+    res.json({
+      configured,
+      monitoredAccounts: accountCount,
+      unprocessedTweets: unprocessedCount,
+    });
+  });
+
+  // Get monitored Twitter accounts
+  app.get('/api/twitter/accounts', requireAdmin, async (req, res) => {
+    try {
+      const { getMonitoredAccounts } = await import('./services/twitter-service');
+      const accounts = await getMonitoredAccounts();
+      res.json({ accounts });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Add a new monitored account
+  app.post('/api/twitter/accounts', requireAdmin, async (req, res) => {
+    try {
+      const { username, displayName, accountType } = req.body;
+      if (!username) {
+        return res.status(400).json({ error: 'Username is required' });
+      }
+      
+      const { addMonitoredAccount } = await import('./services/twitter-service');
+      const added = await addMonitoredAccount(username, displayName, accountType);
+      res.json({ success: added, message: added ? 'Account added' : 'Account already exists' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Fetch tweets from all monitored accounts
+  app.post('/api/twitter/fetch', requireAdmin, async (req, res) => {
+    try {
+      const { fetchAllMonitoredAccounts, isTwitterConfigured } = await import('./services/twitter-service');
+      
+      if (!isTwitterConfigured()) {
+        return res.status(400).json({ error: 'Twitter API not configured. Please set TWITTER_BEARER_TOKEN.' });
+      }
+      
+      const results = await fetchAllMonitoredAccounts();
+      const totalTweets = results.reduce((sum, r) => sum + r.count, 0);
+      
+      res.json({ 
+        success: true, 
+        results,
+        totalNewTweets: totalTweets,
+        message: `Fetched ${totalTweets} new tweets from ${results.length} accounts`
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get unprocessed tweets
+  app.get('/api/twitter/tweets/unprocessed', requireAdmin, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const { getUnprocessedTweets } = await import('./services/twitter-service');
+      const tweets = await getUnprocessedTweets(limit);
+      res.json({ tweets });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Mark tweet as processed
+  app.post('/api/twitter/tweets/:id/process', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isRelevant, notes } = req.body;
+      
+      const { markTweetProcessed } = await import('./services/twitter-service');
+      await markTweetProcessed(id, isRelevant, notes);
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   
