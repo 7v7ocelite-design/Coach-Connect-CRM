@@ -1,0 +1,88 @@
+Create a React component at client/src/components/admin/IntelDashboard.tsx for reviewing AI-extracted coaching intel.
+
+This is the command center where the admin reviews and approves coaching changes detected by the AI.
+
+Features:
+
+**1. Header Section:**
+- Title: "Intel Dashboard"
+- Stats row showing: Pending (yellow), Approved Today (green), Rejected (red)
+- "Fetch New Tweets" button - calls POST /api/twitter/fetch
+- "Process with AI" button - calls POST /api/intel/process
+- Show loading states on buttons
+
+**2. Pending Intel Cards:**
+- Fetch from GET /api/intel/pending
+- Each card shows:
+  - Badge for extraction type (coach_move=blue, player_transfer=purple, hire=green, departure=red, promotion=yellow)
+  - Coach/Player name (large, bold)
+  - Movement: "From School → To School" with arrow icon
+  - Position if available
+  - Confidence score as percentage with color (green >80%, yellow 50-80%, red <50%)
+  - Source tweet preview (truncated, expandable)
+  - Link to original tweet
+  - Timestamp
+
+**3. Action Buttons on Each Card:**
+- "✓ Approve" (green) - calls POST /api/intel/:id/approve
+  - On approve: Also create the coach movement record automatically
+- "✗ Reject" (red) - calls POST /api/intel/:id/reject
+- "Edit" (gray) - opens modal to edit before approving
+
+**4. Edit Modal:**
+- Pre-filled fields: Coach Name, From School, To School, Position
+- Movement type dropdown
+- Save button that updates then approves
+
+**5. Recent Activity Feed (sidebar or bottom):**
+- Shows last 10 approved/rejected items
+- Who reviewed, when, what action
+
+**6. Auto-refresh:**
+- Refresh pending list every 30 seconds
+- Show "Last updated: X seconds ago"
+
+Use these imports:
+```tsx
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { RefreshCw, Check, X, Edit, ExternalLink, Brain, Download, ArrowRight } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+```
+
+When approving, also call the coach movement recording:
+```tsx
+// After approving intel, create the coach movement
+const approveAndRecord = async (intel: any) => {
+  // First approve the intel
+  await fetch(`/api/intel/${intel.id}/approve`, { method: 'POST', credentials: 'include' });
+  
+  // Then record the movement if it's a coach move
+  if (intel.extractionType === 'coach_move' || intel.extractionType === 'hire' || intel.extractionType === 'departure') {
+    await fetch('/api/admin/record-movement', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        coachId: null, // Will need to match or create coach
+        coachName: intel.coachName,
+        fromSchool: intel.fromSchool,
+        toSchool: intel.toSchool,
+        position: intel.position,
+        movementType: intel.extractionType === 'departure' ? 'departure' : 'transfer',
+        source: 'twitter_intel',
+      }),
+    });
+  }
+};
+```
+
+Export the component and add it to the admin workstation as a new tab called "Intel Dashboard" or "AI Intel".

@@ -18,9 +18,11 @@ import {
   Globe,
   Activity,
   LogOut,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Brain
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
+import IntelDashboard from "@/components/admin/IntelDashboard";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -174,18 +176,21 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 h-12 bg-gray-100 p-1">
-            <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
-              <RefreshCw className="mr-2 h-4 w-4" /> Sync
+          <TabsList className="grid w-full grid-cols-5 h-12 bg-gray-100 p-1">
+            <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <RefreshCw className="mr-1 h-4 w-4" /> Sync
             </TabsTrigger>
-            <TabsTrigger value="movements" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
-              <ArrowRightLeft className="mr-2 h-4 w-4" /> Coach Updates
+            <TabsTrigger value="intel" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <Brain className="mr-1 h-4 w-4" /> Intel
             </TabsTrigger>
-            <TabsTrigger value="upload" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
-              <Database className="mr-2 h-4 w-4" /> Data
+            <TabsTrigger value="movements" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <ArrowRightLeft className="mr-1 h-4 w-4" /> Coaches
             </TabsTrigger>
-            <TabsTrigger value="ai" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
-              <Bot className="mr-2 h-4 w-4" /> AI Agent
+            <TabsTrigger value="upload" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <Database className="mr-1 h-4 w-4" /> Data
+            </TabsTrigger>
+            <TabsTrigger value="ai" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <Bot className="mr-1 h-4 w-4" /> AI Agent
             </TabsTrigger>
           </TabsList>
 
@@ -263,6 +268,10 @@ export default function Admin() {
                <SyncStat label="Changes Detected" value="12" />
                <SyncStat label="Active Scrapers" value="Idle" />
             </div>
+          </TabsContent>
+
+          <TabsContent value="intel" className="mt-6">
+            <IntelDashboard />
           </TabsContent>
 
           <TabsContent value="movements" className="mt-6">
