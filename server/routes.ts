@@ -3455,14 +3455,28 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
   // Upsert school (create or update)
   app.post('/api/admin/upsert-school', requireAdmin, async (req, res) => {
     try {
-      let schoolData = { ...req.body };
+      const rawData = req.body;
       
-      // Clean the school name before saving
-      if (schoolData.name) {
-        schoolData.name = cleanSchoolName(schoolData.name);
-      }
+      // Map Green Book fields to database fields
+      // Green Book uses "levelOfPlay" but database uses "division"
+      const schoolData = {
+        name: rawData.name ? cleanSchoolName(rawData.name) : null,
+        nickname: rawData.nickname || null,
+        conference: rawData.conference || null,
+        division: rawData.levelOfPlay || rawData.level || rawData.division || 'Unknown',
+        colors: rawData.colors || null,
+        stadium: rawData.stadiumName || rawData.stadium || null,
+        capacity: rawData.capacity || null,
+        address: rawData.address || null,
+        website: rawData.website || null,
+        twitter: rawData.twitter || null,
+        instagram: rawData.instagram || null,
+        facebook: rawData.facebook || null,
+        gameDayPhone: rawData.gameDayPhone || null,
+        officePhone: rawData.officePhone || null,
+      };
       
-      console.log('[UPSERT SCHOOL] Saving:', schoolData.name);
+      console.log('[UPSERT SCHOOL] Saving:', schoolData.name, 'division:', schoolData.division);
       const result = await storage.upsertSchool(schoolData);
       console.log('[UPSERT SCHOOL] Result:', result.isNew ? 'NEW' : 'UPDATED', result.name);
       
