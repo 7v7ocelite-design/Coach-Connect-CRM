@@ -3459,8 +3459,12 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       
       // Map Green Book fields to database fields
       // Green Book uses "levelOfPlay" but database uses "division"
+      if (!rawData.name) {
+        return res.status(400).json({ error: 'School name is required' });
+      }
+      
       const schoolData = {
-        name: rawData.name ? cleanSchoolName(rawData.name) : null,
+        name: cleanSchoolName(rawData.name),
         nickname: rawData.nickname || null,
         conference: rawData.conference || null,
         division: rawData.levelOfPlay || rawData.level || rawData.division || 'Unknown',

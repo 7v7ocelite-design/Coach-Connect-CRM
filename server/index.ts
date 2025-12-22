@@ -145,8 +145,22 @@ async function initStripe() {
 }
 
 (async () => {
-  await initStripe();
-  await seedCoachesIfEmpty();
+  // Add immediate health check endpoint FIRST (before any expensive operations)
+  // This ensures deployments can pass health checks quickly
+  app.get('/health', (_req, res) => {
+    res.status(200).send('OK');
+  });
+  
+  // Also respond to root with a quick health check for deployment systems
+  app.get('/', (req, res, next) => {
+    // If it's a health check (no accept header for HTML), respond immediately
+    const acceptHeader = req.headers.accept || '';
+    if (!acceptHeader.includes('text/html')) {
+      return res.status(200).send('OK');
+    }
+    // Otherwise, let it fall through to the static file serving
+    next();
+  });
 
   // Main Stripe webhook endpoint
   app.post(
@@ -285,9 +299,19 @@ async function initStripe() {
       host: "0.0.0.0",
       reusePort: true,
     },
-    () => {
+    async () => {
       log(`serving on port ${port}`);
       console.log(`[startup] Server successfully listening on 0.0.0.0:${port}`);
+      
+      // Run expensive initialization AFTER server is listening
+      // This allows health checks to pass immediately
+      try {
+        await initStripe();
+        await seedCoachesIfEmpty();
+        console.log(`[startup] Initialization complete`);
+      } catch (error) {
+        console.error('[startup] Initialization error:', error);
+      }
     },
   );
 })();
