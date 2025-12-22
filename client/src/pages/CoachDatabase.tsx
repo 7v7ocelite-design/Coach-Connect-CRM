@@ -44,6 +44,7 @@ import { type Coach } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
 import RosterAnalysisModal from "@/components/RosterAnalysisModal";
 import UpgradeModal from "@/components/UpgradeModal";
+import SchoolProfileModal from "@/components/SchoolProfileModal";
 import { useToast } from "@/hooks/use-toast";
 
 const FREE_SAVE_LIMIT = 3;
@@ -56,6 +57,7 @@ export default function CoachDatabase() {
   const [editCoach, setEditCoach] = useState<Coach | null>(null);
   const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -359,6 +361,7 @@ export default function CoachDatabase() {
                 onUnsave={() => unsaveMutation.mutate(coach.id)}
                 onShowUpgradeModal={() => setShowUpgradeModal(true)}
                 savedCount={savedCoachIds.size}
+                onSelectSchool={setSelectedSchool}
               />
             ))}
           </div>
@@ -434,6 +437,17 @@ export default function CoachDatabase() {
       {/* Upgrade Modal */}
       <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal} />
       
+      {/* School Profile Modal */}
+      <SchoolProfileModal
+        schoolName={selectedSchool || ''}
+        isOpen={!!selectedSchool}
+        onClose={() => setSelectedSchool(null)}
+        onFilterBySchool={(name) => {
+          setSearchTerm(name);
+          setSelectedSchool(null);
+        }}
+      />
+      
       <ChatWidget />
     </Layout>
   );
@@ -463,6 +477,7 @@ function CoachCard({
   onUnsave,
   onShowUpgradeModal,
   savedCount,
+  onSelectSchool,
 }: any) {
   const [expanded, setExpanded] = useState(false);
 
@@ -532,7 +547,16 @@ function CoachCard({
               
               {/* School + Division Badge */}
               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <span className="text-sm font-medium text-gray-600 truncate">
+                <span 
+                  className="text-sm font-medium text-primary hover:underline cursor-pointer truncate"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (coach.schoolName && onSelectSchool) {
+                      onSelectSchool(coach.schoolName);
+                    }
+                  }}
+                  data-testid={`link-school-${coach.id}`}
+                >
                   {coach.schoolName || "Unknown School"}
                 </span>
                 {coach.divisionLevel && (
