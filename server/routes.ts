@@ -2706,18 +2706,26 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       // ========== PARSE TEAM INFO ==========
       const teamInfo: any = {};
       
-      // Extract Organization/School Name
-      const orgMatch = text.match(/Organization\s*\n?\s*([A-Z][A-Z\s&.'()\-]+(?:UNIV\.?|UNIVERSITY|COLLEGE|STATE|TECH|ACADEMY)?\.?)/i);
+      // Extract Organization/School Name - MUST stop at "Nickname" or newline
+      const orgMatch = text.match(/Organization\s*\n?\s*([^\n]+?)(?=\s*Nickname|\n|$)/i);
       if (orgMatch) {
         teamInfo.name = orgMatch[1].trim();
       }
       
-      // Extract fields using patterns
+      // Fallback: look for school name ending with UNIV., UNIVERSITY, COLLEGE, etc.
+      if (!teamInfo.name) {
+        const altMatch = text.match(/^([A-Z][A-Z\s&.'()\-]*(?:UNIV\.?|UNIVERSITY|COLLEGE|STATE|TECH))(?=\s|$|\n)/im);
+        if (altMatch) {
+          teamInfo.name = altMatch[1].trim();
+        }
+      }
+      
+      // Extract fields using patterns - each stops at the next field label
       const patterns: { key: string; pattern: RegExp }[] = [
-        { key: 'nickname', pattern: /Nickname\s*\n?\s*([A-Za-z\s]+?)(?=\n|Level|Conference|Colors|$)/i },
-        { key: 'levelOfPlay', pattern: /Level\s*Of\s*Play\s*\n?\s*([A-Za-z\s\-I0-9]+?)(?=\n|Conference|Colors|$)/i },
-        { key: 'conference', pattern: /Conference\s*\n?\s*([A-Za-z\s\-&0-9]+?)(?=\n|Colors|Address|$)/i },
-        { key: 'colors', pattern: /Colors\s*\n?\s*([A-Za-z,\s]+?)(?=\n|Address|Web|$)/i },
+        { key: 'nickname', pattern: /Nickname\s*\n?\s*([^\n]+?)(?=\s*Level\s*Of\s*Play|\n|$)/i },
+        { key: 'levelOfPlay', pattern: /Level\s*Of\s*Play\s*\n?\s*([^\n]+?)(?=\s*Conference|\n|$)/i },
+        { key: 'conference', pattern: /Conference\s*\n?\s*([^\n]+?)(?=\s*Colors|\n|$)/i },
+        { key: 'colors', pattern: /Colors\s*\n?\s*([^\n]+?)(?=\s*Address|\n|$)/i },
         { key: 'website', pattern: /Web\s*Site\s*\n?\s*(https?:\/\/[^\s\n]+)/i },
         { key: 'facebook', pattern: /Facebook\s*\n?\s*([A-Za-z0-9_\/]+?)(?=\n|X\s*\n|Twitter|Instagram|Game|$)/i },
         { key: 'twitter', pattern: /(?:^X|\nX)\s*\n?\s*([A-Za-z0-9_]+?)(?=\n|Instagram|Game|FB Office|$)/im },
@@ -2735,6 +2743,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
           teamInfo[key] = match[1].trim();
         }
       }
+      
+      console.log('[GREENBOOK PARSE] Extracted teamInfo.name:', teamInfo.name);
       
       // Extract multi-line address
       const addressMatch = text.match(/Address\s*\n?([\s\S]*?)(?=Web\s*Site|Facebook|Game|$)/i);
@@ -3019,14 +3029,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Upsert school (create or update)
   app.post('/api/admin/upsert-school', requireAdmin, async (req, res) => {
     try {
+      console.log('[UPSERT SCHOOL] Request body:', JSON.stringify(req.body, null, 2));
       const result = await storage.upsertSchool(req.body);
+      console.log('[UPSERT SCHOOL] Result:', result.isNew ? 'NEW' : 'UPDATED', result.school?.name);
       res.json({ 
         success: true, 
         school: result,
         message: result.isNew ? 'School created' : 'School updated'
       });
     } catch (error: any) {
-      console.error("Upsert school error:", error);
+      console.error("[UPSERT SCHOOL] Error:", error);
       res.status(500).json({ error: error.message });
     }
   });

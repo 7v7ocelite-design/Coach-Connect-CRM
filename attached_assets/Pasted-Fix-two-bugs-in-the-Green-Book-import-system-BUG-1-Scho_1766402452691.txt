@@ -1,0 +1,68 @@
+Fix two bugs in the Green Book import system:
+
+**BUG 1: School name extraction includes extra text**
+
+The parser is extracting the school name incorrectly. Looking at the coach card, it shows:
+"ABILENE CHRISTIAN UNIV. Nickname Wildcats Level Of Play N..."
+
+But it should only be:
+"ABILENE CHRISTIAN UNIV."
+
+In /api/admin/parse-greenbook-text, fix the Organization/school name extraction:
+
+// The school name ends at "Nickname" or the first newline
+const orgMatch = text.match(/Organization\s*\n?\s*([A-Z][A-Z\s&.'()\-]+?)(?=\s*Nickname|\s*\n|$)/i);
+if (orgMatch) {
+  teamInfo.name = orgMatch[1].trim();
+}
+
+// Also try alternative pattern if Organization keyword not found
+if (!teamInfo.name) {
+  // Look for school name pattern (ends with UNIV., UNIVERSITY, COLLEGE, STATE, etc.)
+  const altMatch = text.match(/^([A-Z][A-Z\s&.'()\-]*(?:UNIV\.?|UNIVERSITY|COLLEGE|STATE|TECH))(?=\s|$|\n)/im);
+  if (altMatch) {
+    teamInfo.name = altMatch[1].trim();
+  }
+}
+
+**BUG 2: School not being saved to database**
+
+When "Import to Staging" is clicked, the school should be upserted. Check that:
+
+1. In CoachImporter.tsx, the importToStaging function calls /api/admin/upsert-school with the teamInfo
+2. The teamInfo.name being sent is the CLEAN school name (not the polluted one)
+3. The API route /api/admin/upsert-school actually saves to the database
+
+Debug by adding console.log in the upsert-school route:
+console.log('Upserting school:', req.body);
+
+Also make sure the teamInfo state stores the clean parsed data, not raw text.
+
+**BUG 3: Coaches storing wrong school name**
+
+When contacts are parsed, they should use teamInfo.name (the clean school name), not anything else.
+
+In the parser, after extracting teamInfo.name correctly, make sure each contact gets:
+schoolName: teamInfo.name  // This should be just "ABILENE CHRISTIAN UNIV."
+
+**Fix the teamInfo parsing to stop at field boundaries:**
+
+Replace the team info extraction section with cleaner regex that stops at field labels:
+
+const teamPatterns = [
+  { key: 'name', pattern: /Organization\s*\n?\s*([^\n]+?)(?=\s*Nickname|\n|$)/i },
+  { key: 'nickname', pattern: /Nickname\s*\n?\s*([^\n]+?)(?=\s*Level|\n|$)/i },
+  { key: 'levelOfPlay', pattern: /Level\s*Of\s*Play\s*\n?\s*([^\n]+?)(?=\s*Conference|\n|$)/i },
+  { key: 'conference', pattern: /Conference\s*\n?\s*([^\n]+?)(?=\s*Colors|\n|$)/i },
+  { key: 'colors', pattern: /Colors\s*\n?\s*([^\n]+?)(?=\s*Address|\n|$)/i },
+  // ... etc
+];
+
+for (const { key, pattern } of teamPatterns) {
+  const match = text.match(pattern);
+  if (match && match[1]) {
+    teamInfo[key] = match[1].trim();
+  }
+}
+
+The key fix is making each pattern STOP at the next field label (Nickname, Level, Conference, etc.) rather than capturing everything.
