@@ -1,0 +1,122 @@
+Add these storage methods to server/storage.ts for coach movements and notifications:
+
+// ============= COACH MOVEMENTS =============
+
+async recordCoachMovement(data: InsertCoachMovement) {
+  const [movement] = await this.db.insert(coachMovements).values(data).returning();
+  return movement;
+}
+
+async getRecentMovements(limit: number = 20) {
+  return await this.db
+    .select()
+    .from(coachMovements)
+    .orderBy(desc(coachMovements.movementDate))
+    .limit(limit);
+}
+
+async getMovementsByCoach(coachId: string) {
+  return await this.db
+    .select()
+    .from(coachMovements)
+    .where(eq(coachMovements.coachId, coachId))
+    .orderBy(desc(coachMovements.movementDate));
+}
+
+async getMovementsBySchool(schoolName: string) {
+  return await this.db
+    .select()
+    .from(coachMovements)
+    .where(
+      or(
+        eq(coachMovements.fromSchool, schoolName),
+        eq(coachMovements.toSchool, schoolName)
+      )
+    )
+    .orderBy(desc(coachMovements.movementDate));
+}
+
+// ============= USER NOTIFICATIONS =============
+
+async createNotification(data: InsertUserNotification) {
+  const [notification] = await this.db.insert(userNotifications).values(data).returning();
+  return notification;
+}
+
+async getUserNotifications(userId: string, unreadOnly: boolean = false) {
+  if (unreadOnly) {
+    return await this.db
+      .select()
+      .from(userNotifications)
+      .where(
+        and(
+          eq(userNotifications.userId, userId),
+          eq(userNotifications.isRead, false)
+        )
+      )
+      .orderBy(desc(userNotifications.createdAt))
+      .limit(50);
+  }
+  
+  return await this.db
+    .select()
+    .from(userNotifications)
+    .where(eq(userNotifications.userId, userId))
+    .orderBy(desc(userNotifications.createdAt))
+    .limit(50);
+}
+
+async markNotificationRead(notificationId: string) {
+  await this.db
+    .update(userNotifications)
+    .set({ isRead: true })
+    .where(eq(userNotifications.id, notificationId));
+}
+
+async markAllNotificationsRead(userId: string) {
+  await this.db
+    .update(userNotifications)
+    .set({ isRead: true })
+    .where(eq(userNotifications.userId, userId));
+}
+
+async getUnreadNotificationCount(userId: string) {
+  const [result] = await this.db
+    .select({ count: count() })
+    .from(userNotifications)
+    .where(
+      and(
+        eq(userNotifications.userId, userId),
+        eq(userNotifications.isRead, false)
+      )
+    );
+  return result?.count || 0;
+}
+
+// ============= NOTIFY USERS WHEN SAVED COACH MOVES =============
+
+async notifyUsersOfCoachMovement(coachId: string, movement: CoachMovement) {
+  // Find all users who saved this coach
+  const savedByUsers = await this.db
+    .select({ userId: savedCoaches.userId })
+    .from(savedCoaches)
+    .where(eq(savedCoaches.coachId, coachId));
+  
+  // Create notification for each user
+  for (const { userId } of savedByUsers) {
+    await this.createNotification({
+      userId,
+      type: 'coach_movement',
+      title: `${movement.coachName} has moved!`,
+      message: `${movement.coachName} moved from ${movement.fromSchool || 'Unknown'} to ${movement.toSchool || 'Unknown'}`,
+      relatedCoachId: coachId,
+      relatedMovementId: movement.id,
+    });
+  }
+  
+  return savedByUsers.length;
+}
+
+Make sure to add these imports at the top of the file if not already present:
+- import { eq, desc, and, or, count } from 'drizzle-orm';
+- import { coachMovements, userNotifications, InsertCoachMovement, InsertUserNotification, CoachMovement } from '@shared/schema';

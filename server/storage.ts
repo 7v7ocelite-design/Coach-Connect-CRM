@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, ilike, or, desc, sql } from "drizzle-orm";
+import { eq, ilike, or, desc, sql, and, count } from "drizzle-orm";
 import pg from "pg";
 import { 
   coaches, 
@@ -13,6 +13,7 @@ import {
   schools,
   staffContacts,
   coachMovements,
+  userNotifications,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -33,9 +34,10 @@ import {
   type StaffContact,
   type InsertStaffContact,
   type CoachMovement,
-  type InsertCoachMovement
+  type InsertCoachMovement,
+  type UserNotification,
+  type InsertUserNotification
 } from "@shared/schema";
-import { and } from "drizzle-orm";
 
 const { Pool } = pg;
 
@@ -749,7 +751,7 @@ export class DatabaseStorage implements IStorage {
         const positionChanged = existingCoach.positionTitle !== positionTitle;
         
         if (schoolChanged || positionChanged) {
-          await this.recordCoachMovement({
+          const movement = await this.recordCoachMovement({
             coachId: existingCoach.id,
             coachName: `${existingCoach.firstName} ${existingCoach.lastName}`,
             fromSchool: existingCoach.schoolName,
@@ -759,6 +761,7 @@ export class DatabaseStorage implements IStorage {
             movementType: schoolChanged ? 'transfer' : 'promotion',
             source: 'greenbook',
           });
+          await this.notifyUsersOfCoachMovement(existingCoach.id, movement);
           results.movements++;
         }
         
@@ -787,6 +790,94 @@ export class DatabaseStorage implements IStorage {
     }
     
     return results;
+  }
+
+  async getMovementsBySchool(schoolName: string): Promise<CoachMovement[]> {
+    return await this.db
+      .select()
+      .from(coachMovements)
+      .where(
+        or(
+          eq(coachMovements.fromSchool, schoolName),
+          eq(coachMovements.toSchool, schoolName)
+        )
+      )
+      .orderBy(desc(coachMovements.movementDate));
+  }
+
+  async createNotification(data: InsertUserNotification): Promise<UserNotification> {
+    const [notification] = await this.db.insert(userNotifications).values(data).returning();
+    return notification;
+  }
+
+  async getUserNotifications(userId: string, unreadOnly: boolean = false): Promise<UserNotification[]> {
+    if (unreadOnly) {
+      return await this.db
+        .select()
+        .from(userNotifications)
+        .where(
+          and(
+            eq(userNotifications.userId, userId),
+            eq(userNotifications.isRead, false)
+          )
+        )
+        .orderBy(desc(userNotifications.createdAt))
+        .limit(50);
+    }
+    
+    return await this.db
+      .select()
+      .from(userNotifications)
+      .where(eq(userNotifications.userId, userId))
+      .orderBy(desc(userNotifications.createdAt))
+      .limit(50);
+  }
+
+  async markNotificationRead(notificationId: string): Promise<void> {
+    await this.db
+      .update(userNotifications)
+      .set({ isRead: true })
+      .where(eq(userNotifications.id, notificationId));
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    await this.db
+      .update(userNotifications)
+      .set({ isRead: true })
+      .where(eq(userNotifications.userId, userId));
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const [result] = await this.db
+      .select({ count: count() })
+      .from(userNotifications)
+      .where(
+        and(
+          eq(userNotifications.userId, userId),
+          eq(userNotifications.isRead, false)
+        )
+      );
+    return result?.count || 0;
+  }
+
+  async notifyUsersOfCoachMovement(coachId: string, movement: CoachMovement): Promise<number> {
+    const savedByUsers = await this.db
+      .select({ userId: savedCoaches.userId })
+      .from(savedCoaches)
+      .where(eq(savedCoaches.coachId, coachId));
+    
+    for (const { userId } of savedByUsers) {
+      await this.createNotification({
+        userId,
+        type: 'coach_movement',
+        title: `${movement.coachName} has moved!`,
+        message: `${movement.coachName} moved from ${movement.fromSchool || 'Unknown'} to ${movement.toSchool || 'Unknown'}`,
+        relatedCoachId: coachId,
+        relatedMovementId: movement.id,
+      });
+    }
+    
+    return savedByUsers.length;
   }
 }
 
