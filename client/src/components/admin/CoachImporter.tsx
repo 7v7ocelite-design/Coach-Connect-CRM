@@ -380,6 +380,7 @@ export default function CoachImporter() {
                     <th className="p-2 text-left">Title</th>
                     <th className="p-2 text-left">Email</th>
                     <th className="p-2 text-left">Phone</th>
+                    <th className="p-2 text-left">Twitter</th>
                     <th className="p-2 text-left w-20">Status</th>
                   </tr>
                 </thead>
@@ -401,6 +402,11 @@ export default function CoachImporter() {
                       <td className="p-2">{contact.title || '-'}</td>
                       <td className="p-2 text-xs">{contact.email || '-'}</td>
                       <td className="p-2 text-xs">{contact.phone || '-'}</td>
+                      <td className="p-2 text-xs">
+                        {contact.twitter ? (
+                          <span className="text-blue-600">@{contact.twitter}</span>
+                        ) : '-'}
+                      </td>
                       <td className="p-2">
                         <Badge 
                           variant={contact.isNew ? "default" : "secondary"}

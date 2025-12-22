@@ -1,0 +1,67 @@
+Fix the Green Book parser to extract Twitter handles (labeled as "X" in Green Book).
+
+**The Green Book column format is:**
+Title | Name | Assignments | EMail | Phone | Cell | X
+
+Where "X" is the Twitter handle column.
+
+**Example mashed contact data:**
+"Athletic DirectorZack Lassiterathletics@acu.edu325-674-2873ZackLassiter"
+
+Breaks down as:
+- Title: Athletic Director
+- Name: Zack Lassiter  
+- Email: athletics@acu.edu
+- Phone: 325-674-2873
+- Twitter/X: ZackLassiter
+
+**Update the parser in /api/admin/parse-greenbook-text:**
+
+After extracting the phone number, the Twitter handle is whatever text remains before the next contact's title. Update the extraction logic:
+
+// After extracting phone, get remaining text for Twitter
+const phoneMatch = after.match(/(\d{3}[-.]?\d{3}[-.]?\d{4})/);
+const phone = phoneMatch ? phoneMatch[1] : null;
+
+// Twitter comes after phone (or directly after email if no phone)
+let twitter = null;
+if (phoneMatch) {
+  // Get text after the phone number
+  const afterPhone = after.substring(after.indexOf(phoneMatch[1]) + phoneMatch[1].length);
+  // Twitter handle: starts with letter, alphanumeric + underscore, 3-20 chars
+  // Ends before next title keyword
+  const twitterMatch = afterPhone.match(/^[\s]*([A-Za-z][A-Za-z0-9_]{2,19})(?=\s*$|\s*[A-Z])/);
+  if (twitterMatch) {
+    twitter = twitterMatch[1];
+  }
+} else {
+  // No phone - Twitter might be right after email
+  const twitterMatch = after.match(/^[\s]*([A-Za-z][A-Za-z0-9_]{2,19})(?=\s*$|\s*[A-Z])/);
+  if (twitterMatch) {
+    twitter = twitterMatch[1];
+  }
+}
+
+// Filter out false positives (common words that aren't Twitter handles)
+const notTwitter = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'Equipment', 'SID', 'Academic', 'Sports', 'Recruiting', 'Strength', 'Video', 'Admin', 'Trainer', 'Coordinator', 'Medicine', 'Advisor', 'Manager', 'None', 'Yes', 'No'];
+if (twitter && notTwitter.some(word => twitter.toLowerCase() === word.toLowerCase())) {
+  twitter = null;
+}
+
+**Also update CoachImporter.tsx preview table to show Twitter column:**
+
+Add to table header:
+<th className="px-4 py-2 text-left text-sm font-medium">Twitter</th>
+
+Add to each row:
+<td className="px-4 py-2 text-sm">
+  {contact.twitter ? (
+    <span className="text-blue-600">@{contact.twitter}</span>
+  ) : '-'}
+</td>
+
+**Also ensure the twitter field is saved when syncing to coaches:**
+
+In the syncStaffToCoaches storage method, make sure twitter is included when inserting/updating coaches:
+- When updating: twitter: staff.twitter || existingCoach.twitter
+- When inserting: twitter: staff.twitter

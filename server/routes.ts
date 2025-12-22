@@ -2804,9 +2804,31 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
           const phoneMatch = after.match(/(\d{3}[-.]?\d{3}[-.]?\d{4})/);
           const phone = phoneMatch ? phoneMatch[1] : null;
           
-          // Extract Twitter (word at end, no special chars)
-          const twitterMatch = after.match(/([A-Za-z][A-Za-z0-9_]{2,15})(?:\s|$|[A-Z])/);
-          const twitter = twitterMatch ? twitterMatch[1] : null;
+          // Extract Twitter (comes after phone in mashed text)
+          // Format: "email325-674-2873ZackLassiter" -> Twitter is "ZackLassiter"
+          let twitter: string | null = null;
+          const notTwitter = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'Equipment', 'SID', 'Academic', 'Sports', 'Recruiting', 'Strength', 'Video', 'Admin', 'Trainer', 'Coordinator', 'Medicine', 'Advisor', 'Manager', 'None', 'Yes', 'No', 'Offensive', 'Defensive', 'Special', 'Teams'];
+          
+          if (phoneMatch) {
+            // Get text after the phone number
+            const afterPhone = after.substring(after.indexOf(phoneMatch[1]) + phoneMatch[1].length);
+            // Twitter handle: starts with letter, alphanumeric + underscore, 3-20 chars
+            const twitterMatch = afterPhone.match(/^[\s]*([A-Za-z][A-Za-z0-9_]{2,19})(?=\s*$|\s*[A-Z]|$)/);
+            if (twitterMatch) {
+              twitter = twitterMatch[1];
+            }
+          } else {
+            // No phone - Twitter might be right after email
+            const twitterMatch = after.match(/^[\s]*([A-Za-z][A-Za-z0-9_]{2,19})(?=\s*$|\s*[A-Z]|$)/);
+            if (twitterMatch) {
+              twitter = twitterMatch[1];
+            }
+          }
+          
+          // Filter out false positives (common words that aren't Twitter handles)
+          if (twitter && notTwitter.some(word => twitter!.toLowerCase() === word.toLowerCase())) {
+            twitter = null;
+          }
           
           // Extract assignments (abbreviations like OC, WR, DC, ST)
           const assignMatch = before.match(/([A-Z]{1,4}(?:,\s*[A-Z]{1,4})*)\s*$/);
