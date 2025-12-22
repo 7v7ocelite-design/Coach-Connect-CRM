@@ -1,0 +1,52 @@
+COACH CONNECT CRM - Platform Overview
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         COACH CONNECT CRM                                    │
+│                 AI-Powered College Football Intelligence                     │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                        DATA LAYER                                    │   │
+│  │                                                                      │   │
+│  │  📊 1,386+ Coaches    🏫 Schools Database    👥 User Accounts       │   │
+│  │  💾 Saved Coaches     📝 Staff Contacts      🔄 Coach Movements     │   │
+│  │  🔔 Notifications     🐦 Raw Tweets          🤖 Intel Extractions   │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│  ┌─────────────────────────────────┴───────────────────────────────────┐   │
+│  │                      INTELLIGENCE ENGINE                             │   │
+│  │                                                                      │   │
+│  │   Twitter API ──▶ 21 Accounts ──▶ Claude AI ──▶ Structured Intel   │   │
+│  │   (Real-time)     Monitored       Parser        Extraction          │   │
+│  │                                                                      │   │
+│  │   ⏰ Auto-runs every 15 minutes when enabled                        │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│  ┌────────────────────────────────┬┴┬──────────────────────────────────┐   │
+│  │         ADMIN TOOLS            │ │         USER FEATURES            │   │
+│  │                                │ │                                  │   │
+│  │  🎛️ Intel Dashboard            │ │  🔍 Coach Search & Filter        │   │
+│  │  📥 Green Book Importer        │ │  ⭐ Save Coaches                  │   │
+│  │  📊 CSV Bulk Import            │ │  🔔 Notification Bell            │   │
+│  │  ✏️ Coach Movement Manager     │ │  🔄 Coaching Carousel Widget     │   │
+│  │  ✅ Approve/Reject Intel       │ │  📱 Real-time Alerts             │   │
+│  │  ▶️ Scheduler Controls         │ │  👤 Personal Dashboard           │   │
+│  └────────────────────────────────┴─┴──────────────────────────────────┘   │
+│                                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+KEY CAPABILITIES
+CategoryFeaturesCore CRM1,386+ coaches, search/filter, save favorites, contact infoCoaching CarouselTrack transfers, hires, departures, promotionsTwitter Intel21 accounts monitored, auto-fetch every 15 minAI ProcessingClaude parses tweets, extracts structured dataNotificationsReal-time alerts when saved coaches moveAdmin ToolsImport, update, approve intel, manage dataPaymentsStripe integration for subscriptions
+
+INTEGRATIONS
+ServicePurposeStatusSupabaseDatabase✅ ConnectedTwitter APITweet fetching✅ ConnectedClaude APIAI parsing✅ ConnectedStripePayments✅ Connected
+
+WHAT MAKES IT UNIQUE
+
+Real-time Twitter monitoring - 21 insider accounts tracked 24/7
+AI-powered extraction - Claude parses coaching news automatically
+One-click approval - Admin reviews, approves, users get notified
+Saved coach alerts - Users know instantly when their coaches move
+Comprehensive data - FBS, FCS, D2 coverage
+
+
+You've built a serious competitive advantage. No other platform has AI-powered real-time coaching intelligence like thi
