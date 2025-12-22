@@ -2727,164 +2727,371 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(400).json({ error: 'text is required' });
       }
 
-      // ========== PARSE TEAM INFO ==========
+      // ========== NEW LINE-BASED PARSING ==========
+      // Green Book format has labels on one line, values on the next line
+      const lines = text.split('\n').map((l: string) => l.trim());
       const teamInfo: any = {};
       
-      // Extract Organization/School Name - MUST stop at "Nickname" or newline
-      const orgMatch = text.match(/Organization\s*\n?\s*([^\n]+?)(?=\s*Nickname|\n|$)/i);
-      if (orgMatch) {
-        // Clean immediately - remove any polluted text
-        teamInfo.name = cleanSchoolName(orgMatch[1].trim());
-      }
-      
-      // Fallback: look for school name ending with UNIV., UNIVERSITY, COLLEGE, etc.
-      if (!teamInfo.name) {
-        const altMatch = text.match(/^([A-Z][A-Z\s&.'()\-]*(?:UNIV\.?|UNIVERSITY|COLLEGE|STATE|TECH))(?=\s|$|\n)/im);
-        if (altMatch) {
-          teamInfo.name = cleanSchoolName(altMatch[1].trim());
-        }
-      }
-      
-      // Extract fields using patterns - each stops at the next field label
-      const patterns: { key: string; pattern: RegExp }[] = [
-        { key: 'nickname', pattern: /Nickname\s*\n?\s*([^\n]+?)(?=\s*Level\s*Of\s*Play|\n|$)/i },
-        { key: 'levelOfPlay', pattern: /Level\s*Of\s*Play\s*\n?\s*([^\n]+?)(?=\s*Conference|\n|$)/i },
-        { key: 'conference', pattern: /Conference\s*\n?\s*([^\n]+?)(?=\s*Colors|\n|$)/i },
-        { key: 'colors', pattern: /Colors\s*\n?\s*([^\n]+?)(?=\s*Address|\n|$)/i },
-        { key: 'website', pattern: /Web\s*Site\s*\n?\s*(https?:\/\/[^\s\n]+)/i },
-        { key: 'facebook', pattern: /Facebook\s*\n?\s*([A-Za-z0-9_\/]+?)(?=\n|X\s*\n|Twitter|Instagram|Game|$)/i },
-        { key: 'twitter', pattern: /(?:^X|\nX)\s*\n?\s*([A-Za-z0-9_]+?)(?=\n|Instagram|Game|FB Office|$)/im },
-        { key: 'instagram', pattern: /Instagram\s*\n?\s*([A-Za-z0-9_]+?)(?=\n|Game|FB Office|Stadium|$)/i },
-        { key: 'gameDayPhone', pattern: /Game\s*Day\s*Phone\s*\n?\s*([\d\-().\s]+?)(?=\n|FB Office|Stadium|$)/i },
-        { key: 'officePhone', pattern: /FB\s*Office\s*Phone\s*\n?\s*([\d\-().\s]+?)(?=\n|Stadium|$)/i },
-        { key: 'stadiumName', pattern: /Stadium\s*\n?Stadium\s*\n?\s*([A-Za-z0-9\s\.]+?)(?=\n|Field|Capacity|Press|$)/i },
-        { key: 'fieldSurface', pattern: /Field\s*Surface\s*\n?\s*([A-Za-z0-9\s]+?)(?=\n|Capacity|Press|$)/i },
-        { key: 'capacity', pattern: /Capacity[^\d]*([\d,]+)/i },
+      // Define label mappings with multiple variants (case-insensitive, handles punctuation)
+      const labelVariants: { patterns: RegExp[], key: string }[] = [
+        { patterns: [/^organization:?$/i, /^school:?$/i, /^institution:?$/i], key: 'name' },
+        { patterns: [/^nickname:?$/i, /^mascot:?$/i], key: 'nickname' },
+        { patterns: [/^level\s*of\s*play:?$/i, /^level:?$/i, /^division:?$/i], key: 'levelOfPlay' },
+        { patterns: [/^conference:?$/i, /^conf:?$/i], key: 'conference' },
+        { patterns: [/^colors?:?$/i, /^school\s*colors?:?$/i], key: 'colors' },
+        { patterns: [/^web\s*site:?$/i, /^website:?$/i, /^url:?$/i], key: 'website' },
+        { patterns: [/^facebook:?$/i, /^fb:?$/i], key: 'facebook' },
+        { patterns: [/^x:?$/i, /^twitter:?$/i], key: 'twitter' },
+        { patterns: [/^instagram:?$/i, /^ig:?$/i, /^insta:?$/i], key: 'instagram' },
+        { patterns: [/^game\s*day\s*phone:?$/i, /^game\s*phone:?$/i], key: 'gameDayPhone' },
+        { patterns: [/^fb\s*office\s*phone:?$/i, /^office\s*phone:?$/i, /^phone:?$/i], key: 'officePhone' },
+        { patterns: [/^stadium:?$/i, /^venue:?$/i], key: 'stadiumName' },
+        { patterns: [/^field\s*surface:?$/i, /^surface:?$/i, /^turf:?$/i], key: 'fieldSurface' },
+        { patterns: [/^capacity:?$/i, /^seats:?$/i], key: 'capacity' },
       ];
       
-      for (const { key, pattern } of patterns) {
-        const match = text.match(pattern);
-        if (match && match[1]) {
-          teamInfo[key] = match[1].trim();
+      // Helper to check if a line matches any label pattern
+      const matchesAnyLabel = (line: string): boolean => {
+        return labelVariants.some(lv => lv.patterns.some(p => p.test(line)));
+      };
+      
+      // Parse line by line looking for labels
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        
+        // Check if this line matches any label pattern
+        for (const { patterns, key } of labelVariants) {
+          if (patterns.some(p => p.test(line))) {
+            // Value is on the next non-empty line
+            for (let j = i + 1; j < lines.length && j < i + 3; j++) {
+              const valueLine = lines[j];
+              // Skip if next line is also a label
+              if (valueLine && !matchesAnyLabel(valueLine)) {
+                if (key === 'name') {
+                  teamInfo[key] = cleanSchoolName(valueLine);
+                } else {
+                  teamInfo[key] = valueLine;
+                }
+                break;
+              }
+            }
+            break;
+          }
         }
       }
       
-      console.log('[GREENBOOK PARSE] Extracted teamInfo.name:', teamInfo.name);
-      
-      // Extract multi-line address
-      const addressMatch = text.match(/Address\s*\n?([\s\S]*?)(?=Web\s*Site|Facebook|Game|$)/i);
-      if (addressMatch) {
-        teamInfo.address = addressMatch[1]
-          .split('\n')
-          .map((l: string) => l.trim())
-          .filter((l: string) => l && !l.match(/^(Web|Facebook|X$|Instagram|Game|Stadium|Field|Capacity)/i))
-          .join('\n')
-          .trim();
+      // Fallback: If no organization found, look for school name pattern
+      if (!teamInfo.name) {
+        for (const line of lines) {
+          // Match school names like "ABILENE CHRISTIAN UNIV." or "ALABAMA STATE UNIVERSITY"
+          if (/^[A-Z][A-Z\s&.'()\-]*(UNIV\.?|UNIVERSITY|COLLEGE|STATE|TECH)\.?$/i.test(line)) {
+            teamInfo.name = cleanSchoolName(line);
+            break;
+          }
+        }
       }
+      
+      // Parse address - lines between "Address" and next label
+      const addressIdx = lines.findIndex((l: string) => /^address:?$/i.test(l));
+      if (addressIdx !== -1) {
+        const addressLines: string[] = [];
+        for (let i = addressIdx + 1; i < lines.length; i++) {
+          const line = lines[i];
+          // Stop at next label
+          if (matchesAnyLabel(line)) break;
+          if (line) addressLines.push(line);
+          if (addressLines.length >= 4) break; // Max 4 lines for address
+        }
+        teamInfo.address = addressLines.join('\n');
+      }
+      
+      console.log('[GREENBOOK PARSE] Extracted teamInfo:', JSON.stringify(teamInfo, null, 2));
 
       // ========== PARSE CONTACTS ==========
       const contacts: any[] = [];
       
-      // Find contacts section - stop at Schedule, Hot Prospects, Scout, or copyright
-      const contactsMatch = text.match(/Contacts[\s\S]*?(?=Schedule|Hot\s*Prospects|Scout|©|$)/i);
+      // Find the contacts section header
+      const contactsHeaderIdx = lines.findIndex((l: string) => 
+        l === 'Contacts' || l.toLowerCase() === 'contacts' ||
+        /^Title\s+Name\s+/i.test(l)
+      );
       
-      if (contactsMatch) {
-        let contactText = contactsMatch[0];
+      // Find where contacts end
+      const contactsEndPatterns = ['Schedule', 'Hot Prospects', 'Scout', '©', 'History'];
+      let contactsEndIdx = lines.length;
+      for (let i = contactsHeaderIdx + 1; i < lines.length; i++) {
+        if (contactsEndPatterns.some(p => lines[i].includes(p))) {
+          contactsEndIdx = i;
+          break;
+        }
+      }
+      
+      // Known coach/staff titles (longer first for better matching)
+      const knownTitles = [
+        'Deputy AD/FB COO', 'Recruiting (HS & Other)', 'Dir/FB Ops', 'Deputy AD', 'FB Admin Asst',
+        'Athletic Director', 'Head Coach', 'Athletic Trainer', 'Equipment Mgr', 'Academic Advisor',
+        'Sports Medicine', 'Strength Coach', 'Video Coordinator', 'Assistant Coach', 'Graduate Assistant',
+        'Offensive Coordinator', 'Defensive Coordinator', 'Special Teams Coordinator',
+        'Recruiting Coordinator', 'Director of Football Operations', 'Quality Control',
+        'SID', 'Recruiting', 'Director', 'Coordinator', 'Coach', 'Analyst', 'Intern'
+      ];
+      
+      if (contactsHeaderIdx !== -1) {
+        // Get lines that might be contact rows
+        const contactLines = lines.slice(contactsHeaderIdx + 1, contactsEndIdx);
         
-        // Remove headers
-        contactText = contactText.replace(/Contacts\s*/i, '');
-        contactText = contactText.replace(/Title\s*Name\s*Assignments?\s*E?Mail\s*Phone\s*Cell\s*X?\s*/gi, '');
-        
-        // Check if data is line-separated (clean format)
-        const lines = contactText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-        const hasCleanFormat = lines.some(line => line.includes('\t') || /\s{2,}/.test(line));
-        
-        if (hasCleanFormat && lines.length > 2) {
-          // Parse line by line
-          for (const line of lines) {
-            // Skip header-like lines
-            if (/^Title|^Name|^EMail|^Phone/i.test(line)) continue;
+        // Helper function to parse a single contact line
+        const parseContactLine = (line: string): any | null => {
+          // Skip header-like lines
+          if (/^Title\s+Name|^Name\s+Title|^Contacts$/i.test(line)) return null;
+          if (line.length < 5) return null;
+          
+          let title = 'Staff';
+          let name = '';
+          let assignments: string | null = null;
+          let email: string | null = null;
+          let phone: string | null = null;
+          let twitter: string | null = null;
+          
+          // Check if line is tabulated (has tabs or 2+ consecutive spaces)
+          const isTabulated = line.includes('\t') || /\s{2,}/.test(line);
+          
+          if (isTabulated) {
+            // Split by tabs or 2+ spaces
+            const parts = line.split(/\t+|\s{2,}/).map((p: string) => p.trim()).filter((p: string) => p);
+            if (parts.length < 2) return null;
             
-            // Split by tabs or multiple spaces
-            const parts = line.split(/\t+|\s{2,}/).map(p => p.trim()).filter(p => p);
+            // Find email column (anchor point)
+            const emailIdx = parts.findIndex((p: string) => p.includes('@'));
             
-            if (parts.length < 2) continue;
+            // POSITION-AGNOSTIC PARSING: 
+            // Green Book column order is: Title | Name | Assignments | EMail | Phone | Cell | X
+            // Always treat column 0 as Title, column 1 as Name, regardless of content
             
-            // Find the email column (contains @)
-            const emailIndex = parts.findIndex(p => p.includes('@'));
-            if (emailIndex === -1) continue;
-            
-            // Title is always first
-            const title = parts[0] || 'Staff';
-            
-            // Name is second (before assignments/email)
-            const name = parts[1] || '';
-            
-            // Assignments: if there's a column between name and email, that's assignments
-            let assignments: string | null = null;
-            if (emailIndex > 2) {
-              assignments = parts.slice(2, emailIndex).join(', ');
-            }
-            
-            const email = parts[emailIndex];
-            
-            // Phone is after email (10 digits)
-            let phone: string | null = null;
-            let twitter: string | null = null;
-            
-            for (let i = emailIndex + 1; i < parts.length; i++) {
-              const part = parts[i];
-              if (/\d{3}[-.]?\d{3}[-.]?\d{4}/.test(part)) {
-                phone = part.match(/\d{3}[-.]?\d{3}[-.]?\d{4}/)?.[0] || null;
-              } else if (/^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(part)) {
-                // Looks like a Twitter handle
-                const notTwitter = ['None', 'Yes', 'No', 'Cell'];
-                if (!notTwitter.includes(part)) {
-                  twitter = part;
+            if (emailIdx >= 0) {
+              email = parts[emailIdx];
+              
+              // Column 0 = Title (always)
+              title = parts[0] || 'Staff';
+              
+              // Column 1 = Name - but validate it doesn't look like an assignment code
+              // Assignment codes: short all-caps (OC, DC, LB), slash-separated (OC/QB), etc.
+              let nameColIdx = 1;
+              
+              const isAssignmentCode = (s: string): boolean => {
+                if (!s) return false;
+                // Assignment patterns: OC, DC, LB, OC/QB, RB/ST, etc.
+                // Short all-caps (1-4 chars), or slash-separated codes
+                if (/^[A-Z]{1,4}$/.test(s)) return true;
+                if (/^[A-Z]{1,4}\/[A-Z]{1,4}$/.test(s)) return true;
+                if (/^[A-Z]{1,4},[A-Z]{1,4}$/.test(s)) return true;
+                return false;
+              };
+              
+              const isValidName = (s: string): boolean => {
+                if (!s) return false;
+                // Valid name: has letters (any case) and is longer than assignment codes
+                // Must have at least one space (First Last) OR be long enough
+                // Names like "Keith Patterson" or "KEITH PATTERSON" are valid
+                if (isAssignmentCode(s)) return false;
+                // Check for name pattern: has space (First Last) or long single word
+                if (s.includes(' ')) return true;
+                // Single word - valid if > 4 chars and has letters
+                return s.length > 4 && /[A-Za-z]/.test(s);
+              };
+              
+              // Check parts[1] - if it's an assignment code, look for name in next columns
+              if (isAssignmentCode(parts[1]) || !isValidName(parts[1])) {
+                // parts[1] is an assignment code, look for name in next columns
+                for (let ni = 2; ni < emailIdx; ni++) {
+                  if (isValidName(parts[ni])) {
+                    nameColIdx = ni;
+                    break;
+                  }
+                }
+              }
+              
+              name = parts[nameColIdx] || '';
+              
+              // Assignments are between title and name (if name was found later)
+              if (nameColIdx > 1) {
+                // Columns 1 to nameColIdx-1 are assignments
+                assignments = parts.slice(1, nameColIdx).join(', ');
+              } else if (emailIdx > 2) {
+                // Name is at col 1, assignments are between col 2 and email
+                assignments = parts.slice(2, emailIdx).join(', ');
+              }
+              
+              // After email: Phone, Cell, Twitter
+              for (let i = emailIdx + 1; i < parts.length; i++) {
+                const part = parts[i];
+                // Phone pattern (10 digits)
+                if (/^\d{3}[-.\s]?\d{3}[-.\s]?\d{4}$/.test(part.replace(/\s/g, ''))) {
+                  phone = phone || part;
+                } else if (/^[A-Za-z][A-Za-z0-9_]{1,19}$/.test(part)) {
+                  // Likely Twitter handle
+                  if (!['None', 'Yes', 'No', 'Cell', 'Phone'].includes(part)) {
+                    twitter = part;
+                  }
+                }
+              }
+            } else {
+              // No email - use positional parsing with assignment code detection
+              if (parts.length >= 2) {
+                title = parts[0];
+                
+                // Helper functions (same as above)
+                const isAssignCode = (s: string) => {
+                  if (!s) return false;
+                  if (/^[A-Z]{1,4}$/.test(s)) return true;
+                  if (/^[A-Z]{1,4}\/[A-Z]{1,4}$/.test(s)) return true;
+                  return false;
+                };
+                
+                // Find first column that looks like a name (not an assignment code)
+                for (let ni = 1; ni < parts.length; ni++) {
+                  const p = parts[ni];
+                  // Valid name: not an assignment code, has letters, long enough
+                  if (!isAssignCode(p) && /[A-Za-z]/.test(p) && (p.includes(' ') || p.length > 4)) {
+                    name = p;
+                    break;
+                  }
+                }
+                if (!name) name = parts[1];
+                
+                // Look for phone in remaining columns
+                for (let i = 2; i < parts.length; i++) {
+                  const part = parts[i];
+                  if (/^\d{3}[-.\s]?\d{3}[-.\s]?\d{4}$/.test(part.replace(/\s/g, ''))) {
+                    phone = part;
+                    break;
+                  }
                 }
               }
             }
-            
-            if (name && email) {
-              contacts.push({
-                title,
-                name,
-                assignments,
-                email,
-                phone,
-                twitter,
-                schoolName: teamInfo.name || '',
-              });
+          } else {
+            // Non-tabulated line - use email anchoring with RIGHT-TO-LEFT parsing
+            const emailMatch = line.match(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,})/);
+            if (emailMatch) {
+              email = emailMatch[1];
+              const emailPos = line.indexOf(email);
+              const beforeEmail = line.substring(0, emailPos).trim();
+              const afterEmail = line.substring(emailPos + email.length);
+              
+              // Remove commas and clean up the text
+              let workingText = beforeEmail.replace(/,\s*/g, ' ').replace(/\s+/g, ' ').trim();
+              
+              // Check for trailing assignment codes first (like "OC DC" or "LB")
+              const assignMatch = workingText.match(/\s+([A-Z]{1,4}(?:\s+[A-Z]{1,4})*)$/);
+              if (assignMatch) {
+                // Validate these are assignment codes, not part of the name
+                const possibleAssign = assignMatch[1];
+                // Only treat as assignment if all parts are 1-3 uppercase chars
+                if (possibleAssign.split(/\s+/).every((p: string) => /^[A-Z]{1,3}$/.test(p))) {
+                  assignments = possibleAssign;
+                  workingText = workingText.replace(assignMatch[0], '').trim();
+                }
+              }
+              
+              // SPLIT FROM THE RIGHT: Name is the last 2 capitalized words (or 3 with suffix)
+              // Everything else is title
+              const words = workingText.split(/\s+/);
+              
+              if (words.length >= 2) {
+                // Check if last word is a suffix (Jr, Sr, II, III, IV)
+                const lastWord = words[words.length - 1];
+                const hasSuffix = /^(Jr\.?|Sr\.?|II|III|IV)$/i.test(lastWord);
+                
+                if (hasSuffix && words.length >= 3) {
+                  // Name is last 3 words (First Last Suffix)
+                  name = words.slice(-3).join(' ');
+                  title = words.slice(0, -3).join(' ') || 'Staff';
+                } else {
+                  // Name is last 2 words (First Last)
+                  name = words.slice(-2).join(' ');
+                  title = words.slice(0, -2).join(' ') || 'Staff';
+                }
+              } else if (words.length === 1) {
+                name = words[0];
+                title = 'Staff';
+              }
+              
+              // Clean up title - remove trailing punctuation
+              title = title.replace(/[,\/]+$/, '').trim() || 'Staff';
+              
+              // Extract phone after email
+              const phoneMatch = afterEmail.match(/(\d{3}[-.\s]?\d{3}[-.\s]?\d{4})/);
+              phone = phoneMatch ? phoneMatch[1] : null;
+              
+              // Extract Twitter (word after phone or at end)
+              const twitterMatch = afterEmail.match(/\s([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
+              if (twitterMatch) {
+                const handle = twitterMatch[1];
+                const skipWords = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'None', 'Staff'];
+                if (!skipWords.includes(handle)) {
+                  twitter = handle;
+                }
+              }
+            } else {
+              // No email in non-tabulated line - use right-to-left name extraction
+              const words = line.split(/\s+/).filter((w: string) => w.length > 0);
+              if (words.length >= 2) {
+                // Check for suffix
+                const lastWord = words[words.length - 1];
+                const hasSuffix = /^(Jr\.?|Sr\.?|II|III|IV)$/i.test(lastWord);
+                
+                if (hasSuffix && words.length >= 3) {
+                  name = words.slice(-3).join(' ');
+                  title = words.slice(0, -3).join(' ') || 'Staff';
+                } else {
+                  name = words.slice(-2).join(' ');
+                  title = words.slice(0, -2).join(' ') || 'Staff';
+                }
+              }
             }
           }
-        } else {
-          // Mashed format - use email anchoring
-          const emailRegex = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,})/g;
-          const emails = [...contactText.matchAll(emailRegex)];
           
-          // Known titles that appear in Green Book (ordered by specificity - longer first)
-          const knownTitles = [
-            'Deputy AD/FB COO', 'Recruiting (HS & Other)', 'Dir/FB Ops', 'Deputy AD',
-            'Athletic Director', 'FB Admin Asst', 'Head Coach', 'Athletic Trainer',
-            'Equipment Mgr', 'Academic Advisor', 'Sports Medicine', 'Strength Coach',
-            'Video Coordinator', 'Assistant Coach', 'Graduate Assistant',
-            'Offensive Coordinator', 'Defensive Coordinator', 'Special Teams',
-            'Recruiting', 'Director', 'Coordinator', 'Coach', 'Analyst', 'SID'
-          ];
+          // Only return if we have a valid name
+          if (name && name.length > 1 && !/^(Title|Name|EMail|Phone)$/i.test(name)) {
+            const nameParts = name.split(' ');
+            return {
+              title,
+              name,
+              firstName: nameParts[0] || '',
+              lastName: nameParts.slice(1).join(' ') || '',
+              assignments,
+              email,
+              phone,
+              twitter,
+              schoolName: teamInfo.name || '',
+            };
+          }
+          return null;
+        };
+        
+        // Process each line individually
+        for (const line of contactLines) {
+          const contact = parseContactLine(line);
+          if (contact) {
+            contacts.push(contact);
+          }
+        }
+        
+        // If no contacts found, try email-anchored parsing on full text
+        if (contacts.length === 0) {
+          const fullText = contactLines.join(' ');
+          const emailRegex = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,})/g;
+          const emails = [...fullText.matchAll(emailRegex)];
           
           for (let i = 0; i < emails.length; i++) {
             const email = emails[i][1];
-            const emailIndex = emails[i].index || 0;
+            const emailPos = emails[i].index || 0;
             
-            // Get text between previous email (or start) and this email
             const prevEnd = i > 0 ? (emails[i-1].index || 0) + emails[i-1][1].length : 0;
-            const beforeEmail = contactText.substring(prevEnd, emailIndex);
+            const beforeEmail = fullText.substring(prevEnd, emailPos);
+            const nextStart = i < emails.length - 1 ? emails[i+1].index || fullText.length : fullText.length;
+            const afterEmail = fullText.substring(emailPos + email.length, nextStart);
             
-            // Get text after email until next email or end
-            const nextStart = i < emails.length - 1 ? emails[i+1].index || contactText.length : contactText.length;
-            const afterEmail = contactText.substring(emailIndex + email.length, nextStart);
-            
-            // Find title (longest matching known title)
             let title = 'Staff';
             let titleEndPos = 0;
             for (const t of knownTitles) {
@@ -2896,9 +3103,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
               }
             }
             
-            // Name is between title and email
             let nameSection = beforeEmail.substring(titleEndPos).trim();
-            // Remove any assignment codes at the end (2-4 uppercase letters with commas)
             const assignMatch = nameSection.match(/\s+([A-Z]{1,4}(?:,\s*[A-Z]{1,4})*)$/);
             let assignments: string | null = null;
             if (assignMatch) {
@@ -2906,30 +3111,29 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
               nameSection = nameSection.replace(assignMatch[0], '').trim();
             }
             
-            // Extract name (First Last, possibly Jr/Sr/III)
-            const nameMatch = nameSection.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?(?:\s+(?:Jr\.?|Sr\.?|II|III|IV))?)/);
-            const name = nameMatch ? nameMatch[1].trim() : nameSection.trim();
+            const nameMatch = nameSection.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)/);
+            const name = nameMatch ? nameMatch[1].trim() : nameSection.split(/\s+/).slice(0, 3).join(' ').trim();
             
-            // Extract phone from after email
-            const phoneMatch = afterEmail.match(/(\d{3}[-.]?\d{3}[-.]?\d{4})/);
+            const phoneMatch = afterEmail.match(/(\d{3}[-.\s]?\d{3}[-.\s]?\d{4})/);
             const phone = phoneMatch ? phoneMatch[1] : null;
             
-            // Extract Twitter from after email (after phone if present)
             let twitter: string | null = null;
-            const afterPhone = phone ? afterEmail.substring(afterEmail.indexOf(phone) + phone.length) : afterEmail;
-            const twitterMatch = afterPhone.match(/([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$|[A-Z])/);
+            const twitterMatch = afterEmail.match(/\s([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
             if (twitterMatch) {
               const handle = twitterMatch[1];
-              const notTwitter = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'None', 'Yes', 'No', 'Recruiting', 'Equipment', 'SID', 'Academic', 'Sports', 'Strength', 'Video', 'Admin', 'Trainer', 'Coordinator', 'Medicine', 'Advisor', 'Manager', 'Offensive', 'Defensive', 'Special', 'Teams'];
-              if (!notTwitter.some(w => handle.toLowerCase() === w.toLowerCase())) {
+              const skipWords = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'Recruiting', 'Equipment', 'None'];
+              if (!skipWords.includes(handle)) {
                 twitter = handle;
               }
             }
             
-            if (name && email && name.length > 1) {
+            if (name && name.length > 2) {
+              const nameParts = name.split(' ');
               contacts.push({
                 title,
                 name,
+                firstName: nameParts[0] || '',
+                lastName: nameParts.slice(1).join(' ') || '',
                 assignments,
                 email,
                 phone,
