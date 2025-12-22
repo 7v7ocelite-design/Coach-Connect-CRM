@@ -31,12 +31,42 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 
 export default function Admin() {
   const [, setLocation] = useLocation();
+  const [isScanning, setIsScanning] = useState(false);
+  const [foundLeads, setFoundLeads] = useState<any[]>([]);
+  const [syncUrl, setSyncUrl] = useState("");
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<any>(null);
+  const [uploadResult, setUploadResult] = useState<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
   
   const { data: authStatus, isLoading: authLoading } = useQuery({
     queryKey: ["/api/admin/check"],
     queryFn: async () => {
       const res = await fetch("/api/admin/check", { credentials: "include" });
       return res.json();
+    },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setUploadResult(data);
+      queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+    },
+    onError: (error) => {
+      setUploadResult({ error: error.message });
     },
   });
 
@@ -64,36 +94,6 @@ export default function Admin() {
   if (!authStatus?.isAdmin) {
     return null;
   }
-  const [isScanning, setIsScanning] = useState(false);
-  const [foundLeads, setFoundLeads] = useState<any[]>([]);
-  const [syncUrl, setSyncUrl] = useState("");
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<any>(null);
-  const [uploadResult, setUploadResult] = useState<any>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const queryClient = useQueryClient();
-
-  const uploadMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-        credentials: 'include'
-      });
-      if (!res.ok) throw new Error("Upload failed");
-      return res.json();
-    },
-    onSuccess: (data) => {
-      setUploadResult(data);
-      queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-    },
-    onError: (error) => {
-      setUploadResult({ error: error.message });
-    },
-  });
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
