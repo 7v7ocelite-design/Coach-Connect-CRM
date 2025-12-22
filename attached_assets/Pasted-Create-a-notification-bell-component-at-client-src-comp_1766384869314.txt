@@ -1,0 +1,89 @@
+Create a notification bell component at client/src/components/NotificationBell.tsx that shows alerts when saved coaches move.
+
+**Features:**
+
+1. Bell icon button that shows in the header/navbar
+2. Red badge with unread count (hidden when count is 0)
+3. Polls GET /api/notifications/unread-count every 30 seconds for badge
+4. Clicking bell opens a Popover dropdown
+
+5. Dropdown content:
+   - Header: "Notifications" with "Mark all read" button (if unread exist)
+   - Scrollable list of notifications (max height ~350px)
+   - Each notification shows:
+     - Icon based on type (Shuffle icon for coach_movement)
+     - Title (bold)
+     - Message (smaller text)
+     - Time ago (using formatDistanceToNow)
+     - Unread items have light blue/purple background highlight
+   - Click notification: marks as read, could navigate to coach (optional)
+   - Empty state: "No notifications yet" with bell icon
+
+6. Footer: "View all notifications" link (placeholder for full page later)
+
+**State management:**
+- Popover open state
+- Fetch notifications only when popover opens
+- Optimistic update when marking as read
+
+**Use these imports:**
+```tsx
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Bell, Check, Shuffle, ArrowRight } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+```
+
+**Queries:**
+```tsx
+// Badge count - polls every 30 seconds
+const { data: countData } = useQuery({
+  queryKey: ['notification-count'],
+  queryFn: async () => {
+    const res = await fetch('/api/notifications/unread-count', { credentials: 'include' });
+    return res.json();
+  },
+  refetchInterval: 30000,
+});
+
+// Full notifications - only fetch when popover opens
+const { data: notificationsData, refetch } = useQuery({
+  queryKey: ['notifications'],
+  queryFn: async () => {
+    const res = await fetch('/api/notifications', { credentials: 'include' });
+    return res.json();
+  },
+  enabled: false, // Manual fetch
+});
+```
+
+**Mark as read mutations:**
+```tsx
+const markReadMutation = useMutation({
+  mutationFn: (id: string) => fetch(`/api/notifications/${id}/read`, { 
+    method: 'POST', 
+    credentials: 'include' 
+  }),
+  onSuccess: () => queryClient.invalidateQueries(['notifications', 'notification-count']),
+});
+
+const markAllReadMutation = useMutation({
+  mutationFn: () => fetch('/api/notifications/mark-all-read', { 
+    method: 'POST', 
+    credentials: 'include' 
+  }),
+  onSuccess: () => queryClient.invalidateQueries(['notifications', 'notification-count']),
+});
+```
+
+**Styling:**
+- Bell icon should match your header style
+- Badge: small red circle with white text, positioned top-right of bell
+- Dropdown: clean white card, subtle shadows
+- Unread items: subtle background tint (blue-50 or similar)
+- Hover effects on items
+
+Export the component and add it to the main navigation header (likely in client/src/components/Header.tsx or similar). It should appear for all logged-in users, positioned near other header icons/actions.
