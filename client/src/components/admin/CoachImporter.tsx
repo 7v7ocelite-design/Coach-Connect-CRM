@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Upload, FileText, Database, Check, Loader2 } from 'lucide-react';
+import { Upload, FileText, Database, Check, Loader2, Building } from 'lucide-react';
 
 interface ParsedContact {
   name: string;
@@ -32,12 +32,9 @@ export default function CoachImporter() {
   const [isImporting, setIsImporting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncResults, setSyncResults] = useState<any>(null);
+  const [teamInfo, setTeamInfo] = useState<any>(null);
 
   const parseText = async () => {
-    if (!schoolName.trim()) {
-      toast({ title: 'Error', description: 'Please enter a school name first', variant: 'destructive' });
-      return;
-    }
     if (!rawText.trim()) {
       toast({ title: 'Error', description: 'Please paste some text to parse', variant: 'destructive' });
       return;
@@ -49,7 +46,7 @@ export default function CoachImporter() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ text: rawText, schoolName }),
+        body: JSON.stringify({ text: rawText }),
       });
       const data = await res.json();
       
@@ -57,14 +54,20 @@ export default function CoachImporter() {
         throw new Error(data.error || 'Failed to parse text');
       }
       
+      setTeamInfo(data.teamInfo);
       setParsedContacts(data.contacts || []);
       setSelectedIds(new Set((data.contacts || []).map((_: any, i: number) => i)));
       setIsStaged(false);
       setSyncResults(null);
       
+      // Auto-fill school name from parsed data
+      if (data.teamInfo?.name) {
+        setSchoolName(data.teamInfo.name);
+      }
+      
       toast({ 
         title: 'Parsed Successfully', 
-        description: `Found ${data.contacts?.length || 0} contacts` 
+        description: `Found ${data.contacts?.length || 0} contacts for ${data.teamInfo?.name || 'Unknown School'}` 
       });
     } catch (error: any) {
       toast({ title: 'Parse Error', description: error.message, variant: 'destructive' });
@@ -81,12 +84,27 @@ export default function CoachImporter() {
 
     setIsImporting(true);
     try {
+      // First upsert the school if we have team info
+      if (teamInfo?.name) {
+        await fetch('/api/admin/upsert-school', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(teamInfo),
+        });
+      }
+      
+      // Then import selected contacts to staging
       const selected = parsedContacts.filter((_, i) => selectedIds.has(i));
       const res = await fetch('/api/admin/commit-staff-contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ schoolName, contacts: selected, clearExisting: true }),
+        body: JSON.stringify({ 
+          schoolName: teamInfo?.name || schoolName, 
+          contacts: selected,
+          clearExisting: true 
+        }),
       });
       const data = await res.json();
       
@@ -96,8 +114,8 @@ export default function CoachImporter() {
       
       setIsStaged(true);
       toast({ 
-        title: 'Import Successful', 
-        description: data.message || `${selected.length} contacts saved to staging` 
+        title: 'Import Complete', 
+        description: `School info saved. ${selected.length} contacts imported to staging.` 
       });
     } catch (error: any) {
       toast({ title: 'Import Error', description: error.message, variant: 'destructive' });
@@ -113,7 +131,7 @@ export default function CoachImporter() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ schoolName }),
+        body: JSON.stringify({ schoolName: teamInfo?.name || schoolName }),
       });
       const data = await res.json();
       
@@ -201,10 +219,10 @@ export default function CoachImporter() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="school-name">School Name (required)</Label>
+            <Label htmlFor="school-name">School Name (auto-extracted from paste)</Label>
             <Input
               id="school-name"
-              placeholder="e.g., Alabama Crimson Tide"
+              placeholder="Will be auto-filled from Green Book data..."
               value={schoolName}
               onChange={(e) => setSchoolName(e.target.value)}
               data-testid="input-school-name"
@@ -225,7 +243,7 @@ export default function CoachImporter() {
 
             <TabsContent value="paste" className="space-y-4">
               <div className="text-sm text-muted-foreground">
-                Copy the entire staff contact table from Green Book and paste here
+                Copy the entire Green Book page (Team Info + Contacts) and paste here. School info will be auto-extracted.
               </div>
               <Textarea
                 placeholder="Paste staff list from Green Book here..."
@@ -236,7 +254,7 @@ export default function CoachImporter() {
               />
               <Button 
                 onClick={parseText}
-                disabled={isParsing || !schoolName.trim() || !rawText.trim()}
+                disabled={isParsing || !rawText.trim()}
                 className="bg-[#D4A843] hover:bg-[#C49933]"
                 data-testid="btn-parse-text"
               >
@@ -277,6 +295,45 @@ export default function CoachImporter() {
           </Tabs>
         </CardContent>
       </Card>
+
+      {teamInfo && (
+        <Card className="border-blue-200 bg-blue-50/50">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Building className="h-5 w-5 text-blue-600" />
+                <span>School Information</span>
+              </div>
+              <Badge variant={teamInfo.isNew ? "default" : "secondary"}>
+                {teamInfo.isNew ? '+ New School' : '↻ Update Existing'}
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+              {teamInfo.name && <div><span className="font-medium text-gray-500">Name:</span> {teamInfo.name}</div>}
+              {teamInfo.nickname && <div><span className="font-medium text-gray-500">Nickname:</span> {teamInfo.nickname}</div>}
+              {teamInfo.conference && <div><span className="font-medium text-gray-500">Conference:</span> {teamInfo.conference}</div>}
+              {teamInfo.levelOfPlay && <div><span className="font-medium text-gray-500">Level:</span> {teamInfo.levelOfPlay}</div>}
+              {teamInfo.colors && <div><span className="font-medium text-gray-500">Colors:</span> {teamInfo.colors}</div>}
+              {teamInfo.stadiumName && <div><span className="font-medium text-gray-500">Stadium:</span> {teamInfo.stadiumName}</div>}
+              {teamInfo.capacity && <div><span className="font-medium text-gray-500">Capacity:</span> {teamInfo.capacity}</div>}
+              {teamInfo.website && <div><span className="font-medium text-gray-500">Website:</span> <a href={teamInfo.website} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">{teamInfo.website}</a></div>}
+            </div>
+            {teamInfo.address && (
+              <div className="mt-2 text-sm">
+                <span className="font-medium text-gray-500">Address:</span>
+                <div className="whitespace-pre-line text-gray-700">{teamInfo.address}</div>
+              </div>
+            )}
+            <div className="flex gap-4 mt-3 text-sm">
+              {teamInfo.twitter && <span>𝕏 @{teamInfo.twitter}</span>}
+              {teamInfo.instagram && <span>📷 @{teamInfo.instagram}</span>}
+              {teamInfo.facebook && <span>📘 {teamInfo.facebook}</span>}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {parsedContacts.length > 0 && (
         <Card>
