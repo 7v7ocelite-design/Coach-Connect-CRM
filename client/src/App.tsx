@@ -26,6 +26,7 @@ import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
 import SubscriptionSuccess from "@/pages/SubscriptionSuccess";
 import SubscriptionCancel from "@/pages/SubscriptionCancel";
+import SavedCoachesPage from "@/pages/SavedCoachesPage";
 
 function Router() {
   return (
@@ -35,6 +36,7 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/database" component={CoachDatabase} />
       <Route path="/recruiting-board" component={RecruitingBoard} />
+      <Route path="/saved-coaches" component={SavedCoachesPage} />
       <Route path="/intel" component={Intel} />
       <Route path="/find-fit" component={PositionMatcher} />
       <Route path="/portal-tracker" component={PortalTracker} />

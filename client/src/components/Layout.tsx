@@ -14,7 +14,8 @@ import {
   Flame,
   LogOut,
   LogIn,
-  Crown
+  Crown,
+  Heart
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { label: "Coach Database", icon: Users, href: "/database" },
+    { label: "Saved Coaches", icon: Heart, href: "/saved-coaches" },
     { label: "My Board", icon: ClipboardList, href: "/recruiting-board" },
     { label: "Opportunities", icon: Flame, href: "/opportunities" },
     { label: "Portal Intel", icon: Zap, href: "/intel" },

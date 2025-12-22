@@ -1,0 +1,98 @@
+Create a dedicated Saved Coaches page at client/src/pages/SavedCoachesPage.tsx.
+
+This page shows all coaches the user has saved with quick actions and contact info.
+
+**1. Page Header:**
+- Title: "My Saved Coaches"
+- Subtitle showing count: "You have X coaches saved"
+- Search input to filter by name or school
+
+**2. Sorting Controls:**
+- Dropdown: Sort by Name, School, Position, Date Saved
+- Toggle: Ascending / Descending
+
+**3. Coach Cards Grid (responsive):**
+- 1 column on mobile, 2 on tablet, 3 on desktop
+- Each card shows:
+  - Coach name (bold, large)
+  - School name with school icon
+  - Position/Title
+  - Contact section with icon buttons:
+    - Email button (opens mailto: link) - only if email exists
+    - Phone button (opens tel: link) - only if phone exists
+    - Twitter button (opens Twitter profile) - only if twitter exists
+  - "Remove from Saved" button (trash icon, red on hover)
+  - Small timestamp: "Saved 3 days ago"
+
+**4. Empty State (when no saved coaches):**
+- Friendly illustration or icon
+- Message: "You haven't saved any coaches yet"
+- Subtext: "Browse the Coach Database to find and save coaches you want to track"
+- Button: "Browse Coaches" linking to /coaches or coach database page
+
+**5. Loading State:**
+- Skeleton cards while loading
+
+**6. Remove Confirmation:**
+- When clicking remove, show a small confirmation toast or dialog
+- "Remove [Coach Name] from saved?" with Cancel/Remove buttons
+
+**7. API Integration:**
+```tsx
+// Fetch saved coaches
+const { data, isLoading, refetch } = useQuery({
+  queryKey: ['saved-coaches'],
+  queryFn: async () => {
+    const res = await fetch('/api/saved-coaches', { credentials: 'include' });
+    return res.json();
+  },
+});
+
+// Remove saved coach
+const removeMutation = useMutation({
+  mutationFn: async (coachId: string) => {
+    await fetch(`/api/saved-coaches/${coachId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries(['saved-coaches']);
+    toast({ title: 'Coach removed from saved list' });
+  },
+});
+```
+
+**8. Use these imports:**
+```tsx
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { Mail, Phone, Twitter, Trash2, Search, Users, ArrowUpDown } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+import { Link } from 'wouter';
+```
+
+**9. Add Route:**
+In App.tsx or your routing file, add:
+```tsx
+import SavedCoachesPage from './pages/SavedCoachesPage';
+
+// In your routes:
+<Route path="/saved-coaches" component={SavedCoachesPage} />
+```
+
+**10. Add Navigation Link:**
+Add a link to "/saved-coaches" in the sidebar or header navigation, possibly with a heart or bookmark icon and label "Saved Coaches".
+
+**11. Styling Notes:**
+- Use consistent styling with rest of app
+- Cards should have subtle hover effect
+- Contact buttons should be compact icon buttons in a row
+- Remove button should be subtle until hovered (then red)
+- Search should filter in real-time (client-side filtering is fine)
