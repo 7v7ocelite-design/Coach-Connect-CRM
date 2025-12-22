@@ -49,6 +49,20 @@ import { useToast } from "@/hooks/use-toast";
 
 const FREE_SAVE_LIMIT = 3;
 
+// Clean school names that have extra text from Green Book parsing
+const cleanSchoolName = (name: string | null | undefined): string => {
+  if (!name) return '';
+  const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA', 'NAIA'];
+  let cleaned = name;
+  for (const word of stopWords) {
+    const idx = cleaned.indexOf(word);
+    if (idx > 0) {
+      cleaned = cleaned.substring(0, idx).trim();
+    }
+  }
+  return cleaned;
+};
+
 export default function CoachDatabase() {
   const [searchTerm, setSearchTerm] = useState("");
   const [stateFilter, setStateFilter] = useState("");
@@ -552,12 +566,12 @@ function CoachCard({
                   onClick={(e) => {
                     e.stopPropagation();
                     if (coach.schoolName && onSelectSchool) {
-                      onSelectSchool(coach.schoolName);
+                      onSelectSchool(cleanSchoolName(coach.schoolName));
                     }
                   }}
                   data-testid={`link-school-${coach.id}`}
                 >
-                  {coach.schoolName || "Unknown School"}
+                  {cleanSchoolName(coach.schoolName) || "Unknown School"}
                 </span>
                 {coach.divisionLevel && (
                   <Badge className={`text-xs font-semibold px-2 py-0.5 ${getDivisionBadgeColor(coach.divisionLevel)}`}>

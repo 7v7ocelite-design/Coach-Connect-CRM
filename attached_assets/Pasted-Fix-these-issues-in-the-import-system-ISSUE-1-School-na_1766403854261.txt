@@ -1,0 +1,162 @@
+Fix these issues in the import system:
+
+**ISSUE 1: School name in coach cards shows extra text**
+
+In CoachDatabase.tsx, the school name displayed is polluted with "Nickname Wildcats Level Of Play...". 
+
+When displaying the school name in coach cards, truncate at first occurrence of common keywords:
+- Find where schoolName is displayed
+- Clean it before display:
+```tsx
+const cleanSchoolName = (name: string) => {
+  if (!name) return '';
+  // Remove everything after these keywords
+  const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA'];
+  let cleaned = name;
+  for (const word of stopWords) {
+    const idx = cleaned.indexOf(word);
+    if (idx > 0) {
+      cleaned = cleaned.substring(0, idx).trim();
+    }
+  }
+  return cleaned;
+};
+
+// Use in the component:
+<span onClick={() => setSelectedSchool(cleanSchoolName(coach.schoolName))}>
+  {cleanSchoolName(coach.schoolName)}
+</span>
+```
+
+**ISSUE 2: Add "Sync School" button to School Information card in CoachImporter.tsx**
+
+After parsing, the School Information card shows but has no sync button. Add a "Sync School" button that saves the school to the database immediately:
+
+In the School Information card section, add a button:
+```tsx
+{teamInfo && (
+  <Card className="mb-4 border-blue-200 bg-blue-50/50">
+    <CardHeader className="pb-2">
+      <CardTitle className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Building className="h-5 w-5 text-blue-600" />
+          <span>School Information</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant={teamInfo.isNew ? "default" : "secondary"}>
+            {teamInfo.isNew ? '+ New School' : '↻ Update Existing'}
+          </Badge>
+          <Button 
+            size="sm" 
+            onClick={syncSchool}
+            disabled={isSyncingSchool}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            {isSyncingSchool ? (
+              <Loader2 className="h-4 w-4 animate-spin mr-1" />
+            ) : (
+              <Database className="h-4 w-4 mr-1" />
+            )}
+            Sync School
+          </Button>
+        </div>
+      </CardTitle>
+    </CardHeader>
+    {/* ... rest of card content ... */}
+  </Card>
+)}
+```
+
+Add the sync function and state:
+```tsx
+const [isSyncingSchool, setIsSyncingSchool] = useState(false);
+const [schoolSynced, setSchoolSynced] = useState(false);
+
+const syncSchool = async () => {
+  if (!teamInfo?.name) {
+    toast({ title: 'No school to sync', variant: 'destructive' });
+    return;
+  }
+  
+  setIsSyncingSchool(true);
+  try {
+    const res = await fetch('/api/admin/upsert-school', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(teamInfo),
+    });
+    const data = await res.json();
+    
+    if (data.success) {
+      setSchoolSynced(true);
+      toast({ 
+        title: 'School synced!', 
+        description: data.message || `${teamInfo.name} saved to database`
+      });
+    } else {
+      toast({ title: 'Sync failed', description: data.error, variant: 'destructive' });
+    }
+  } catch (error) {
+    toast({ title: 'Error', description: 'Failed to sync school', variant: 'destructive' });
+  }
+  setIsSyncingSchool(false);
+};
+```
+
+**ISSUE 3: Make "+ New School" badge clickable to sync**
+
+Change the badge to a button that also syncs:
+```tsx
+{teamInfo.isNew && !schoolSynced ? (
+  <Button 
+    size="sm" 
+    variant="default"
+    onClick={syncSchool}
+    disabled={isSyncingSchool}
+  >
+    {isSyncingSchool ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+    + New School - Click to Add
+  </Button>
+) : (
+  <Badge variant="secondary">
+    {schoolSynced ? '✓ School Saved' : '↻ Update Existing'}
+  </Badge>
+)}
+```
+
+**ISSUE 4: Add "Sync School" button to CSV Upload tab**
+
+In the CSV Upload tab, after file is selected and parsed, show the School Information card with the same Sync School button. The CSV tab should use the same teamInfo state and syncSchool function.
+
+After CSV parsing succeeds:
+```tsx
+// In handleFileUpload success:
+if (data.teamInfo) {
+  setTeamInfo(data.teamInfo);
+  setSchoolSynced(false); // Reset sync state for new upload
+}
+```
+
+Then the same School Information card will appear below the CSV tab with the Sync School button.
+
+**ISSUE 5: Reset states when clearing form**
+
+When starting a new import, reset all states:
+```tsx
+const resetForm = () => {
+  setRawText('');
+  setTeamInfo(null);
+  setParsedContacts([]);
+  setSelectedIds(new Set());
+  setSchoolName('');
+  setIsStaged(false);
+  setSchoolSynced(false);
+  setCsvFile(null);
+};
+```
+
+Add a "Clear / Start Over" button to the UI.
+
+**Add Database import to icons:**
+import { Database } from 'lucide-react';

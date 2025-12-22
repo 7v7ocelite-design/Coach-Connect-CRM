@@ -34,6 +34,50 @@ export default function CoachImporter() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncResults, setSyncResults] = useState<any>(null);
   const [teamInfo, setTeamInfo] = useState<any>(null);
+  const [isSyncingSchool, setIsSyncingSchool] = useState(false);
+  const [schoolSynced, setSchoolSynced] = useState(false);
+
+  const resetForm = () => {
+    setRawText('');
+    setTeamInfo(null);
+    setParsedContacts([]);
+    setSelectedIds(new Set());
+    setSchoolName('');
+    setIsStaged(false);
+    setSchoolSynced(false);
+    setSyncResults(null);
+  };
+
+  const syncSchool = async () => {
+    if (!teamInfo?.name) {
+      toast({ title: 'No school to sync', variant: 'destructive' });
+      return;
+    }
+    
+    setIsSyncingSchool(true);
+    try {
+      const res = await fetch('/api/admin/upsert-school', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(teamInfo),
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        setSchoolSynced(true);
+        toast({ 
+          title: 'School synced!', 
+          description: data.message || `${teamInfo.name} saved to database`
+        });
+      } else {
+        toast({ title: 'Sync failed', description: data.error, variant: 'destructive' });
+      }
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to sync school', variant: 'destructive' });
+    }
+    setIsSyncingSchool(false);
+  };
 
   const parseText = async () => {
     if (!rawText.trim()) {
@@ -60,6 +104,7 @@ export default function CoachImporter() {
       setSelectedIds(new Set((data.contacts || []).map((_: any, i: number) => i)));
       setIsStaged(false);
       setSyncResults(null);
+      setSchoolSynced(false);
       
       // Auto-fill school name from parsed data
       if (data.teamInfo?.name) {
@@ -178,6 +223,7 @@ export default function CoachImporter() {
       setSelectedIds(new Set((data.contacts || []).map((_: any, i: number) => i)));
       setIsStaged(false);
       setSyncResults(null);
+      setSchoolSynced(false);
       
       // Auto-fill school name from parsed data
       if (data.teamInfo?.name) {
@@ -220,9 +266,21 @@ export default function CoachImporter() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Database className="h-5 w-5 text-[#D4A843]" />
-            Import Coaches
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Database className="h-5 w-5 text-[#D4A843]" />
+              Import Coaches
+            </div>
+            {(parsedContacts.length > 0 || teamInfo) && (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={resetForm}
+                data-testid="btn-clear-form"
+              >
+                Clear / Start Over
+              </Button>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -321,9 +379,32 @@ export default function CoachImporter() {
                 <Building className="h-5 w-5 text-blue-600" />
                 <span>School Information</span>
               </div>
-              <Badge variant={teamInfo.isNew ? "default" : "secondary"}>
-                {teamInfo.isNew ? '+ New School' : '↻ Update Existing'}
-              </Badge>
+              <div className="flex items-center gap-2">
+                {schoolSynced ? (
+                  <Badge variant="secondary" className="bg-green-100 text-green-700 border-green-300">
+                    <Check className="h-3 w-3 mr-1" /> School Saved
+                  </Badge>
+                ) : teamInfo.isNew ? (
+                  <Badge variant="default" className="bg-blue-500">+ New School</Badge>
+                ) : (
+                  <Badge variant="secondary">↻ Update Existing</Badge>
+                )}
+                <Button 
+                  size="sm" 
+                  onClick={syncSchool}
+                  disabled={isSyncingSchool || schoolSynced}
+                  className={schoolSynced ? "bg-gray-400" : "bg-green-600 hover:bg-green-700"}
+                  data-testid="btn-sync-school"
+                >
+                  {isSyncingSchool ? (
+                    <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Syncing...</>
+                  ) : schoolSynced ? (
+                    <><Check className="h-4 w-4 mr-1" /> Synced</>
+                  ) : (
+                    <><Database className="h-4 w-4 mr-1" /> Sync School</>
+                  )}
+                </Button>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent>
