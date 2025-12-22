@@ -64,7 +64,7 @@ export default function AdminLogin() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
               {error && (
                 <div className="flex items-center gap-2 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -73,10 +73,12 @@ export default function AdminLogin() {
               )}
               
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="admin-email">Email</Label>
                 <Input
-                  id="email"
-                  type="text"
+                  id="admin-email"
+                  name="admin-email"
+                  type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter admin email"
@@ -86,10 +88,12 @@ export default function AdminLogin() {
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="admin-password">Password</Label>
                 <Input
-                  id="password"
+                  id="admin-password"
+                  name="admin-password"
                   type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
