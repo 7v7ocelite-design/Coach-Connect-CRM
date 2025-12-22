@@ -1,0 +1,175 @@
+I need to handle the "coaching carousel" - coaches constantly changing schools and positions. Add these features:
+
+## 1. Add Coach Movements Table (shared/schema.ts)
+
+export const coachMovements = pgTable("coach_movements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").references(() => coaches.id),
+  coachName: text("coach_name").notNull(),
+  fromSchool: text("from_school"),
+  toSchool: text("to_school"),
+  fromPosition: text("from_position"),
+  toPosition: text("to_position"),
+  movementType: text("movement_type").default("transfer"), // transfer, promotion, departure, hire
+  movementDate: timestamp("movement_date").defaultNow(),
+  source: text("source"), // greenbook, manual, news
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCoachMovementSchema = createInsertSchema(coachMovements).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertCoachMovement = z.infer<typeof insertCoachMovementSchema>;
+export type CoachMovement = typeof coachMovements.$inferSelect;
+
+## 2. Add Storage Methods (server/storage.ts)
+
+async recordCoachMovement(data: InsertCoachMovement) {
+  const [movement] = await this.db.insert(coachMovements).values(data).returning();
+  return movement;
+}
+
+async getRecentMovements(limit: number = 20) {
+  return await this.db
+    .select()
+    .from(coachMovements)
+    .orderBy(desc(coachMovements.movementDate))
+    .limit(limit);
+}
+
+async getMovementsByCoach(coachId: string) {
+  return await this.db
+    .select()
+    .from(coachMovements)
+    .where(eq(coachMovements.coachId, coachId))
+    .orderBy(desc(coachMovements.movementDate));
+}
+
+## 3. Update syncStaffToCoaches to Detect Movements
+
+Modify the existing syncStaffToCoaches method. When updating an existing coach, check if school or position changed:
+
+// Inside the sync loop, after finding existingCoach:
+if (existingCoach) {
+  const schoolChanged = existingCoach.schoolName !== schoolName;
+  const positionChanged = existingCoach.positionTitle !== (staff.title || 'Staff');
+  
+  // Record movement if school or position changed
+  if (schoolChanged || positionChanged) {
+    await this.recordCoachMovement({
+      coachId: existingCoach.id,
+      coachName: `${existingCoach.firstName} ${existingCoach.lastName}`,
+      fromSchool: existingCoach.schoolName,
+      toSchool: schoolName,
+      fromPosition: existingCoach.positionTitle,
+      toPosition: staff.title || 'Staff',
+      movementType: schoolChanged ? 'transfer' : 'promotion',
+      source: 'greenbook',
+    });
+  }
+  
+  // Then update the coach record as before...
+}
+
+## 4. Add API Routes (server/routes.ts)
+
+// Get recent coaching movements
+app.get('/api/coaching-movements', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit as string) || 20;
+    const movements = await storage.getRecentMovements(limit);
+    res.json({ success: true, movements });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get movements for a specific coach
+app.get('/api/coaches/:id/movements', async (req, res) => {
+  try {
+    const movements = await storage.getMovementsByCoach(req.params.id);
+    res.json({ success: true, movements });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin: Manually record a coach movement
+app.post('/api/admin/record-movement', requireAdmin, async (req, res) => {
+  try {
+    const { coachId, toSchool, toPosition, movementType, notes } = req.body;
+    
+    // Get current coach info
+    const coach = await storage.getCoach(coachId);
+    if (!coach) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+    
+    // Record the movement
+    const movement = await storage.recordCoachMovement({
+      coachId,
+      coachName: `${coach.firstName} ${coach.lastName}`,
+      fromSchool: coach.schoolName,
+      toSchool,
+      fromPosition: coach.positionTitle,
+      toPosition,
+      movementType: movementType || 'transfer',
+      source: 'manual',
+      notes,
+    });
+    
+    // Update the coach record
+    await storage.updateCoach(coachId, {
+      schoolName: toSchool,
+      positionTitle: toPosition,
+      updatedAt: new Date(),
+    });
+    
+    res.json({ success: true, movement });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin: Mark coach as departed (left school, destination unknown)
+app.post('/api/admin/mark-departure', requireAdmin, async (req, res) => {
+  try {
+    const { coachId, notes } = req.body;
+    
+    const coach = await storage.getCoach(coachId);
+    if (!coach) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+    
+    // Record departure
+    await storage.recordCoachMovement({
+      coachId,
+      coachName: `${coach.firstName} ${coach.lastName}`,
+      fromSchool: coach.schoolName,
+      toSchool: null,
+      fromPosition: coach.positionTitle,
+      toPosition: null,
+      movementType: 'departure',
+      source: 'manual',
+      notes,
+    });
+    
+    // Update coach - clear school but keep in database
+    await storage.updateCoach(coachId, {
+      schoolName: 'Unknown - Departed',
+      positionTitle: 'Unknown',
+      updatedAt: new Date(),
+    });
+    
+    res.json({ success: true, message: 'Coach marked as departed' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+Run db:push after adding the schema changes.
+
+After this, you'll have:
+FeatureWhat It DoesMovement trackingLogs every school/position changeAuto-detectionSync detects when coaches movedManual updatesAdmin can record moves manuallyDeparture handlingMark coaches who left (destination unknown)HistoryView a coach's career movements
