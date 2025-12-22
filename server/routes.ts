@@ -2679,5 +2679,159 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== GREEN BOOK TEXT PARSER ROUTES =====
+
+  app.post('/api/admin/parse-greenbook-text', requireAdmin, async (req, res) => {
+    try {
+      const { text, schoolName } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ error: "Text content is required" });
+      }
+      if (!schoolName || typeof schoolName !== 'string') {
+        return res.status(400).json({ error: "School name is required" });
+      }
+
+      const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+      const parsedContacts: any[] = [];
+      let currentContact: any = null;
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const phoneRegex = /^\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}$/;
+      const twitterRegex = /^@[A-Za-z0-9_]+$/;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        
+        if (emailRegex.test(line)) {
+          if (currentContact) {
+            currentContact.email = line.toLowerCase();
+          }
+          continue;
+        }
+
+        if (phoneRegex.test(line.replace(/[^\d]/g, '').length === 10 ? line : '')) {
+          if (currentContact) {
+            if (!currentContact.phone) {
+              currentContact.phone = line;
+            } else if (!currentContact.cell) {
+              currentContact.cell = line;
+            }
+          }
+          continue;
+        }
+
+        if (twitterRegex.test(line)) {
+          if (currentContact) {
+            currentContact.twitter = line;
+          }
+          continue;
+        }
+
+        const positionKeywords = ['Coach', 'Coordinator', 'Director', 'Analyst', 'Assistant', 'Head', 'Quality Control', 'Graduate', 'Offensive', 'Defensive', 'Special Teams', 'Recruiting', 'Strength', 'Video'];
+        const isPosition = positionKeywords.some(kw => line.includes(kw));
+        
+        if (isPosition && currentContact && !currentContact.title) {
+          currentContact.title = line;
+          continue;
+        }
+
+        const hasNumbers = /\d/.test(line);
+        const looksLikeName = !hasNumbers && line.length >= 3 && line.length <= 50 && /^[A-Z]/.test(line);
+        
+        if (looksLikeName && !isPosition) {
+          if (currentContact && currentContact.name) {
+            parsedContacts.push(currentContact);
+          }
+          currentContact = {
+            name: line,
+            schoolName,
+            title: null,
+            email: null,
+            phone: null,
+            cell: null,
+            twitter: null,
+            source: 'greenbook_paste'
+          };
+        }
+      }
+
+      if (currentContact && currentContact.name) {
+        parsedContacts.push(currentContact);
+      }
+
+      res.json({ 
+        success: true, 
+        parsed: parsedContacts.length,
+        contacts: parsedContacts 
+      });
+    } catch (error: any) {
+      console.error("Green Book text parse error:", error);
+      res.status(500).json({ error: "Failed to parse text" });
+    }
+  });
+
+  app.post('/api/admin/commit-staff-contacts', requireAdmin, async (req, res) => {
+    try {
+      const { contacts, schoolName, clearExisting } = req.body;
+      
+      if (!contacts || !Array.isArray(contacts)) {
+        return res.status(400).json({ error: "Contacts array is required" });
+      }
+      if (!schoolName || typeof schoolName !== 'string') {
+        return res.status(400).json({ error: "School name is required" });
+      }
+
+      if (clearExisting) {
+        await storage.clearStaffContactsBySchool(schoolName);
+      }
+
+      const results = await storage.bulkUpsertStaffContacts(
+        contacts.map((c: any) => ({
+          name: c.name,
+          schoolName,
+          title: c.title,
+          email: c.email,
+          phone: c.phone,
+          cell: c.cell,
+          twitter: c.twitter,
+          source: c.source || 'greenbook_paste'
+        })),
+        schoolName,
+        'greenbook_paste'
+      );
+
+      res.json({ 
+        success: true, 
+        message: `Saved ${results.added} new, updated ${results.updated} staff contacts`,
+        ...results 
+      });
+    } catch (error: any) {
+      console.error("Commit staff contacts error:", error);
+      res.status(500).json({ error: "Failed to save staff contacts" });
+    }
+  });
+
+  app.post('/api/admin/sync-staff-to-coaches', requireAdmin, async (req, res) => {
+    try {
+      const { schoolName, division } = req.body;
+      
+      if (!schoolName || typeof schoolName !== 'string') {
+        return res.status(400).json({ error: "School name is required" });
+      }
+
+      const results = await storage.syncStaffToCoaches(schoolName, division);
+
+      res.json({ 
+        success: true, 
+        message: `Added ${results.added}, updated ${results.updated}, ${results.movements} movements detected`,
+        ...results 
+      });
+    } catch (error: any) {
+      console.error("Sync staff to coaches error:", error);
+      res.status(500).json({ error: "Failed to sync staff to coaches" });
+    }
+  });
+
   return httpServer;
 }

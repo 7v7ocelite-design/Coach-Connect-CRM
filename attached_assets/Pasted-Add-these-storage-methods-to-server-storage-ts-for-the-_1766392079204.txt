@@ -1,0 +1,158 @@
+Add these storage methods to server/storage.ts for the Green Book import and staging workflow:
+
+// ============= STAFF CONTACTS (STAGING) =============
+
+async createStaffContact(data: {
+  schoolId?: string;
+  schoolName: string;
+  title?: string;
+  name: string;
+  assignments?: string;
+  email?: string;
+  phone?: string;
+  cell?: string;
+  twitter?: string;
+  source?: string;
+}) {
+  const [contact] = await this.db.insert(staffContacts).values({
+    ...data,
+    lastSyncedAt: new Date(),
+  }).returning();
+  return contact;
+}
+
+async getStaffContactsBySchool(schoolName: string) {
+  return await this.db
+    .select()
+    .from(staffContacts)
+    .where(eq(staffContacts.schoolName, schoolName));
+}
+
+async clearStaffContactsBySchool(schoolName: string) {
+  await this.db
+    .delete(staffContacts)
+    .where(eq(staffContacts.schoolName, schoolName));
+}
+
+async syncStaffToCoaches(schoolName: string) {
+  const staffList = await this.getStaffContactsBySchool(schoolName);
+  
+  const results = { added: 0, updated: 0, skipped: 0 };
+  
+  for (const staff of staffList) {
+    try {
+      // Parse name into first/last
+      const nameParts = (staff.name || '').trim().split(' ');
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || '';
+      
+      // Try to find existing coach by email first
+      let existingCoach = null;
+      if (staff.email) {
+        const [found] = await this.db
+          .select()
+          .from(coaches)
+          .where(eq(coaches.email, staff.email))
+          .limit(1);
+        existingCoach = found;
+      }
+      
+      // If no email match, try name + school
+      if (!existingCoach && firstName && lastName) {
+        const [found] = await this.db
+          .select()
+          .from(coaches)
+          .where(
+            and(
+              eq(coaches.firstName, firstName),
+              eq(coaches.lastName, lastName),
+              eq(coaches.schoolName, schoolName)
+            )
+          )
+          .limit(1);
+        existingCoach = found;
+      }
+      
+      if (existingCoach) {
+        // Check if school or position changed (movement detection)
+        const schoolChanged = existingCoach.schoolName !== schoolName;
+        const positionChanged = staff.title && existingCoach.positionTitle !== staff.title;
+        
+        // Record movement if changed
+        if (schoolChanged || positionChanged) {
+          await this.recordCoachMovement({
+            coachId: existingCoach.id,
+            coachName: `${firstName} ${lastName}`,
+            fromSchool: existingCoach.schoolName,
+            toSchool: schoolName,
+            fromPosition: existingCoach.positionTitle,
+            toPosition: staff.title || existingCoach.positionTitle,
+            movementType: schoolChanged ? 'transfer' : 'promotion',
+            source: 'greenbook',
+          });
+          
+          // Notify users who saved this coach
+          const movement = await this.db.select().from(coachMovements).orderBy(desc(coachMovements.createdAt)).limit(1);
+          if (movement[0]) {
+            await this.notifyUsersOfCoachMovement(existingCoach.id, movement[0]);
+          }
+        }
+        
+        // Update existing coach
+        await this.db.update(coaches).set({
+          schoolName: schoolName,
+          positionTitle: staff.title || existingCoach.positionTitle,
+          email: staff.email || existingCoach.email,
+          phone: staff.phone || existingCoach.phone,
+          updatedAt: new Date(),
+        }).where(eq(coaches.id, existingCoach.id));
+        
+        results.updated++;
+      } else {
+        // Insert new coach
+        await this.db.insert(coaches).values({
+          firstName,
+          lastName,
+          schoolName,
+          positionTitle: staff.title || 'Staff',
+          email: staff.email,
+          phone: staff.phone,
+        });
+        results.added++;
+      }
+    } catch (error) {
+      console.error(`Error syncing staff ${staff.name}:`, error);
+      results.skipped++;
+    }
+  }
+  
+  return results;
+}
+
+// ============= COACH QUICK UPDATES =============
+
+async getCoach(coachId: string) {
+  const [coach] = await this.db
+    .select()
+    .from(coaches)
+    .where(eq(coaches.id, coachId))
+    .limit(1);
+  return coach;
+}
+
+async updateCoach(coachId: string, data: Partial<{
+  firstName: string;
+  lastName: string;
+  schoolName: string;
+  positionTitle: string;
+  email: string;
+  phone: string;
+  updatedAt: Date;
+}>) {
+  await this.db
+    .update(coaches)
+    .set(data)
+    .where(eq(coaches.id, coachId));
+}
+
+Make sure staffContacts and coachMovements are imported from the schema.

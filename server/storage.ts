@@ -679,6 +679,14 @@ export class DatabaseStorage implements IStorage {
     return await this.db.select().from(staffContacts).orderBy(desc(staffContacts.createdAt));
   }
 
+  async clearStaffContactsBySchool(schoolName: string): Promise<number> {
+    const result = await this.db
+      .delete(staffContacts)
+      .where(ilike(staffContacts.schoolName, schoolName))
+      .returning();
+    return result.length;
+  }
+
   async bulkUpsertStaffContacts(contacts: InsertStaffContact[], schoolName: string, source: string): Promise<{ added: number; updated: number; errors: number }> {
     const results = { added: 0, updated: 0, errors: 0 };
     
