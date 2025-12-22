@@ -16,46 +16,36 @@ export default function AdminLogin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("[ADMIN LOGIN] Form submitted");
-    console.log("[ADMIN LOGIN] Email entered:", email);
-    setError("");
-    
-    // JavaScript validation
-    if (!email.trim()) {
-      setError("Please enter your email");
-      return;
-    }
-    if (!password) {
-      setError("Please enter your password");
-      return;
-    }
+    e.stopPropagation();
     
     setIsLoading(true);
-
+    setError('');
+    
     try {
-      console.log("[ADMIN LOGIN] Sending request to /api/admin/login");
-      const response = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      console.log('Attempting login for:', email);
+      
+      const response = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
-        credentials: "include",
       });
-
-      console.log("[ADMIN LOGIN] Response status:", response.status);
+      
+      console.log('Response status:', response.status);
+      
       const data = await response.json();
-      console.log("[ADMIN LOGIN] Response data:", data);
-
-      if (!response.ok) {
-        console.log("[ADMIN LOGIN] Login failed:", data.error);
-        setError(data.error || "Login failed");
-        return;
+      console.log('Response data:', data);
+      
+      if (data.success) {
+        localStorage.setItem('adminAuthenticated', 'true');
+        localStorage.setItem('adminUser', JSON.stringify(data.user));
+        window.location.href = '/admin';
+      } else {
+        setError(data.message || data.error || 'Invalid credentials');
       }
-
-      console.log("[REDIRECT] Login successful, redirecting to /admin/dashboard...");
-      window.location.href = "/admin/dashboard";
     } catch (err) {
-      console.error("[ADMIN LOGIN] Error:", err);
-      setError("Failed to connect to server");
+      console.error('Login error:', err);
+      setError('Login failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
