@@ -1,0 +1,229 @@
+Fix the CSV Upload feature in CoachImporter.tsx to properly import Green Book data.
+
+**The CSV should have two sections:**
+
+1. **School/Team Info** (optional header row, then data):
+   Organization, Nickname, Level Of Play, Conference, Colors, Address, Website, Facebook, Twitter, Instagram, Stadium, Field Surface, Capacity
+
+2. **Contacts/Coaches**:
+   Title, Name, Assignments, EMail, Phone, Cell, X
+
+**Implementation:**
+
+1. **Update the CSV tab in CoachImporter.tsx:**
+
+Add file input that accepts .csv and .xlsx:
+```tsx
+const [csvFile, setCsvFile] = useState<File | null>(null);
+
+const handleFileUpload = async () => {
+  if (!csvFile) return;
+  
+  setIsLoading(true);
+  const formData = new FormData();
+  formData.append('file', csvFile);
+  
+  try {
+    const res = await fetch('/api/admin/parse-greenbook-csv', {
+      method: 'POST',
+      credentials: 'include',
+      body: formData,
+    });
+    const data = await res.json();
+    
+    if (data.success) {
+      setTeamInfo(data.teamInfo);
+      setParsedContacts(data.contacts);
+      setSelectedIds(new Set(data.contacts.map((_: any, i: number) => i)));
+      setSchoolName(data.teamInfo?.name || '');
+      toast({ title: 'CSV parsed successfully' });
+    }
+  } catch (error) {
+    toast({ title: 'Failed to parse CSV', variant: 'destructive' });
+  }
+  setIsLoading(false);
+};
+```
+
+2. **Create new API route /api/admin/parse-greenbook-csv:**
+```typescript
+import multer from 'multer';
+import Papa from 'papaparse';
+import * as XLSX from 'xlsx';
+
+const upload = multer({ storage: multer.memoryStorage() });
+
+app.post('/api/admin/parse-greenbook-csv', requireAdmin, upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+    
+    let rows: any[] = [];
+    const filename = req.file.originalname.toLowerCase();
+    
+    // Parse based on file type
+    if (filename.endsWith('.csv')) {
+      const csvText = req.file.buffer.toString('utf-8');
+      const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+      rows = parsed.data;
+    } else if (filename.endsWith('.xlsx') || filename.endsWith('.xls')) {
+      const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      rows = XLSX.utils.sheet_to_json(sheet);
+    } else {
+      return res.status(400).json({ error: 'Unsupported file type. Use .csv or .xlsx' });
+    }
+    
+    // Detect if this is a contacts CSV or combined CSV
+    const firstRow = rows[0] || {};
+    const headers = Object.keys(firstRow).map(h => h.toLowerCase().trim());
+    
+    let teamInfo: any = null;
+    let contacts: any[] = [];
+    
+    // Check for contact columns
+    const hasContactColumns = headers.some(h => 
+      ['title', 'name', 'email', 'e-mail', 'phone', 'x', 'twitter'].includes(h)
+    );
+    
+    // Check for team info columns
+    const hasTeamColumns = headers.some(h => 
+      ['organization', 'nickname', 'conference', 'stadium'].includes(h)
+    );
+    
+    if (hasTeamColumns && rows.length > 0) {
+      // First row might be team info
+      const row = rows[0];
+      teamInfo = {
+        name: row['Organization'] || row['organization'] || row['School'] || row['school'],
+        nickname: row['Nickname'] || row['nickname'],
+        conference: row['Conference'] || row['conference'],
+        levelOfPlay: row['Level Of Play'] || row['level_of_play'] || row['Level'],
+        colors: row['Colors'] || row['colors'],
+        website: row['Website'] || row['Web Site'] || row['website'],
+        facebook: row['Facebook'] || row['facebook'],
+        twitter: row['Twitter'] || row['X'] || row['twitter'] || row['x'],
+        instagram: row['Instagram'] || row['instagram'],
+        stadiumName: row['Stadium'] || row['stadium'],
+        fieldSurface: row['Field Surface'] || row['field_surface'],
+        capacity: row['Capacity'] || row['capacity'],
+        address: row['Address'] || row['address'],
+      };
+    }
+    
+    // Parse contacts
+    const contactRows = hasTeamColumns ? rows.slice(1) : rows;
+    
+    for (const row of contactRows) {
+      // Map various possible column names
+      const title = row['Title'] || row['title'] || row['Position'] || row['position'] || 'Staff';
+      const name = row['Name'] || row['name'] || row['Full Name'] || row['fullname'] || '';
+      const assignments = row['Assignments'] || row['assignments'] || row['Role'] || row['role'] || null;
+      const email = row['EMail'] || row['Email'] || row['E-Mail'] || row['email'] || row['e-mail'] || '';
+      const phone = row['Phone'] || row['phone'] || row['Cell'] || row['cell'] || null;
+      const twitter = row['X'] || row['x'] || row['Twitter'] || row['twitter'] || null;
+      
+      if (name && email) {
+        // Split name into first/last
+        const nameParts = name.trim().split(' ');
+        const firstName = nameParts[0] || '';
+        const lastName = nameParts.slice(1).join(' ') || '';
+        
+        // Check if contact exists
+        let exists = false;
+        if (email) {
+          const [found] = await db.select().from(coaches).where(eq(coaches.email, email)).limit(1);
+          exists = !!found;
+        }
+        
+        contacts.push({
+          title,
+          name,
+          firstName,
+          lastName,
+          assignments,
+          email,
+          phone,
+          twitter,
+          schoolName: teamInfo?.name || '',
+          isNew: !exists,
+          status: exists ? 'update' : 'new',
+        });
+      }
+    }
+    
+    // Check if school exists
+    let schoolExists = false;
+    if (teamInfo?.name) {
+      const [found] = await db.select().from(schools).where(eq(schools.name, teamInfo.name)).limit(1);
+      schoolExists = !!found;
+      teamInfo.isNew = !schoolExists;
+      teamInfo.status = schoolExists ? 'update' : 'new';
+    }
+    
+    res.json({
+      success: true,
+      teamInfo,
+      contacts,
+      summary: {
+        schoolName: teamInfo?.name || 'Unknown',
+        totalContacts: contacts.length,
+        newContacts: contacts.filter(c => c.isNew).length,
+        updateContacts: contacts.filter(c => !c.isNew).length,
+      }
+    });
+  } catch (error: any) {
+    console.error('CSV parse error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+```
+
+3. **Update the CSV tab UI in CoachImporter.tsx:**
+
+Show file input, upload button, and template download:
+```tsx
+<TabsContent value="csv">
+  <div className="space-y-4">
+    <p className="text-sm text-muted-foreground">
+      Upload a CSV or Excel file with columns: Title, Name, Assignments, EMail, Phone, Cell, X (Twitter)
+    </p>
+    
+    <div className="flex items-center gap-4">
+      <Input
+        type="file"
+        accept=".csv,.xlsx,.xls"
+        onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
+      />
+      <Button onClick={handleFileUpload} disabled={!csvFile || isLoading}>
+        {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+        Upload & Parse
+      </Button>
+    </div>
+    
+    <div className="text-sm">
+      <a href="/api/admin/csv-template" className="text-blue-600 hover:underline">
+        Download CSV template
+      </a>
+    </div>
+  </div>
+</TabsContent>
+```
+
+4. **Add template download route:**
+```typescript
+app.get('/api/admin/csv-template', requireAdmin, (req, res) => {
+  const template = `Title,Name,Assignments,EMail,Phone,Cell,X
+Head Coach,John Smith,,jsmith@university.edu,555-123-4567,,CoachJSmith
+Assistant Coach,Jane Doe,OC,jdoe@university.edu,555-234-5678,,CoachJDoe
+Assistant Coach,Bob Wilson,DC,bwilson@university.edu,,,CoachBob`;
+  
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', 'attachment; filename="greenbook-template.csv"');
+  res.send(template);
+});
+```
+
+Make sure to install papaparse if not already: npm install papaparse @types/papaparse

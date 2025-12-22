@@ -155,18 +155,13 @@ export default function CoachImporter() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
-    if (!schoolName.trim()) {
-      toast({ title: 'Error', description: 'Please enter a school name first', variant: 'destructive' });
-      return;
-    }
 
     const formData = new FormData();
     formData.append('file', file);
 
     setIsParsing(true);
     try {
-      const res = await fetch('/api/upload', {
+      const res = await fetch('/api/admin/parse-greenbook-csv', {
         method: 'POST',
         credentials: 'include',
         body: formData,
@@ -177,9 +172,21 @@ export default function CoachImporter() {
         throw new Error(data.error || 'Upload failed');
       }
       
+      // Set parsed data same as text parser
+      setTeamInfo(data.teamInfo);
+      setParsedContacts(data.contacts || []);
+      setSelectedIds(new Set((data.contacts || []).map((_: any, i: number) => i)));
+      setIsStaged(false);
+      setSyncResults(null);
+      
+      // Auto-fill school name from parsed data
+      if (data.teamInfo?.name) {
+        setSchoolName(data.teamInfo.name);
+      }
+      
       toast({ 
-        title: 'Upload Complete', 
-        description: data.message || `${data.added} coaches added` 
+        title: 'CSV Parsed Successfully', 
+        description: `Found ${data.contacts?.length || 0} contacts${data.teamInfo?.name ? ` for ${data.teamInfo.name}` : ''}` 
       });
     } catch (error: any) {
       toast({ title: 'Upload Error', description: error.message, variant: 'destructive' });
@@ -275,14 +282,14 @@ export default function CoachImporter() {
 
             <TabsContent value="csv" className="space-y-4">
               <div className="text-sm text-muted-foreground">
-                Upload a CSV or Excel file with columns: Name, Position/Title, Email, Phone, Twitter
+                Upload a CSV or Excel file with columns: Title, Name, Assignments, EMail, Phone, Cell, X (Twitter)
               </div>
               <div className="flex items-center gap-4">
                 <Input
                   type="file"
                   accept=".csv,.xlsx,.xls"
                   onChange={handleFileUpload}
-                  disabled={isParsing || !schoolName.trim()}
+                  disabled={isParsing}
                   data-testid="input-file-upload"
                 />
               </div>
@@ -292,6 +299,15 @@ export default function CoachImporter() {
                   Uploading and processing...
                 </div>
               )}
+              <div className="text-sm">
+                <a 
+                  href="/api/admin/csv-template" 
+                  className="text-blue-600 hover:underline"
+                  download="greenbook-template.csv"
+                >
+                  Download CSV template
+                </a>
+              </div>
             </TabsContent>
           </Tabs>
         </CardContent>

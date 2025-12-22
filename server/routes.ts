@@ -6,6 +6,7 @@ import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunityS
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
+import Papa from "papaparse";
 import Anthropic from "@anthropic-ai/sdk";
 import { getStripeClient, getStripePublishableKey } from "./stripeClient";
 import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
@@ -2960,6 +2961,146 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       });
     } catch (error: any) {
       console.error('Parse error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // CSV template download for Green Book import
+  app.get('/api/admin/csv-template', requireAdmin, (req, res) => {
+    const template = `Title,Name,Assignments,EMail,Phone,Cell,X
+Head Coach,John Smith,,jsmith@university.edu,555-123-4567,,CoachJSmith
+Assistant Coach,Jane Doe,OC,jdoe@university.edu,555-234-5678,,CoachJDoe
+Assistant Coach,Bob Wilson,DC,bwilson@university.edu,,,CoachBob
+Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,CoachMike`;
+    
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="greenbook-template.csv"');
+    res.send(template);
+  });
+
+  // CSV/Excel file upload for Green Book import
+  app.post('/api/admin/parse-greenbook-csv', requireAdmin, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+      
+      let rows: any[] = [];
+      const filename = req.file.originalname.toLowerCase();
+      
+      // Parse based on file type
+      if (filename.endsWith('.csv')) {
+        const csvText = req.file.buffer.toString('utf-8');
+        const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+        rows = parsed.data as any[];
+      } else if (filename.endsWith('.xlsx') || filename.endsWith('.xls')) {
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        rows = XLSX.utils.sheet_to_json(sheet);
+      } else {
+        return res.status(400).json({ error: 'Unsupported file type. Use .csv or .xlsx' });
+      }
+      
+      if (rows.length === 0) {
+        return res.status(400).json({ error: 'File is empty or has no data rows' });
+      }
+      
+      // Detect column types
+      const firstRow = rows[0] || {};
+      const headers = Object.keys(firstRow).map(h => h.toLowerCase().trim());
+      
+      let teamInfo: any = null;
+      const contacts: any[] = [];
+      
+      // Check for team info columns
+      const hasTeamColumns = headers.some(h => 
+        ['organization', 'nickname', 'conference', 'stadium'].includes(h)
+      );
+      
+      // Check for contact columns
+      const hasContactColumns = headers.some(h => 
+        ['title', 'name', 'email', 'e-mail', 'phone', 'x', 'twitter'].includes(h)
+      );
+      
+      // If first row has team columns, extract team info
+      if (hasTeamColumns && !hasContactColumns) {
+        const row = rows[0];
+        teamInfo = {
+          name: row['Organization'] || row['organization'] || row['School'] || row['school'],
+          nickname: row['Nickname'] || row['nickname'],
+          conference: row['Conference'] || row['conference'],
+          levelOfPlay: row['Level Of Play'] || row['level_of_play'] || row['Level'],
+          colors: row['Colors'] || row['colors'],
+          website: row['Website'] || row['Web Site'] || row['website'],
+          facebook: row['Facebook'] || row['facebook'],
+          twitter: row['Twitter'] || row['X'] || row['twitter'] || row['x'],
+          instagram: row['Instagram'] || row['instagram'],
+          stadiumName: row['Stadium'] || row['stadium'],
+          fieldSurface: row['Field Surface'] || row['field_surface'],
+          capacity: row['Capacity'] || row['capacity'],
+          address: row['Address'] || row['address'],
+        };
+        rows = rows.slice(1); // Remove team row from contacts
+      }
+      
+      // Parse contacts
+      for (const row of rows) {
+        // Map various possible column names
+        const title = row['Title'] || row['title'] || row['Position'] || row['position'] || 'Staff';
+        const name = row['Name'] || row['name'] || row['Full Name'] || row['fullname'] || '';
+        const assignments = row['Assignments'] || row['assignments'] || row['Role'] || row['role'] || null;
+        const email = row['EMail'] || row['Email'] || row['E-Mail'] || row['email'] || row['e-mail'] || '';
+        const phone = row['Phone'] || row['phone'] || row['Cell'] || row['cell'] || null;
+        const twitter = row['X'] || row['x'] || row['Twitter'] || row['twitter'] || null;
+        
+        if (name && email) {
+          // Split name into first/last
+          const nameParts = name.trim().split(' ');
+          const firstName = nameParts[0] || '';
+          const lastName = nameParts.slice(1).join(' ') || '';
+          
+          // Check if contact exists
+          const exists = await storage.coachExistsByEmail(email);
+          
+          contacts.push({
+            title,
+            name,
+            firstName,
+            lastName,
+            assignments,
+            email,
+            phone,
+            twitter,
+            schoolName: teamInfo?.name || '',
+            isNew: !exists,
+            status: exists ? 'update' : 'new',
+          });
+        }
+      }
+      
+      // Check if school exists
+      if (teamInfo?.name) {
+        const schoolExists = await storage.schoolExistsByName(teamInfo.name);
+        teamInfo.isNew = !schoolExists;
+        teamInfo.status = schoolExists ? 'update' : 'new';
+      }
+      
+      console.log('[CSV PARSE] Parsed', contacts.length, 'contacts from', filename);
+      
+      res.json({
+        success: true,
+        teamInfo,
+        contacts,
+        summary: {
+          schoolName: teamInfo?.name || 'Unknown',
+          totalContacts: contacts.length,
+          newContacts: contacts.filter((c: any) => c.isNew).length,
+          updateContacts: contacts.filter((c: any) => !c.isNew).length,
+        }
+      });
+    } catch (error: any) {
+      console.error('CSV parse error:', error);
       res.status(500).json({ error: error.message });
     }
   });
