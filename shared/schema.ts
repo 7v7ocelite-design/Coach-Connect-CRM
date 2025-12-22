@@ -294,3 +294,25 @@ export const insertCoachMovementSchema = createInsertSchema(coachMovements).omit
 });
 export type InsertCoachMovement = z.infer<typeof insertCoachMovementSchema>;
 export type CoachMovement = typeof coachMovements.$inferSelect;
+
+// User notifications table
+export const userNotifications = pgTable("user_notifications", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  message: text("message"),
+  relatedCoachId: varchar("related_coach_id"),
+  relatedMovementId: varchar("related_movement_id"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserNotificationSchema = createInsertSchema(userNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertUserNotification = z.infer<typeof insertUserNotificationSchema>;
+export type UserNotification = typeof userNotifications.$inferSelect;
