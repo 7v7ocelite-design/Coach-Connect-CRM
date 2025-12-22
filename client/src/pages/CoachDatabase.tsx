@@ -466,23 +466,25 @@ function CoachCard({
 }: any) {
   const [expanded, setExpanded] = useState(false);
 
+  const canViewContacts = isAdmin || hasActiveSubscription;
+
   const handleEmailClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (hasActiveSubscription && coach.email) {
+    if (canViewContacts && coach.email) {
       window.location.href = `mailto:${coach.email}`;
     }
   };
 
   const handlePhoneClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (hasActiveSubscription && coach.phone) {
+    if (canViewContacts && coach.phone) {
       window.location.href = `tel:${coach.phone}`;
     }
   };
 
   const handleSocialClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (hasActiveSubscription && coach.socialMedia) {
+    if (canViewContacts && coach.socialMedia) {
       const url = coach.socialMedia.startsWith("http") 
         ? coach.socialMedia 
         : `https://twitter.com/${coach.socialMedia.replace("@", "")}`;
@@ -569,7 +571,7 @@ function CoachCard({
           {/* Contact Icons Row */}
           <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
             {/* Email */}
-            {hasActiveSubscription ? (
+            {canViewContacts ? (
               coach.email ? (
                 <Button
                   variant="ghost"
@@ -597,7 +599,7 @@ function CoachCard({
             )}
 
             {/* Phone */}
-            {hasActiveSubscription ? (
+            {canViewContacts ? (
               coach.phone ? (
                 <Button
                   variant="ghost"
@@ -625,7 +627,7 @@ function CoachCard({
             )}
 
             {/* Twitter/Social */}
-            {hasActiveSubscription ? (
+            {canViewContacts ? (
               coach.socialMedia ? (
                 <Button
                   variant="ghost"
@@ -692,7 +694,7 @@ function CoachCard({
               exit={{ opacity: 0, height: 0 }}
               className="mt-4 pt-4 border-t border-gray-100 space-y-3"
             >
-              {hasActiveSubscription ? (
+              {canViewContacts ? (
                 <>
                   {coach.email && (
                     <div className="flex items-center gap-2 text-sm">
