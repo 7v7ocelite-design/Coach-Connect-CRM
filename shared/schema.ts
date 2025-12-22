@@ -6,6 +6,7 @@ import {
   boolean,
   integer,
   timestamp,
+  real,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -316,3 +317,56 @@ export const insertUserNotificationSchema = createInsertSchema(userNotifications
 });
 export type InsertUserNotification = z.infer<typeof insertUserNotificationSchema>;
 export type UserNotification = typeof userNotifications.$inferSelect;
+
+// Twitter monitored accounts
+export const twitterMonitoredAccounts = pgTable("twitter_monitored_accounts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  username: text("username").notNull().unique(),
+  displayName: text("display_name"),
+  accountType: text("account_type").default("portal_news"),
+  isActive: boolean("is_active").default(true),
+  lastTweetId: text("last_tweet_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type TwitterMonitoredAccount = typeof twitterMonitoredAccounts.$inferSelect;
+
+// Raw tweets from Twitter API
+export const twitterRawTweets = pgTable("twitter_raw_tweets", {
+  id: varchar("id").primaryKey(),
+  authorUsername: text("author_username").notNull(),
+  content: text("content").notNull(),
+  tweetUrl: text("tweet_url"),
+  postedAt: timestamp("posted_at"),
+  fetchedAt: timestamp("fetched_at").defaultNow(),
+  isProcessed: boolean("is_processed").default(false),
+  isRelevant: boolean("is_relevant"),
+  processingNotes: text("processing_notes"),
+});
+
+export type TwitterRawTweet = typeof twitterRawTweets.$inferSelect;
+
+// AI-extracted intel
+export const intelExtractions = pgTable("intel_extractions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sourceTweetId: varchar("source_tweet_id"),
+  extractionType: text("extraction_type").notNull(),
+  coachName: text("coach_name"),
+  playerName: text("player_name"),
+  fromSchool: text("from_school"),
+  toSchool: text("to_school"),
+  position: text("position"),
+  confidenceScore: real("confidence_score"),
+  rawAiResponse: text("raw_ai_response"),
+  status: text("status").default("pending"),
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertIntelExtractionSchema = createInsertSchema(intelExtractions).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertIntelExtraction = z.infer<typeof insertIntelExtractionSchema>;
+export type IntelExtraction = typeof intelExtractions.$inferSelect;
