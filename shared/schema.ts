@@ -234,6 +234,20 @@ export const schools = pgTable("schools", {
   isActive: boolean("is_active").default(true),
   lastSyncedAt: timestamp("last_synced_at"),
   createdAt: timestamp("created_at").defaultNow(),
+  nickname: text("nickname"),
+  levelOfPlay: text("level_of_play"),
+  colors: text("colors"),
+  address: text("address"),
+  website: text("website"),
+  facebook: text("facebook"),
+  twitter: text("twitter"),
+  instagram: text("instagram"),
+  gameDayPhone: text("game_day_phone"),
+  officePhone: text("office_phone"),
+  stadiumName: text("stadium_name"),
+  fieldSurface: text("field_surface"),
+  capacity: text("capacity"),
+  logoUrl: text("logo_url"),
 });
 
 export const insertSchoolSchema = createInsertSchema(schools).omit({
