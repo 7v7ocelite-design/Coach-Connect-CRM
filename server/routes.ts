@@ -1004,6 +1004,20 @@ export async function registerRoutes(
   // Get current user info
   app.get("/api/me", async (req, res) => {
     try {
+      // Check for admin session first
+      if (req.session?.isAdmin && req.session?.adminId) {
+        const admin = await storage.getUser(req.session.adminId);
+        return res.json({
+          user: { 
+            id: admin?.id || req.session.adminId, 
+            email: admin?.email || 'admin', 
+            isAdmin: true 
+          },
+          hasActiveSubscription: true,
+          subscriptionStatus: 'active',
+        });
+      }
+
       if (!req.session?.userId) {
         return res.json({ user: null, hasActiveSubscription: false });
       }
@@ -1013,7 +1027,7 @@ export async function registerRoutes(
         return res.json({ user: null, hasActiveSubscription: false });
       }
 
-      const hasActiveSubscription = user.subscriptionStatus === "active" || req.session.isAdmin === true;
+      const hasActiveSubscription = user.subscriptionStatus === "active";
 
       res.json({
         user: { id: user.id, email: user.email, isAdmin: user.isAdmin },
