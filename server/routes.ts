@@ -1449,13 +1449,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.get('/api/notifications', async (req, res) => {
     try {
-      const user = req.user as any;
-      if (!user?.id) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.status(401).json({ error: 'Not authenticated' });
       }
       
-      const notifications = await storage.getUserNotifications(user.id);
-      const unreadCount = await storage.getUnreadNotificationCount(user.id);
+      const notifications = await storage.getUserNotifications(userId);
+      const unreadCount = await storage.getUnreadNotificationCount(userId);
       
       res.json({ 
         success: true, 
@@ -1469,12 +1469,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.get('/api/notifications/unread-count', async (req, res) => {
     try {
-      const user = req.user as any;
-      if (!user?.id) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.json({ count: 0 });
       }
       
-      const count = await storage.getUnreadNotificationCount(user.id);
+      const count = await storage.getUnreadNotificationCount(userId);
       res.json({ count });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -1483,8 +1483,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.post('/api/notifications/:id/read', async (req, res) => {
     try {
-      const user = req.user as any;
-      if (!user?.id) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.status(401).json({ error: 'Not authenticated' });
       }
       
@@ -1497,12 +1497,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.post('/api/notifications/mark-all-read', async (req, res) => {
     try {
-      const user = req.user as any;
-      if (!user?.id) {
+      const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      if (!userId) {
         return res.status(401).json({ error: 'Not authenticated' });
       }
       
-      await storage.markAllNotificationsRead(user.id);
+      await storage.markAllNotificationsRead(userId);
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
