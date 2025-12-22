@@ -73,6 +73,31 @@ export default function AdminSync() {
   const queryClient = useQueryClient();
   const [inputText, setInputText] = useState("");
   const [parsedCoaches, setParsedCoaches] = useState<ParsedCoach[]>([]);
+  const [isCleaningUp, setIsCleaningUp] = useState(false);
+
+  const cleanupDatabase = async () => {
+    setIsCleaningUp(true);
+    try {
+      const res = await fetch('/api/admin/cleanup-school-names', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        toast({
+          title: 'Database Cleaned',
+          description: `Fixed ${data.schoolsFixed} schools and ${data.coachesFixed} coaches`,
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/coaches'] });
+      } else {
+        toast({ title: 'Cleanup failed', description: data.error, variant: 'destructive' });
+      }
+    } catch (error) {
+      toast({ title: 'Cleanup failed', variant: 'destructive' });
+    }
+    setIsCleaningUp(false);
+  };
   
   const { data: authStatus, isLoading: authLoading } = useQuery({
     queryKey: ["/api/admin/check"],
@@ -362,6 +387,38 @@ export default function AdminSync() {
               </CardContent>
             </Card>
           )}
+
+          {/* Database Maintenance Card */}
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5 text-gray-500" />
+                Database Maintenance
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium">Cleanup School Names</p>
+                  <p className="text-xs text-muted-foreground">
+                    Fix any polluted school names in the database (removes "Nickname", "Level Of Play", etc.)
+                  </p>
+                </div>
+                <Button 
+                  onClick={cleanupDatabase} 
+                  disabled={isCleaningUp}
+                  variant="outline"
+                  data-testid="btn-cleanup-database"
+                >
+                  {isCleaningUp ? (
+                    <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Cleaning...</>
+                  ) : (
+                    <><RefreshCw className="h-4 w-4 mr-2" /> Cleanup School Names</>
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </motion.div>
       </main>
     </div>

@@ -849,6 +849,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async syncStaffToCoaches(schoolName: string, division?: string): Promise<{ added: number; updated: number; movements: number }> {
+    // Clean the school name first to ensure consistent data
+    const cleanedSchoolName = this.cleanSchoolName(schoolName);
     const staffList = await this.getStaffContacts(schoolName);
     const results = { added: 0, updated: 0, movements: 0 };
 
@@ -865,15 +867,16 @@ export class DatabaseStorage implements IStorage {
         : (staff.title || 'Staff');
       
       if (existingCoach) {
-        const schoolChanged = existingCoach.schoolName !== schoolName;
+        const existingCleanSchool = this.cleanSchoolName(existingCoach.schoolName);
+        const schoolChanged = existingCleanSchool !== cleanedSchoolName;
         const positionChanged = existingCoach.positionTitle !== positionTitle;
         
         if (schoolChanged || positionChanged) {
           const movement = await this.recordCoachMovement({
             coachId: existingCoach.id,
             coachName: `${existingCoach.firstName} ${existingCoach.lastName}`,
-            fromSchool: existingCoach.schoolName,
-            toSchool: schoolName,
+            fromSchool: existingCleanSchool || existingCoach.schoolName,
+            toSchool: cleanedSchoolName,
             fromPosition: existingCoach.positionTitle,
             toPosition: positionTitle,
             movementType: schoolChanged ? 'transfer' : 'promotion',
@@ -886,7 +889,7 @@ export class DatabaseStorage implements IStorage {
         await this.updateCoach(existingCoach.id, {
           firstName,
           lastName,
-          schoolName,
+          schoolName: cleanedSchoolName,
           positionTitle,
           phone: staff.phone || staff.cell || existingCoach.phone,
           socialMedia: staff.twitter || existingCoach.socialMedia,
@@ -898,7 +901,7 @@ export class DatabaseStorage implements IStorage {
           lastName,
           email: staff.email,
           phone: staff.phone || staff.cell || '',
-          schoolName,
+          schoolName: cleanedSchoolName,
           positionTitle,
           divisionLevel: division || 'FBS',
           socialMedia: staff.twitter,
@@ -996,6 +999,93 @@ export class DatabaseStorage implements IStorage {
     }
     
     return savedByUsers.length;
+  }
+
+  // Helper to clean school names
+  private cleanSchoolName(name: string | null | undefined): string {
+    if (!name) return '';
+    const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA', 'NAIA', 'Address'];
+    let cleaned = name;
+    for (const word of stopWords) {
+      const idx = cleaned.indexOf(word);
+      if (idx > 0) {
+        cleaned = cleaned.substring(0, idx).trim();
+      }
+    }
+    return cleaned;
+  }
+
+  // Update coaches with polluted school names to use clean name
+  async cleanupCoachSchoolNames(cleanSchoolName: string): Promise<number> {
+    // Update coaches where schoolName starts with the clean name but has extra text
+    const result = await this.db
+      .update(coaches)
+      .set({ schoolName: cleanSchoolName })
+      .where(
+        and(
+          ilike(coaches.schoolName, `${cleanSchoolName}%`),
+          sql`length(${coaches.schoolName}) > ${cleanSchoolName.length}`
+        )
+      );
+    
+    return 0; // Drizzle doesn't return affected rows count easily
+  }
+
+  // Cleanup all polluted school and coach names in database
+  async cleanupAllSchoolNames(): Promise<{ schoolsFixed: number; coachesFixed: number }> {
+    const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA', 'NAIA', 'Address'];
+    
+    // Get all schools
+    const allSchools = await this.db.select().from(schools);
+    let schoolsFixed = 0;
+    
+    for (const school of allSchools) {
+      let cleanName = school.name;
+      let needsUpdate = false;
+      
+      for (const word of stopWords) {
+        const idx = cleanName.indexOf(word);
+        if (idx > 0) {
+          cleanName = cleanName.substring(0, idx).trim();
+          needsUpdate = true;
+        }
+      }
+      
+      if (needsUpdate) {
+        await this.db.update(schools)
+          .set({ name: cleanName })
+          .where(eq(schools.id, school.id));
+        schoolsFixed++;
+      }
+    }
+    
+    // Get all coaches and fix their school names
+    const allCoaches = await this.db.select().from(coaches);
+    let coachesFixed = 0;
+    
+    for (const coach of allCoaches) {
+      if (!coach.schoolName) continue;
+      
+      let cleanName = coach.schoolName;
+      let needsUpdate = false;
+      
+      for (const word of stopWords) {
+        const idx = cleanName.indexOf(word);
+        if (idx > 0) {
+          cleanName = cleanName.substring(0, idx).trim();
+          needsUpdate = true;
+        }
+      }
+      
+      if (needsUpdate) {
+        await this.db.update(coaches)
+          .set({ schoolName: cleanName })
+          .where(eq(coaches.id, coach.id));
+        coachesFixed++;
+      }
+    }
+    
+    return { schoolsFixed, coachesFixed };
   }
 }
 

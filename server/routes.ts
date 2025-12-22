@@ -21,6 +21,20 @@ import NodeCache from "node-cache";
 const rssParser = new Parser();
 const newsCache = new NodeCache({ stdTTL: 900 }); // 15 min cache
 
+// Helper function to clean school names - remove polluted text from Green Book parsing
+function cleanSchoolName(name: string | null | undefined): string {
+  if (!name) return '';
+  const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA', 'NAIA', 'Address'];
+  let cleaned = name;
+  for (const word of stopWords) {
+    const idx = cleaned.indexOf(word);
+    if (idx > 0) {
+      cleaned = cleaned.substring(0, idx).trim();
+    }
+  }
+  return cleaned;
+}
+
 // RSS Feeds by Division - Focus on Transfer Portal, Coaching Changes, NIL
 const RSS_FEEDS = {
   fbs: [
@@ -2710,14 +2724,15 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       // Extract Organization/School Name - MUST stop at "Nickname" or newline
       const orgMatch = text.match(/Organization\s*\n?\s*([^\n]+?)(?=\s*Nickname|\n|$)/i);
       if (orgMatch) {
-        teamInfo.name = orgMatch[1].trim();
+        // Clean immediately - remove any polluted text
+        teamInfo.name = cleanSchoolName(orgMatch[1].trim());
       }
       
       // Fallback: look for school name ending with UNIV., UNIVERSITY, COLLEGE, etc.
       if (!teamInfo.name) {
         const altMatch = text.match(/^([A-Z][A-Z\s&.'()\-]*(?:UNIV\.?|UNIVERSITY|COLLEGE|STATE|TECH))(?=\s|$|\n)/im);
         if (altMatch) {
-          teamInfo.name = altMatch[1].trim();
+          teamInfo.name = cleanSchoolName(altMatch[1].trim());
         }
       }
       
@@ -3170,9 +3185,22 @@ Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,Co
   // Upsert school (create or update)
   app.post('/api/admin/upsert-school', requireAdmin, async (req, res) => {
     try {
-      console.log('[UPSERT SCHOOL] Request body:', JSON.stringify(req.body, null, 2));
-      const result = await storage.upsertSchool(req.body);
+      let schoolData = { ...req.body };
+      
+      // Clean the school name before saving
+      if (schoolData.name) {
+        schoolData.name = cleanSchoolName(schoolData.name);
+      }
+      
+      console.log('[UPSERT SCHOOL] Saving:', schoolData.name);
+      const result = await storage.upsertSchool(schoolData);
       console.log('[UPSERT SCHOOL] Result:', result.isNew ? 'NEW' : 'UPDATED', result.school?.name);
+      
+      // Also update any coaches that have polluted school names matching this school
+      if (result && schoolData.name) {
+        await storage.cleanupCoachSchoolNames(schoolData.name);
+      }
+      
       res.json({ 
         success: true, 
         school: result,
@@ -3188,7 +3216,10 @@ Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,Co
   app.get('/api/schools/by-name/:name', async (req, res) => {
     try {
       const schoolName = decodeURIComponent(req.params.name);
-      const result = await storage.getSchoolByName(schoolName);
+      // Clean the input name to ensure we find matching school
+      const cleanedName = cleanSchoolName(schoolName);
+      
+      const result = await storage.getSchoolByName(cleanedName);
       
       if (result) {
         res.json({ 
@@ -3201,6 +3232,21 @@ Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,Co
       }
     } catch (error: any) {
       console.error("Get school by name error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Database cleanup utility - clean polluted school names
+  app.post('/api/admin/cleanup-school-names', requireAdmin, async (req, res) => {
+    try {
+      const result = await storage.cleanupAllSchoolNames();
+      res.json({
+        success: true,
+        message: `Cleaned ${result.schoolsFixed} schools and ${result.coachesFixed} coaches`,
+        ...result
+      });
+    } catch (error: any) {
+      console.error("[CLEANUP] Error:", error);
       res.status(500).json({ error: error.message });
     }
   });

@@ -1,0 +1,310 @@
+Ensure the import system properly syncs data to the database so ALL users see updated information.
+
+**PART 1: Fix School Name Storage - Clean Before Saving**
+
+In the /api/admin/upsert-school route, clean the school name before saving:
+```typescript
+app.post('/api/admin/upsert-school', requireAdmin, async (req, res) => {
+  try {
+    let schoolData = { ...req.body };
+    
+    // Clean the school name - remove any polluted text
+    if (schoolData.name) {
+      const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA', 'Address'];
+      let cleanName = schoolData.name;
+      for (const word of stopWords) {
+        const idx = cleanName.indexOf(word);
+        if (idx > 0) {
+          cleanName = cleanName.substring(0, idx).trim();
+        }
+      }
+      schoolData.name = cleanName;
+    }
+    
+    console.log('[UPSERT SCHOOL] Saving:', schoolData.name);
+    
+    const result = await storage.upsertSchool(schoolData);
+    
+    // Also update any coaches that have this school name (clean their schoolName too)
+    if (result && schoolData.name) {
+      await db.update(coaches)
+        .set({ schoolName: schoolData.name })
+        .where(
+          or(
+            eq(coaches.schoolName, schoolData.name),
+            like(coaches.schoolName, `${schoolData.name}%`)
+          )
+        );
+    }
+    
+    res.json({ 
+      success: true, 
+      school: result,
+      message: result.isNew ? 'School created' : 'School updated'
+    });
+  } catch (error: any) {
+    console.error('[UPSERT SCHOOL] Error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+```
+
+**PART 2: Fix Coach Sync - Use Clean School Name**
+
+In the syncStaffToCoaches storage method, ensure coaches are saved with the clean school name:
+```typescript
+async syncStaffToCoaches(schoolName: string) {
+  // Clean the school name first
+  let cleanSchoolName = schoolName;
+  const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA'];
+  for (const word of stopWords) {
+    const idx = cleanSchoolName.indexOf(word);
+    if (idx > 0) {
+      cleanSchoolName = cleanSchoolName.substring(0, idx).trim();
+    }
+  }
+  
+  const staffList = await this.getStaffContactsBySchool(schoolName);
+  // ... rest of the method uses cleanSchoolName when inserting/updating coaches
+}
+```
+
+**PART 3: Fix Parser - Return Clean School Name**
+
+In /api/admin/parse-greenbook-text, clean the school name immediately after extraction:
+```typescript
+// After extracting organization name
+if (orgMatch) {
+  let name = orgMatch[1].trim();
+  // Clean immediately
+  const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors'];
+  for (const word of stopWords) {
+    const idx = name.indexOf(word);
+    if (idx > 0) {
+      name = name.substring(0, idx).trim();
+    }
+  }
+  teamInfo.name = name;
+}
+```
+
+**PART 4: Add Database Cleanup Utility Route**
+
+Add a one-time cleanup route to fix existing polluted data:
+```typescript
+app.post('/api/admin/cleanup-school-names', requireAdmin, async (req, res) => {
+  try {
+    const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA', 'Address'];
+    
+    // Get all schools
+    const allSchools = await db.select().from(schools);
+    let schoolsFixed = 0;
+    
+    for (const school of allSchools) {
+      let cleanName = school.name;
+      let needsUpdate = false;
+      
+      for (const word of stopWords) {
+        const idx = cleanName.indexOf(word);
+        if (idx > 0) {
+          cleanName = cleanName.substring(0, idx).trim();
+          needsUpdate = true;
+        }
+      }
+      
+      if (needsUpdate) {
+        await db.update(schools)
+          .set({ name: cleanName })
+          .where(eq(schools.id, school.id));
+        schoolsFixed++;
+      }
+    }
+    
+    // Get all coaches and fix their school names
+    const allCoaches = await db.select().from(coaches);
+    let coachesFixed = 0;
+    
+    for (const coach of allCoaches) {
+      if (!coach.schoolName) continue;
+      
+      let cleanName = coach.schoolName;
+      let needsUpdate = false;
+      
+      for (const word of stopWords) {
+        const idx = cleanName.indexOf(word);
+        if (idx > 0) {
+          cleanName = cleanName.substring(0, idx).trim();
+          needsUpdate = true;
+        }
+      }
+      
+      if (needsUpdate) {
+        await db.update(coaches)
+          .set({ schoolName: cleanName })
+          .where(eq(coaches.id, coach.id));
+        coachesFixed++;
+      }
+    }
+    
+    res.json({
+      success: true,
+      message: `Cleaned ${schoolsFixed} schools and ${coachesFixed} coaches`,
+      schoolsFixed,
+      coachesFixed
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+```
+
+**PART 5: Add Cleanup Button to Admin Dashboard**
+
+In the Admin page, add a "Cleanup Database" button (maybe in Data tab):
+```tsx
+const [isCleaningUp, setIsCleaningUp] = useState(false);
+
+const cleanupDatabase = async () => {
+  setIsCleaningUp(true);
+  try {
+    const res = await fetch('/api/admin/cleanup-school-names', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    const data = await res.json();
+    
+    if (data.success) {
+      toast({
+        title: 'Database Cleaned',
+        description: `Fixed ${data.schoolsFixed} schools and ${data.coachesFixed} coaches`,
+      });
+    }
+  } catch (error) {
+    toast({ title: 'Cleanup failed', variant: 'destructive' });
+  }
+  setIsCleaningUp(false);
+};
+
+// In the UI:
+<Button onClick={cleanupDatabase} disabled={isCleaningUp} variant="outline">
+  {isCleaningUp ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+  Cleanup School Names
+</Button>
+```
+
+**PART 6: Update CoachImporter Sync Flow**
+
+Make sure the complete sync flow works:
+```tsx
+// After syncing school, also update any existing coaches with that school
+const syncSchool = async () => {
+  if (!teamInfo?.name) return;
+  
+  setIsSyncingSchool(true);
+  try {
+    // Clean the name before sending
+    let cleanName = teamInfo.name;
+    const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors'];
+    for (const word of stopWords) {
+      const idx = cleanName.indexOf(word);
+      if (idx > 0) {
+        cleanName = cleanName.substring(0, idx).trim();
+      }
+    }
+    
+    const schoolPayload = { ...teamInfo, name: cleanName };
+    
+    const res = await fetch('/api/admin/upsert-school', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(schoolPayload),
+    });
+    
+    const data = await res.json();
+    
+    if (data.success) {
+      // Update local state with clean name
+      setTeamInfo({ ...teamInfo, name: cleanName });
+      setSchoolName(cleanName);
+      setSchoolSynced(true);
+      
+      toast({ 
+        title: 'School Synced!', 
+        description: `${cleanName} is now in the database. All users can see it.`
+      });
+    }
+  } catch (error) {
+    toast({ title: 'Sync failed', variant: 'destructive' });
+  }
+  setIsSyncingSchool(false);
+};
+```
+
+**PART 7: Verify School Profile Modal Uses Correct Query**
+
+Make sure SchoolProfileModal fetches by clean name:
+```typescript
+// The /api/schools/by-name/:name route should handle both exact and partial matches
+app.get('/api/schools/by-name/:name', async (req, res) => {
+  try {
+    const schoolName = decodeURIComponent(req.params.name);
+    
+    // Clean the input name too
+    let cleanName = schoolName;
+    const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors'];
+    for (const word of stopWords) {
+      const idx = cleanName.indexOf(word);
+      if (idx > 0) {
+        cleanName = cleanName.substring(0, idx).trim();
+      }
+    }
+    
+    // Try exact match first
+    let [school] = await db
+      .select()
+      .from(schools)
+      .where(eq(schools.name, cleanName))
+      .limit(1);
+    
+    // If not found, try partial match
+    if (!school) {
+      [school] = await db
+        .select()
+        .from(schools)
+        .where(like(schools.name, `${cleanName}%`))
+        .limit(1);
+    }
+    
+    if (school) {
+      const coachResult = await db
+        .select({ count: count() })
+        .from(coaches)
+        .where(eq(coaches.schoolName, school.name));
+      
+      res.json({ 
+        success: true, 
+        school,
+        coachCount: coachResult[0]?.count || 0
+      });
+    } else {
+      res.status(404).json({ error: 'School not found' });
+    }
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+```
+
+**PART 8: Add Real-Time Badge for Last Updated**
+
+In the school information display, show when it was last synced:
+```tsx
+{school.lastSyncedAt && (
+  <p className="text-xs text-muted-foreground">
+    Last updated: {formatDistanceToNow(new Date(school.lastSyncedAt), { addSuffix: true })}
+  </p>
+)}
+```
+
+Import: `import { formatDistanceToNow } from 'date-fns';`

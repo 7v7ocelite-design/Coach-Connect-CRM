@@ -48,6 +48,20 @@ export default function CoachImporter() {
     setSyncResults(null);
   };
 
+  // Helper to clean school names locally
+  const cleanSchoolNameLocal = (name: string | null | undefined): string => {
+    if (!name) return '';
+    const stopWords = ['Nickname', 'Level Of Play', 'Conference', 'Colors', 'NCAA', 'NAIA', 'Address'];
+    let cleaned = name;
+    for (const word of stopWords) {
+      const idx = cleaned.indexOf(word);
+      if (idx > 0) {
+        cleaned = cleaned.substring(0, idx).trim();
+      }
+    }
+    return cleaned;
+  };
+
   const syncSchool = async () => {
     if (!teamInfo?.name) {
       toast({ title: 'No school to sync', variant: 'destructive' });
@@ -56,19 +70,26 @@ export default function CoachImporter() {
     
     setIsSyncingSchool(true);
     try {
+      // Clean the name before sending
+      const cleanName = cleanSchoolNameLocal(teamInfo.name);
+      const schoolPayload = { ...teamInfo, name: cleanName };
+      
       const res = await fetch('/api/admin/upsert-school', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(teamInfo),
+        body: JSON.stringify(schoolPayload),
       });
       const data = await res.json();
       
       if (data.success) {
+        // Update local state with clean name
+        setTeamInfo({ ...teamInfo, name: cleanName });
+        setSchoolName(cleanName);
         setSchoolSynced(true);
         toast({ 
-          title: 'School synced!', 
-          description: data.message || `${teamInfo.name} saved to database`
+          title: 'School Synced!', 
+          description: `${cleanName} is now in the database. All users can see it.`
         });
       } else {
         toast({ title: 'Sync failed', description: data.error, variant: 'destructive' });
