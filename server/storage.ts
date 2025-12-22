@@ -12,6 +12,7 @@ import {
   dashboardLayouts,
   schools,
   staffContacts,
+  coachMovements,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -30,7 +31,9 @@ import {
   type School,
   type InsertSchool,
   type StaffContact,
-  type InsertStaffContact
+  type InsertStaffContact,
+  type CoachMovement,
+  type InsertCoachMovement
 } from "@shared/schema";
 import { and } from "drizzle-orm";
 
@@ -701,6 +704,85 @@ export class DatabaseStorage implements IStorage {
         }
       } catch (err) {
         results.errors++;
+      }
+    }
+    
+    return results;
+  }
+
+  async recordCoachMovement(data: InsertCoachMovement): Promise<CoachMovement> {
+    const [movement] = await this.db.insert(coachMovements).values(data).returning();
+    return movement;
+  }
+
+  async getRecentMovements(limit: number = 20): Promise<CoachMovement[]> {
+    return await this.db
+      .select()
+      .from(coachMovements)
+      .orderBy(desc(coachMovements.movementDate))
+      .limit(limit);
+  }
+
+  async getMovementsByCoach(coachId: string): Promise<CoachMovement[]> {
+    return await this.db
+      .select()
+      .from(coachMovements)
+      .where(eq(coachMovements.coachId, coachId))
+      .orderBy(desc(coachMovements.movementDate));
+  }
+
+  async syncStaffToCoaches(schoolName: string, division?: string): Promise<{ added: number; updated: number; movements: number }> {
+    const staffList = await this.getStaffContacts(schoolName);
+    const results = { added: 0, updated: 0, movements: 0 };
+
+    for (const staff of staffList) {
+      if (!staff.email) continue;
+      
+      const existingCoach = await this.getCoachByEmail(staff.email);
+      const nameParts = staff.name.split(' ');
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || '';
+      const positionTitle = staff.title || 'Staff';
+      
+      if (existingCoach) {
+        const schoolChanged = existingCoach.schoolName !== schoolName;
+        const positionChanged = existingCoach.positionTitle !== positionTitle;
+        
+        if (schoolChanged || positionChanged) {
+          await this.recordCoachMovement({
+            coachId: existingCoach.id,
+            coachName: `${existingCoach.firstName} ${existingCoach.lastName}`,
+            fromSchool: existingCoach.schoolName,
+            toSchool: schoolName,
+            fromPosition: existingCoach.positionTitle,
+            toPosition: positionTitle,
+            movementType: schoolChanged ? 'transfer' : 'promotion',
+            source: 'greenbook',
+          });
+          results.movements++;
+        }
+        
+        await this.updateCoach(existingCoach.id, {
+          firstName,
+          lastName,
+          schoolName,
+          positionTitle,
+          phone: staff.phone || staff.cell || existingCoach.phone,
+          socialMedia: staff.twitter || existingCoach.socialMedia,
+        });
+        results.updated++;
+      } else {
+        await this.createCoach({
+          firstName,
+          lastName,
+          email: staff.email,
+          phone: staff.phone || staff.cell || '',
+          schoolName,
+          positionTitle,
+          divisionLevel: division || 'FBS',
+          socialMedia: staff.twitter,
+        });
+        results.added++;
       }
     }
     

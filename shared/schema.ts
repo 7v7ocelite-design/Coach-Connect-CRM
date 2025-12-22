@@ -269,3 +269,28 @@ export const insertStaffContactSchema = createInsertSchema(staffContacts).omit({
 });
 export type InsertStaffContact = z.infer<typeof insertStaffContactSchema>;
 export type StaffContact = typeof staffContacts.$inferSelect;
+
+// Coach movements table for tracking the "coaching carousel"
+export const coachMovements = pgTable("coach_movements", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id"),
+  coachName: text("coach_name").notNull(),
+  fromSchool: text("from_school"),
+  toSchool: text("to_school"),
+  fromPosition: text("from_position"),
+  toPosition: text("to_position"),
+  movementType: text("movement_type").default("transfer"),
+  movementDate: timestamp("movement_date").defaultNow(),
+  source: text("source"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCoachMovementSchema = createInsertSchema(coachMovements).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertCoachMovement = z.infer<typeof insertCoachMovementSchema>;
+export type CoachMovement = typeof coachMovements.$inferSelect;
