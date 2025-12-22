@@ -3503,15 +3503,15 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
         .orderBy(desc(coachingNews.publishedAt))
         .limit(limitNum);
       
-      // Combine and format for carousel
+      // Combine and format for carousel - handle null timestamps
       const carouselItems = [
         ...intel.map(item => ({
           id: item.id,
           type: 'intel',
-          headline: `${item.coachName}: ${item.fromSchool || 'Unknown'} → ${item.toSchool || 'Unknown'}`,
+          headline: `${item.coachName || 'Unknown'}: ${item.fromSchool || 'Unknown'} → ${item.toSchool || 'Unknown'}`,
           subtext: item.position || item.extractionType,
           source: 'Twitter Intel',
-          timestamp: item.createdAt,
+          timestamp: item.createdAt ? new Date(item.createdAt).toISOString() : new Date().toISOString(),
           confidence: item.confidenceScore,
         })),
         ...news.map(item => ({
@@ -3520,10 +3520,10 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
           headline: item.headline,
           subtext: item.summary,
           source: 'Verified News',
-          timestamp: item.publishedAt,
+          timestamp: item.publishedAt ? new Date(item.publishedAt).toISOString() : new Date().toISOString(),
           newsType: item.newsType,
         }))
-      ].sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
+      ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
        .slice(0, limitNum);
       
       res.json({ 
@@ -3596,14 +3596,27 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       
       (global as any).lastTwitterFetch = now;
       
-      // Import and run the Twitter fetch
-      const { twitterService } = await import('./services/twitter-service');
-      const result = await twitterService.fetchAllMonitoredTweets();
+      // Import and run the Twitter fetch using named exports
+      const { fetchAllMonitoredAccounts, isTwitterConfigured } = await import('./services/twitter-service');
+      
+      if (!isTwitterConfigured()) {
+        return res.json({
+          success: false,
+          message: 'Twitter API is not configured',
+          newTweets: 0,
+          accountsChecked: 0
+        });
+      }
+      
+      const results = await fetchAllMonitoredAccounts();
+      const totalNewTweets = results.reduce((sum, r) => sum + r.count, 0);
       
       res.json({ 
         success: true, 
-        message: `Fetched ${result.newTweets} new tweets from ${result.accountsChecked} accounts`,
-        ...result
+        message: `Fetched ${totalNewTweets} new tweets from ${results.length} accounts`,
+        newTweets: totalNewTweets,
+        accountsChecked: results.length,
+        results
       });
     } catch (error: any) {
       console.error('Error refreshing Twitter:', error);

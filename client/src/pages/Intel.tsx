@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Layout from "@/components/Layout";
 import ChatWidget from "@/components/ChatWidget";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,8 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { DivisionTabs, type DivisionFilter } from "@/components/ui/DivisionTabs";
 import { NewsCard } from "@/components/ui/NewsCard";
-import { NewsCardSkeleton, TwitterSkeleton } from "@/components/ui/NewsCardSkeleton";
+import { NewsCardSkeleton } from "@/components/ui/NewsCardSkeleton";
 import { usePortalNews } from "@/hooks/usePortalNews";
+import TwitterFeed from "@/components/TwitterFeed";
+import CoachingCarousel from "@/components/CoachingCarousel";
 import { 
   CalendarDays, 
   AlertTriangle, 
@@ -15,8 +17,7 @@ import {
   Info,
   ArrowRight,
   Newspaper,
-  RefreshCw,
-  ExternalLink
+  RefreshCw
 } from "lucide-react";
 import { MOCK_CHANGES } from "@/lib/mockData";
 import { differenceInDays } from "date-fns";
@@ -30,19 +31,6 @@ export default function Intel() {
   const daysUntilOpen = differenceInDays(portalOpenDate, today);
   const isPortalOpen = today >= portalOpenDate && today <= portalCloseDate;
   const isPortalClosed = today > portalCloseDate;
-
-  useEffect(() => {
-    const script = document.createElement('script');
-    script.src = 'https://platform.twitter.com/widgets.js';
-    script.async = true;
-    document.body.appendChild(script);
-    
-    return () => {
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
-    };
-  }, []);
 
   const { 
     articles, 
@@ -230,148 +218,36 @@ export default function Intel() {
 
             {/* RIGHT COLUMN: Division-specific feeds (2/5 width) */}
             <div className="lg:col-span-2 space-y-4">
-              
-              {/* FBS Portal Updates */}
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div className="bg-blue-600 px-4 py-3 flex items-center gap-2">
-                  <span className="text-xl">🏈</span>
-                  <h3 className="font-semibold text-white">FBS Portal Updates</h3>
-                </div>
-                <div className="p-3 bg-gray-50 max-h-[300px] overflow-y-auto">
-                  <a 
-                    className="twitter-timeline" 
-                    data-height="280"
-                    data-theme="light"
-                    data-chrome="noheader nofooter noborders transparent"
-                    href="https://twitter.com/On3Transfers"
-                  >
-                    <div className="p-4 text-center text-sm text-gray-500">
-                      <div className="animate-pulse">Loading @On3Transfers...</div>
-                    </div>
-                  </a>
-                </div>
-              </div>
+              <TwitterFeed 
+                title="FBS PORTAL UPDATES"
+                bgColor="bg-blue-600"
+                division="FBS"
+                icon={<span className="text-lg">🏈</span>}
+                limit={10}
+              />
 
-              {/* FCS Portal Updates */}
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div className="bg-green-600 px-4 py-3 flex items-center gap-2">
-                  <img 
-                    src="/attached_assets/generated_images/fcs_division_shield_logo.png" 
-                    alt="FCS Logo" 
-                    className="h-6 w-6 object-contain rounded"
-                  />
-                  <h3 className="font-semibold text-white">FCS Portal Updates</h3>
-                </div>
-                <div className="p-3 bg-gray-50 max-h-[300px] overflow-y-auto">
-                  <a 
-                    className="twitter-timeline" 
-                    data-height="280"
-                    data-theme="light"
-                    data-chrome="noheader nofooter noborders transparent"
-                    href="https://twitter.com/FCS_Transfer"
-                  >
-                    <div className="p-4 text-center text-sm text-gray-500">
-                      <div className="animate-pulse">Loading FCS Portal...</div>
-                    </div>
-                  </a>
-                </div>
-              </div>
+              <TwitterFeed 
+                title="FCS PORTAL UPDATES"
+                bgColor="bg-green-600"
+                division="FCS"
+                icon={<span className="text-lg">🏟️</span>}
+                limit={10}
+              />
 
-              {/* D2/D3 Updates */}
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div className="bg-purple-600 px-4 py-3 flex items-center gap-3">
-                  <img 
-                    src="/attached_assets/generated_images/d2_division_circle_logo.png" 
-                    alt="D2 Logo" 
-                    className="h-6 w-6 object-contain rounded"
-                  />
-                  <img 
-                    src="/attached_assets/generated_images/d3_division_circle_logo.png" 
-                    alt="D3 Logo" 
-                    className="h-6 w-6 object-contain rounded"
-                  />
-                  <h3 className="font-semibold text-white">D2/D3 Updates</h3>
-                </div>
-                <div className="p-3 bg-gray-50 max-h-[300px] overflow-y-auto">
-                  <a 
-                    className="twitter-timeline" 
-                    data-height="280"
-                    data-theme="light"
-                    data-chrome="noheader nofooter noborders transparent"
-                    href="https://twitter.com/NCAA_DII"
-                  >
-                    <div className="p-4 text-center text-sm text-gray-500">
-                      <div className="animate-pulse">Loading D2/D3 updates...</div>
-                    </div>
-                  </a>
-                </div>
-              </div>
+              <TwitterFeed 
+                title="D2/D3 UPDATES"
+                bgColor="bg-purple-600"
+                division="D2"
+                icon={<span className="text-lg">🎓</span>}
+                limit={10}
+              />
             </div>
           </div>
         </section>
 
         {/* COACHING CAROUSEL SECTION */}
         <section className="mt-10">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="bg-gradient-to-r from-amber-500 to-amber-600 px-6 py-4">
-              <h3 className="text-xl font-bold text-white flex items-center gap-3 font-heading">
-                🎠 COACHING CAROUSEL
-                <span className="text-xs bg-white text-amber-600 px-2 py-1 rounded-full font-medium">
-                  BREAKING NEWS
-                </span>
-              </h3>
-              <p className="text-amber-100 text-sm">
-                Live coaching hires, fires, and staff changes across all divisions
-              </p>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4">
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700">
-                  @Brett_McMurphy • FBS Insider
-                </div>
-                <a 
-                  className="twitter-timeline" 
-                  data-height="350"
-                  data-theme="light"
-                  data-chrome="noheader nofooter noborders"
-                  href="https://twitter.com/Brett_McMurphy"
-                >
-                  <div className="p-4 text-center text-sm text-gray-500 animate-pulse">Loading...</div>
-                </a>
-              </div>
-              
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700">
-                  @PeteThamel • ESPN
-                </div>
-                <a 
-                  className="twitter-timeline" 
-                  data-height="350"
-                  data-theme="light"
-                  data-chrome="noheader nofooter noborders"
-                  href="https://twitter.com/PeteThamel"
-                >
-                  <div className="p-4 text-center text-sm text-gray-500 animate-pulse">Loading...</div>
-                </a>
-              </div>
-
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-green-100 px-3 py-2 text-sm font-medium text-green-700">
-                  @HeroSportsFCS • FCS Coverage
-                </div>
-                <a 
-                  className="twitter-timeline" 
-                  data-height="350"
-                  data-theme="light"
-                  data-chrome="noheader nofooter noborders"
-                  href="https://twitter.com/HeroSportsCFB"
-                >
-                  <div className="p-4 text-center text-sm text-gray-500 animate-pulse">Loading...</div>
-                </a>
-              </div>
-            </div>
-          </div>
+          <CoachingCarousel limit={15} />
         </section>
 
       </div>

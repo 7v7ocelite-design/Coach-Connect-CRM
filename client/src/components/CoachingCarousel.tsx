@@ -124,7 +124,9 @@ export default function CoachingCarousel({ limit = 10 }: { limit?: number }) {
                         {item.source}
                       </Badge>
                       <span className="text-xs text-gray-400">
-                        {item.timestamp ? formatDistanceToNow(new Date(item.timestamp), { addSuffix: true }) : ''}
+                        {item.timestamp && !isNaN(new Date(item.timestamp).getTime()) 
+                          ? formatDistanceToNow(new Date(item.timestamp), { addSuffix: true }) 
+                          : 'Recently'}
                       </span>
                     </div>
                     {item.confidence && (

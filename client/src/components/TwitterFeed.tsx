@@ -122,7 +122,9 @@ export default function TwitterFeed({
                         @{tweet.authorUsername}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(tweet.postedAt), { addSuffix: true })}
+                        {tweet.postedAt && !isNaN(new Date(tweet.postedAt).getTime())
+                          ? formatDistanceToNow(new Date(tweet.postedAt), { addSuffix: true })
+                          : 'Recently'}
                       </span>
                     </div>
                     <p className="text-sm text-foreground line-clamp-3">
