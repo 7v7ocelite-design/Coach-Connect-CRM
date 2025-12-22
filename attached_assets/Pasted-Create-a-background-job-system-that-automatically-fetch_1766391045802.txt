@@ -1,0 +1,165 @@
+Create a background job system that automatically fetches tweets and processes them with AI on a schedule.
+
+Create file server/services/intel-scheduler.ts:
+
+import { fetchAllMonitoredAccounts } from './twitter-service';
+import { processUnprocessedTweets } from './ai-intel-parser';
+
+let isRunning = false;
+let lastRunAt: Date | null = null;
+let intervalId: NodeJS.Timeout | null = null;
+
+interface SchedulerStatus {
+  isRunning: boolean;
+  lastRunAt: Date | null;
+  nextRunAt: Date | null;
+  intervalMinutes: number;
+}
+
+const INTERVAL_MINUTES = 15; // Run every 15 minutes
+
+export async function runIntelCycle(): Promise<{
+  twitterResults: any;
+  aiResults: any;
+  completedAt: Date;
+}> {
+  console.log('🔄 Starting Intel Cycle...');
+  
+  // Step 1: Fetch new tweets from Twitter
+  console.log('📥 Fetching tweets from monitored accounts...');
+  const twitterResults = await fetchAllMonitoredAccounts();
+  
+  // Step 2: Process tweets with AI
+  console.log('🤖 Processing tweets with AI...');
+  const aiResults = await processUnprocessedTweets(20);
+  
+  lastRunAt = new Date();
+  
+  console.log('✅ Intel Cycle complete!');
+  console.log(`   - Tweets fetched: ${twitterResults.newTweets}`);
+  console.log(`   - Relevant intel found: ${aiResults.relevant}`);
+  
+  return {
+    twitterResults,
+    aiResults,
+    completedAt: lastRunAt,
+  };
+}
+
+export function startScheduler() {
+  if (isRunning) {
+    console.log('⚠️ Scheduler already running');
+    return;
+  }
+  
+  console.log(`🚀 Starting Intel Scheduler (every ${INTERVAL_MINUTES} minutes)`);
+  isRunning = true;
+  
+  // Run immediately on start
+  runIntelCycle().catch(err => console.error('Intel cycle error:', err));
+  
+  // Then run on interval
+  intervalId = setInterval(() => {
+    runIntelCycle().catch(err => console.error('Intel cycle error:', err));
+  }, INTERVAL_MINUTES * 60 * 1000);
+}
+
+export function stopScheduler() {
+  if (!isRunning || !intervalId) {
+    console.log('⚠️ Scheduler not running');
+    return;
+  }
+  
+  clearInterval(intervalId);
+  intervalId = null;
+  isRunning = false;
+  console.log('🛑 Intel Scheduler stopped');
+}
+
+export function getSchedulerStatus(): SchedulerStatus {
+  const nextRunAt = lastRunAt 
+    ? new Date(lastRunAt.getTime() + INTERVAL_MINUTES * 60 * 1000)
+    : null;
+    
+  return {
+    isRunning,
+    lastRunAt,
+    nextRunAt,
+    intervalMinutes: INTERVAL_MINUTES,
+  };
+}
+
+export default {
+  runIntelCycle,
+  startScheduler,
+  stopScheduler,
+  getSchedulerStatus,
+};
+
+
+Then add these API routes to server/routes.ts:
+
+// ============= INTEL SCHEDULER =============
+
+import { startScheduler, stopScheduler, getSchedulerStatus, runIntelCycle } from './services/intel-scheduler';
+
+// Get scheduler status
+app.get('/api/intel/scheduler/status', requireAdmin, async (req, res) => {
+  try {
+    const status = getSchedulerStatus();
+    res.json({ success: true, ...status });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Start the scheduler
+app.post('/api/intel/scheduler/start', requireAdmin, async (req, res) => {
+  try {
+    startScheduler();
+    res.json({ success: true, message: 'Scheduler started' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Stop the scheduler
+app.post('/api/intel/scheduler/stop', requireAdmin, async (req, res) => {
+  try {
+    stopScheduler();
+    res.json({ success: true, message: 'Scheduler stopped' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Run one cycle manually
+app.post('/api/intel/scheduler/run-now', requireAdmin, async (req, res) => {
+  try {
+    const results = await runIntelCycle();
+    res.json({ success: true, results });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+Finally, add scheduler controls to the Intel Dashboard. Add a section at the top:
+
+// In IntelDashboard.tsx, add scheduler status and controls:
+
+const { data: schedulerStatus } = useQuery({
+  queryKey: ['scheduler-status'],
+  queryFn: async () => {
+    const res = await fetch('/api/intel/scheduler/status', { credentials: 'include' });
+    return res.json();
+  },
+  refetchInterval: 10000,
+});
+
+// Add UI showing:
+// - Status badge: "Running" (green) or "Stopped" (red)
+// - Last run time
+// - Next run time
+// - Start/Stop toggle button
+// - "Run Now" button

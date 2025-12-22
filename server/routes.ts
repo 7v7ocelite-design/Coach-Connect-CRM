@@ -397,6 +397,52 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ===== INTEL SCHEDULER ROUTES =====
+
+  // Get scheduler status
+  app.get('/api/intel/scheduler/status', requireAdmin, async (req, res) => {
+    try {
+      const { getSchedulerStatus } = await import('./services/intel-scheduler');
+      const status = getSchedulerStatus();
+      res.json({ success: true, ...status });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Start the scheduler
+  app.post('/api/intel/scheduler/start', requireAdmin, async (req, res) => {
+    try {
+      const { startScheduler } = await import('./services/intel-scheduler');
+      startScheduler();
+      res.json({ success: true, message: 'Scheduler started' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Stop the scheduler
+  app.post('/api/intel/scheduler/stop', requireAdmin, async (req, res) => {
+    try {
+      const { stopScheduler } = await import('./services/intel-scheduler');
+      stopScheduler();
+      res.json({ success: true, message: 'Scheduler stopped' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Run one cycle manually
+  app.post('/api/intel/scheduler/run-now', requireAdmin, async (req, res) => {
+    try {
+      const { runIntelCycle } = await import('./services/intel-scheduler');
+      const results = await runIntelCycle();
+      res.json({ success: true, results });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   

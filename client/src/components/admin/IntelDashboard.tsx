@@ -8,8 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { RefreshCw, Check, X, Edit, ExternalLink, Brain, Download, ArrowRight } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { RefreshCw, Check, X, Edit, ExternalLink, Brain, Download, ArrowRight, Play, Square, Zap } from 'lucide-react';
+import { formatDistanceToNow, format } from 'date-fns';
 
 interface IntelExtraction {
   id: string;
@@ -54,6 +54,56 @@ export default function IntelDashboard() {
     queryFn: async () => {
       const res = await fetch('/api/twitter/status', { credentials: 'include' });
       return res.json();
+    },
+  });
+
+  const { data: schedulerStatus, refetch: refetchScheduler } = useQuery({
+    queryKey: ['scheduler-status'],
+    queryFn: async () => {
+      const res = await fetch('/api/intel/scheduler/status', { credentials: 'include' });
+      return res.json();
+    },
+    refetchInterval: 10000,
+  });
+
+  const startSchedulerMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/intel/scheduler/start', { method: 'POST', credentials: 'include' });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Scheduler Started', description: 'Auto-fetch is now running' });
+      refetchScheduler();
+    },
+  });
+
+  const stopSchedulerMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/intel/scheduler/stop', { method: 'POST', credentials: 'include' });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Scheduler Stopped', description: 'Auto-fetch has been paused' });
+      refetchScheduler();
+    },
+  });
+
+  const runNowMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/intel/scheduler/run-now', { method: 'POST', credentials: 'include' });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ 
+        title: 'Cycle Complete', 
+        description: `Fetched ${data.results?.twitterResults?.newTweets || 0} tweets, found ${data.results?.aiResults?.relevant || 0} relevant intel` 
+      });
+      queryClient.invalidateQueries({ queryKey: ['intel-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['twitter-status'] });
+      refetchScheduler();
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to run intel cycle', variant: 'destructive' });
     },
   });
 
@@ -224,6 +274,69 @@ export default function IntelDashboard() {
           </Button>
         </div>
       </div>
+
+      <Card className="border-[#D4A843]/30 bg-gradient-to-r from-[#D4A843]/5 to-transparent">
+        <CardContent className="py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <div className={`w-3 h-3 rounded-full ${schedulerStatus?.isRunning ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
+                <span className="font-medium">
+                  Auto-Fetch: {schedulerStatus?.isRunning ? 'Running' : 'Stopped'}
+                </span>
+              </div>
+              {schedulerStatus?.lastRunAt && (
+                <span className="text-sm text-muted-foreground">
+                  Last run: {formatDistanceToNow(new Date(schedulerStatus.lastRunAt), { addSuffix: true })}
+                </span>
+              )}
+              {schedulerStatus?.nextRunAt && schedulerStatus?.isRunning && (
+                <span className="text-sm text-muted-foreground">
+                  Next: {format(new Date(schedulerStatus.nextRunAt), 'h:mm a')}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => runNowMutation.mutate()}
+                disabled={runNowMutation.isPending}
+                data-testid="btn-run-now"
+              >
+                {runNowMutation.isPending ? (
+                  <RefreshCw className="mr-1 h-4 w-4 animate-spin" />
+                ) : (
+                  <Zap className="mr-1 h-4 w-4" />
+                )}
+                Run Now
+              </Button>
+              {schedulerStatus?.isRunning ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => stopSchedulerMutation.mutate()}
+                  disabled={stopSchedulerMutation.isPending}
+                  className="text-red-600 border-red-200 hover:bg-red-50"
+                  data-testid="btn-stop-scheduler"
+                >
+                  <Square className="mr-1 h-4 w-4" /> Stop
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => startSchedulerMutation.mutate()}
+                  disabled={startSchedulerMutation.isPending}
+                  className="bg-green-600 hover:bg-green-700"
+                  data-testid="btn-start-scheduler"
+                >
+                  <Play className="mr-1 h-4 w-4" /> Start
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-3 gap-4">
         <Card>
