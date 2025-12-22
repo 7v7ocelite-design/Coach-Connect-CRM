@@ -2982,11 +2982,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   // CSV template download for Green Book import
   app.get('/api/admin/csv-template', requireAdmin, (req, res) => {
-    const template = `Title,Name,Assignments,EMail,Phone,Cell,X
+    const template = `Organization,Nickname,Level Of Play,Conference,Colors,Stadium,Website,X,Instagram
+Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold,Eagle Stadium,https://example.edu,ESUFootball,esufootball
+
+Title,Name,Assignments,EMail,Phone,Cell,X
 Head Coach,John Smith,,jsmith@university.edu,555-123-4567,,CoachJSmith
-Assistant Coach,Jane Doe,OC,jdoe@university.edu,555-234-5678,,CoachJDoe
-Assistant Coach,Bob Wilson,DC,bwilson@university.edu,,,CoachBob
-Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,CoachMike`;
+Offensive Coordinator,Jane Doe,OC/QB,jdoe@university.edu,555-234-5678,,CoachJDoe
+Defensive Coordinator,Bob Wilson,DC/DL,bwilson@university.edu,,,CoachBob
+Linebackers Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,CoachMike
+Running Backs Coach,Tom Brown,RB,tbrown@university.edu,,,
+Graduate Assistant,Sarah Lee,Offense,slee@university.edu,,,`;
     
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename="greenbook-template.csv"');
