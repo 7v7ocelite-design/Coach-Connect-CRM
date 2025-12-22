@@ -345,6 +345,58 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ===== AI INTEL PARSER ROUTES =====
+
+  // Process unprocessed tweets with AI
+  app.post('/api/intel/process', requireAdmin, async (req, res) => {
+    try {
+      const limit = parseInt(req.body.limit) || 10;
+      const { processUnprocessedTweets } = await import('./services/ai-intel-parser');
+      const results = await processUnprocessedTweets(limit);
+      res.json({ success: true, results });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get pending intel extractions for review
+  app.get('/api/intel/pending', requireAdmin, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 20;
+      const { getPendingIntelExtractions } = await import('./services/ai-intel-parser');
+      const extractions = await getPendingIntelExtractions(limit);
+      res.json({ extractions });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Approve an intel extraction
+  app.post('/api/intel/:id/approve', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.session?.adminId || 'admin';
+      const { approveIntelExtraction } = await import('./services/ai-intel-parser');
+      await approveIntelExtraction(id, adminId);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reject an intel extraction
+  app.post('/api/intel/:id/reject', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.session?.adminId || 'admin';
+      const { rejectIntelExtraction } = await import('./services/ai-intel-parser');
+      await rejectIntelExtraction(id, adminId);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   
