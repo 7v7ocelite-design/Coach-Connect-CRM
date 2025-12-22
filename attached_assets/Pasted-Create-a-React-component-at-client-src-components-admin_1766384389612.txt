@@ -1,0 +1,86 @@
+Create a React component at client/src/components/admin/CoachMovementManager.tsx for managing coach movements.
+
+The component should have:
+
+**1. Search Section:**
+- Input to search coaches by name
+- Debounced search that calls /api/coaches/search?term=...
+- Shows dropdown list of matching coaches (max 10)
+- Click to select a coach
+
+**2. Selected Coach Card (shown after selecting):**
+- Shows: Name, Current School, Current Position, Email
+- Three action buttons in a row:
+  - "Transfer" (blue) - opens transfer modal
+  - "Promote/Update" (green) - opens quick edit modal  
+  - "Mark Departed" (red) - opens departure modal
+
+**3. Transfer Modal (using Dialog from shadcn):**
+- Input: New School Name (required)
+- Input: New Position Title (optional)
+- Textarea: Notes (optional)
+- Cancel and "Record Transfer" buttons
+- On submit: POST /api/admin/record-movement with movementType: 'transfer'
+- Show toast with "Movement recorded. X users notified."
+
+**4. Quick Edit Modal:**
+- Input: School Name (pre-filled with current)
+- Input: Position Title (pre-filled with current)
+- Input: Email (pre-filled)
+- Input: Phone (pre-filled)
+- Checkbox: "Record as official movement" (default unchecked)
+- Cancel and "Save Changes" buttons
+- On submit: POST /api/admin/quick-update-coach
+
+**5. Departure Modal:**
+- Text showing "Mark [Coach Name] as departed from [School]?"
+- Textarea: Notes/Reason (e.g., "Resigned", "Fired", "Retired")
+- Cancel and "Confirm Departure" (red) buttons
+- On submit: POST /api/admin/mark-departure
+
+**6. Recent Movements Section (below the main card):**
+- Title: "Recent Coaching Changes"
+- Fetch GET /api/coaching-movements?limit=10
+- List showing:
+  - Coach name (bold)
+  - "From School → To School" or "Departed from School"
+  - Position change if applicable
+  - Date (formatted nicely)
+  - Badge for type: Transfer (blue), Promotion (green), Departure (red), Hire (purple)
+- Auto-refresh list after any action
+
+**State management:**
+- searchTerm: string
+- searchResults: Coach[]
+- selectedCoach: Coach | null
+- isTransferOpen, isEditOpen, isDepartureOpen: boolean
+- isLoading: boolean
+- Form states for each modal
+
+**Use these imports:**
+```tsx
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import { Search, ArrowRight, UserMinus, TrendingUp, Loader2 } from 'lucide-react';
+```
+
+**API calls should include credentials:**
+```tsx
+fetch('/api/...', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  credentials: 'include',
+  body: JSON.stringify({ ... })
+})
+```
+
+Export the component and add it to the admin workstation page as a new tab called "Coach Updates" or add it within the existing admin interface.

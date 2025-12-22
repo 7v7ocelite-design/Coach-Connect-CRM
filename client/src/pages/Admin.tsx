@@ -17,8 +17,10 @@ import {
   RefreshCw,
   Globe,
   Activity,
-  LogOut
+  LogOut,
+  ArrowRightLeft
 } from "lucide-react";
+import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -172,15 +174,18 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 h-12 bg-gray-100 p-1">
+          <TabsList className="grid w-full grid-cols-4 h-12 bg-gray-100 p-1">
             <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
-              <RefreshCw className="mr-2 h-4 w-4" /> Green Book Sync
+              <RefreshCw className="mr-2 h-4 w-4" /> Sync
+            </TabsTrigger>
+            <TabsTrigger value="movements" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
+              <ArrowRightLeft className="mr-2 h-4 w-4" /> Coach Updates
             </TabsTrigger>
             <TabsTrigger value="upload" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
-              <Database className="mr-2 h-4 w-4" /> Data Management
+              <Database className="mr-2 h-4 w-4" /> Data
             </TabsTrigger>
             <TabsTrigger value="ai" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm">
-              <Bot className="mr-2 h-4 w-4" /> AI Research Agent
+              <Bot className="mr-2 h-4 w-4" /> AI Agent
             </TabsTrigger>
           </TabsList>
 
@@ -258,6 +263,10 @@ export default function Admin() {
                <SyncStat label="Changes Detected" value="12" />
                <SyncStat label="Active Scrapers" value="Idle" />
             </div>
+          </TabsContent>
+
+          <TabsContent value="movements" className="mt-6">
+            <CoachMovementManager />
           </TabsContent>
 
           <TabsContent value="upload" className="mt-6 space-y-6">
