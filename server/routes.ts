@@ -2980,12 +2980,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // CSV template download for Green Book import
+  // CSV template download for coaches/contacts
   app.get('/api/admin/csv-template', requireAdmin, (req, res) => {
-    const template = `Organization,Nickname,Level Of Play,Conference,Colors,Stadium,Website,X,Instagram
-Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold,Eagle Stadium,https://example.edu,ESUFootball,esufootball
-
-Title,Name,Assignments,EMail,Phone,Cell,X
+    const template = `Title,Name,Assignments,EMail,Phone,Cell,X
 Head Coach,John Smith,,jsmith@university.edu,555-123-4567,,CoachJSmith
 Offensive Coordinator,Jane Doe,OC/QB,jdoe@university.edu,555-234-5678,,CoachJDoe
 Defensive Coordinator,Bob Wilson,DC/DL,bwilson@university.edu,,,CoachBob
@@ -2994,7 +2991,17 @@ Running Backs Coach,Tom Brown,RB,tbrown@university.edu,,,
 Graduate Assistant,Sarah Lee,Offense,slee@university.edu,,,`;
     
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="greenbook-template.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="coaches-template.csv"');
+    res.send(template);
+  });
+
+  // CSV template download for school info
+  app.get('/api/admin/csv-template-school', requireAdmin, (req, res) => {
+    const template = `Organization,Nickname,Level Of Play,Conference,Colors,Stadium,Capacity,Address,Website,X,Instagram,Facebook
+Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold,Eagle Stadium,45000,123 University Ave City ST 12345,https://example.edu,ESUFootball,esufootball,ESUFootball`;
+    
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="school-template.csv"');
     res.send(template);
   });
 

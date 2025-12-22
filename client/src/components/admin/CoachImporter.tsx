@@ -361,7 +361,7 @@ export default function CoachImporter() {
 
             <TabsContent value="csv" className="space-y-4">
               <div className="text-sm text-muted-foreground">
-                Upload a CSV or Excel file with columns: Title, Name, Assignments, EMail, Phone, Cell, X (Twitter)
+                Upload a CSV or Excel file. Name the file like <code className="bg-gray-100 px-1 rounded">SchoolName_Import_Data.csv</code> to auto-extract school name.
               </div>
               <div className="flex items-center gap-4">
                 <Input
@@ -378,13 +378,20 @@ export default function CoachImporter() {
                   Uploading and processing...
                 </div>
               )}
-              <div className="text-sm">
+              <div className="flex gap-4 text-sm">
                 <a 
                   href="/api/admin/csv-template" 
                   className="text-blue-600 hover:underline"
-                  download="greenbook-template.csv"
+                  download="coaches-template.csv"
                 >
-                  Download CSV template
+                  Download Coaches Template
+                </a>
+                <a 
+                  href="/api/admin/csv-template-school" 
+                  className="text-blue-600 hover:underline"
+                  download="school-template.csv"
+                >
+                  Download School Template
                 </a>
               </div>
             </TabsContent>
