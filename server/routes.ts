@@ -3260,7 +3260,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       
       console.log('[UPSERT SCHOOL] Saving:', schoolData.name);
       const result = await storage.upsertSchool(schoolData);
-      console.log('[UPSERT SCHOOL] Result:', result.isNew ? 'NEW' : 'UPDATED', result.school?.name);
+      console.log('[UPSERT SCHOOL] Result:', result.isNew ? 'NEW' : 'UPDATED', result.name);
       
       // Also update any coaches that have polluted school names matching this school
       if (result && schoolData.name) {
