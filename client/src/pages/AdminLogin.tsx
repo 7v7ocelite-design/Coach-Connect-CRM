@@ -19,6 +19,17 @@ export default function AdminLogin() {
     console.log("[ADMIN LOGIN] Form submitted");
     console.log("[ADMIN LOGIN] Email entered:", email);
     setError("");
+    
+    // JavaScript validation
+    if (!email.trim()) {
+      setError("Please enter your email");
+      return;
+    }
+    if (!password) {
+      setError("Please enter your password");
+      return;
+    }
+    
     setIsLoading(true);
 
     try {
@@ -64,7 +75,7 @@ export default function AdminLogin() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {error && (
                 <div className="flex items-center gap-2 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -77,12 +88,11 @@ export default function AdminLogin() {
                 <Input
                   id="admin-email"
                   name="admin-email"
-                  type="email"
-                  autoComplete="email"
+                  type="text"
+                  autoComplete="off"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter admin email"
-                  required
                   data-testid="input-admin-email"
                 />
               </div>
@@ -93,11 +103,10 @@ export default function AdminLogin() {
                   id="admin-password"
                   name="admin-password"
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete="off"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  required
                   data-testid="input-admin-password"
                 />
               </div>
