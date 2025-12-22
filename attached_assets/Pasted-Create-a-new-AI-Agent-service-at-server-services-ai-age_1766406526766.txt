@@ -1,0 +1,1002 @@
+Create a new AI Agent service at server/services/ai-agent.ts that autonomously processes intel and updates the database.
+```typescript
+import Anthropic from '@anthropic-ai/sdk';
+import { db } from '../db';
+import { 
+  coaches, schools, coachMovements, intelExtractions, 
+  coachingNews, aiAgentLogs, userNotifications, savedCoaches 
+} from '@shared/schema';
+import { eq, and, like, desc, gte } from 'drizzle-orm';
+
+const anthropic = new Anthropic();
+
+// Confidence threshold for auto-approval
+const AUTO_APPROVE_THRESHOLD = 0.90;
+
+interface AgentDecision {
+  shouldAutoApprove: boolean;
+  actions: AgentAction[];
+  reasoning: string;
+}
+
+interface AgentAction {
+  type: 'update_coach' | 'create_movement' | 'create_news' | 'notify_users' | 'flag_review';
+  data: any;
+}
+
+export class AIAgent {
+  
+  // Main agent processing function
+  async processIntelExtraction(intelId: string): Promise<AgentDecision> {
+    const [intel] = await db.select().from(intelExtractions).where(eq(intelExtractions.id, intelId));
+    
+    if (!intel) {
+      throw new Error('Intel extraction not found');
+    }
+    
+    const decision: AgentDecision = {
+      shouldAutoApprove: false,
+      actions: [],
+      reasoning: ''
+    };
+    
+    // Skip if not relevant or already processed
+    if (intel.extractionType === 'not_relevant' || intel.status !== 'pending') {
+      return decision;
+    }
+    
+    // Check confidence score
+    const confidence = parseFloat(intel.confidenceScore?.toString() || '0');
+    
+    if (confidence >= AUTO_APPROVE_THRESHOLD) {
+      decision.shouldAutoApprove = true;
+      decision.reasoning = `High confidence (${(confidence * 100).toFixed(0)}%) - auto-processing`;
+      
+      // Determine actions based on extraction type
+      switch (intel.extractionType) {
+        case 'coach_move':
+        case 'transfer':
+          await this.handleCoachMove(intel, decision);
+          break;
+        case 'hire':
+          await this.handleHire(intel, decision);
+          break;
+        case 'departure':
+          await this.handleDeparture(intel, decision);
+          break;
+        case 'promotion':
+          await this.handlePromotion(intel, decision);
+          break;
+      }
+    } else {
+      decision.shouldAutoApprove = false;
+      decision.reasoning = `Confidence (${(confidence * 100).toFixed(0)}%) below threshold - flagged for review`;
+      decision.actions.push({
+        type: 'flag_review',
+        data: { intelId, confidence }
+      });
+    }
+    
+    // Log agent decision
+    await this.logAction('process_intel', decision.reasoning, {
+      intelId,
+      confidence,
+      autoApproved: decision.shouldAutoApprove,
+      actionsCount: decision.actions.length
+    });
+    
+    return decision;
+  }
+  
+  // Handle coach movement (transfer between schools)
+  private async handleCoachMove(intel: any, decision: AgentDecision) {
+    const coachName = intel.coachName;
+    const fromSchool = intel.fromSchool;
+    const toSchool = intel.toSchool;
+    const position = intel.position;
+    
+    // Try to find the coach in database
+    const coach = await this.findCoach(coachName, fromSchool);
+    
+    if (coach) {
+      // Update coach record
+      decision.actions.push({
+        type: 'update_coach',
+        data: {
+          coachId: coach.id,
+          updates: {
+            schoolName: toSchool,
+            positionTitle: position || coach.positionTitle,
+          }
+        }
+      });
+      
+      // Create movement record
+      decision.actions.push({
+        type: 'create_movement',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          fromSchool: coach.schoolName,
+          toSchool,
+          fromPosition: coach.positionTitle,
+          toPosition: position || coach.positionTitle,
+          movementType: 'transfer',
+          source: 'twitter_intel',
+          sourceIntelId: intel.id
+        }
+      });
+      
+      // Create news article
+      decision.actions.push({
+        type: 'create_news',
+        data: {
+          headline: `${coachName} leaves ${fromSchool} for ${toSchool}`,
+          summary: `${coachName} has accepted a position at ${toSchool} as ${position || 'coach'}.`,
+          newsType: 'transfer',
+          relatedCoachId: coach.id,
+          fromSchool,
+          toSchool,
+          position,
+          sourceIntelId: intel.id
+        }
+      });
+      
+      // Notify users who saved this coach
+      decision.actions.push({
+        type: 'notify_users',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          message: `${coachName} has moved from ${fromSchool} to ${toSchool}`
+        }
+      });
+    } else {
+      // Coach not found - create news but flag for review
+      decision.actions.push({
+        type: 'create_news',
+        data: {
+          headline: `${coachName} reportedly moving to ${toSchool}`,
+          summary: `Reports indicate ${coachName} is leaving ${fromSchool || 'their current position'} for ${toSchool}.`,
+          newsType: 'transfer',
+          fromSchool,
+          toSchool,
+          position,
+          sourceIntelId: intel.id,
+          isVerified: false
+        }
+      });
+    }
+  }
+  
+  // Handle new hire
+  private async handleHire(intel: any, decision: AgentDecision) {
+    const coachName = intel.coachName;
+    const toSchool = intel.toSchool;
+    const position = intel.position;
+    
+    // Check if coach exists
+    const coach = await this.findCoach(coachName);
+    
+    if (coach) {
+      decision.actions.push({
+        type: 'update_coach',
+        data: {
+          coachId: coach.id,
+          updates: {
+            schoolName: toSchool,
+            positionTitle: position || coach.positionTitle,
+          }
+        }
+      });
+      
+      decision.actions.push({
+        type: 'create_movement',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          fromSchool: coach.schoolName,
+          toSchool,
+          fromPosition: coach.positionTitle,
+          toPosition: position,
+          movementType: 'hire',
+          source: 'twitter_intel',
+          sourceIntelId: intel.id
+        }
+      });
+    }
+    
+    decision.actions.push({
+      type: 'create_news',
+      data: {
+        headline: `${toSchool} hires ${coachName} as ${position || 'coach'}`,
+        summary: `${toSchool} has announced the hiring of ${coachName}.`,
+        newsType: 'hire',
+        relatedCoachId: coach?.id,
+        toSchool,
+        position,
+        sourceIntelId: intel.id
+      }
+    });
+    
+    if (coach) {
+      decision.actions.push({
+        type: 'notify_users',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          message: `${coachName} hired by ${toSchool} as ${position}`
+        }
+      });
+    }
+  }
+  
+  // Handle departure
+  private async handleDeparture(intel: any, decision: AgentDecision) {
+    const coachName = intel.coachName;
+    const fromSchool = intel.fromSchool;
+    
+    const coach = await this.findCoach(coachName, fromSchool);
+    
+    if (coach) {
+      decision.actions.push({
+        type: 'update_coach',
+        data: {
+          coachId: coach.id,
+          updates: {
+            schoolName: 'Unknown - Departed',
+            positionTitle: `Former ${coach.positionTitle}`,
+          }
+        }
+      });
+      
+      decision.actions.push({
+        type: 'create_movement',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          fromSchool: coach.schoolName,
+          toSchool: null,
+          fromPosition: coach.positionTitle,
+          toPosition: null,
+          movementType: 'departure',
+          source: 'twitter_intel',
+          sourceIntelId: intel.id
+        }
+      });
+      
+      decision.actions.push({
+        type: 'notify_users',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          message: `${coachName} has left ${fromSchool}`
+        }
+      });
+    }
+    
+    decision.actions.push({
+      type: 'create_news',
+      data: {
+        headline: `${coachName} departs ${fromSchool}`,
+        summary: `${coachName} is no longer with ${fromSchool}.`,
+        newsType: 'departure',
+        relatedCoachId: coach?.id,
+        fromSchool,
+        sourceIntelId: intel.id
+      }
+    });
+  }
+  
+  // Handle promotion
+  private async handlePromotion(intel: any, decision: AgentDecision) {
+    const coachName = intel.coachName;
+    const school = intel.toSchool || intel.fromSchool;
+    const newPosition = intel.position;
+    
+    const coach = await this.findCoach(coachName, school);
+    
+    if (coach) {
+      decision.actions.push({
+        type: 'update_coach',
+        data: {
+          coachId: coach.id,
+          updates: {
+            positionTitle: newPosition || coach.positionTitle,
+          }
+        }
+      });
+      
+      decision.actions.push({
+        type: 'create_movement',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          fromSchool: school,
+          toSchool: school,
+          fromPosition: coach.positionTitle,
+          toPosition: newPosition,
+          movementType: 'promotion',
+          source: 'twitter_intel',
+          sourceIntelId: intel.id
+        }
+      });
+      
+      decision.actions.push({
+        type: 'notify_users',
+        data: {
+          coachId: coach.id,
+          coachName: `${coach.firstName} ${coach.lastName}`,
+          message: `${coachName} promoted to ${newPosition} at ${school}`
+        }
+      });
+    }
+    
+    decision.actions.push({
+      type: 'create_news',
+      data: {
+        headline: `${school} promotes ${coachName} to ${newPosition}`,
+        summary: `${coachName} has been promoted to ${newPosition} at ${school}.`,
+        newsType: 'promotion',
+        relatedCoachId: coach?.id,
+        relatedSchool: school,
+        position: newPosition,
+        sourceIntelId: intel.id
+      }
+    });
+  }
+  
+  // Execute all actions from a decision
+  async executeActions(decision: AgentDecision, intelId: string): Promise<void> {
+    for (const action of decision.actions) {
+      try {
+        switch (action.type) {
+          case 'update_coach':
+            await this.executeUpdateCoach(action.data);
+            break;
+          case 'create_movement':
+            await this.executeCreateMovement(action.data);
+            break;
+          case 'create_news':
+            await this.executeCreateNews(action.data);
+            break;
+          case 'notify_users':
+            await this.executeNotifyUsers(action.data);
+            break;
+        }
+        
+        await this.logAction(action.type, `Executed: ${action.type}`, action.data);
+      } catch (error) {
+        console.error(`Error executing action ${action.type}:`, error);
+        await this.logAction('error', `Failed: ${action.type} - ${error}`, action.data);
+      }
+    }
+    
+    // Mark intel as approved
+    if (decision.shouldAutoApprove) {
+      await db.update(intelExtractions)
+        .set({ 
+          status: 'approved',
+          reviewedBy: 'AI_AGENT',
+          reviewedAt: new Date()
+        })
+        .where(eq(intelExtractions.id, intelId));
+    }
+  }
+  
+  // Helper: Find coach by name and optionally school
+  private async findCoach(name: string, school?: string): Promise<any> {
+    const nameParts = name.trim().split(' ');
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ');
+    
+    let query = db.select().from(coaches);
+    
+    if (school) {
+      const [coach] = await query.where(
+        and(
+          like(coaches.firstName, `${firstName}%`),
+          like(coaches.lastName, `%${lastName}%`),
+          like(coaches.schoolName, `%${school}%`)
+        )
+      ).limit(1);
+      if (coach) return coach;
+    }
+    
+    // Try without school
+    const [coach] = await query.where(
+      and(
+        like(coaches.firstName, `${firstName}%`),
+        like(coaches.lastName, `%${lastName}%`)
+      )
+    ).limit(1);
+    
+    return coach;
+  }
+  
+  // Execute: Update coach
+  private async executeUpdateCoach(data: any) {
+    await db.update(coaches)
+      .set({ ...data.updates, updatedAt: new Date() })
+      .where(eq(coaches.id, data.coachId));
+  }
+  
+  // Execute: Create movement
+  private async executeCreateMovement(data: any) {
+    await db.insert(coachMovements).values({
+      ...data,
+      createdAt: new Date()
+    });
+  }
+  
+  // Execute: Create news
+  private async executeCreateNews(data: any) {
+    await db.insert(coachingNews).values({
+      headline: data.headline,
+      summary: data.summary,
+      newsType: data.newsType,
+      relatedCoachId: data.relatedCoachId,
+      relatedSchool: data.relatedSchool || data.toSchool || data.fromSchool,
+      fromSchool: data.fromSchool,
+      toSchool: data.toSchool,
+      position: data.position,
+      sourceTweetId: data.sourceIntelId,
+      isVerified: data.isVerified !== false,
+      isPublished: true,
+      publishedAt: new Date(),
+      createdAt: new Date()
+    });
+  }
+  
+  // Execute: Notify users
+  private async executeNotifyUsers(data: any) {
+    // Get users who saved this coach
+    const savedByUsers = await db.select()
+      .from(savedCoaches)
+      .where(eq(savedCoaches.coachId, data.coachId));
+    
+    for (const saved of savedByUsers) {
+      await db.insert(userNotifications).values({
+        userId: saved.userId,
+        type: 'coach_movement',
+        title: 'Coach Update',
+        message: data.message,
+        relatedCoachId: data.coachId,
+        isRead: false,
+        createdAt: new Date()
+      });
+    }
+  }
+  
+  // Log agent action
+  private async logAction(actionType: string, description: string, details: any) {
+    await db.insert(aiAgentLogs).values({
+      actionType,
+      description,
+      details,
+      createdAt: new Date()
+    });
+  }
+  
+  // Process all pending intel
+  async processAllPendingIntel(): Promise<{ processed: number; autoApproved: number }> {
+    const pendingIntel = await db.select()
+      .from(intelExtractions)
+      .where(eq(intelExtractions.status, 'pending'))
+      .limit(50);
+    
+    let processed = 0;
+    let autoApproved = 0;
+    
+    for (const intel of pendingIntel) {
+      try {
+        const decision = await this.processIntelExtraction(intel.id);
+        processed++;
+        
+        if (decision.shouldAutoApprove) {
+          await this.executeActions(decision, intel.id);
+          autoApproved++;
+        }
+      } catch (error) {
+        console.error(`Error processing intel ${intel.id}:`, error);
+      }
+    }
+    
+    return { processed, autoApproved };
+  }
+}
+
+export const aiAgent = new AIAgent();
+```
+
+Make sure to add the coachingNews and aiAgentLogs tables to shared/schema.ts with proper TypeScript types.
+```
+
+---
+
+## STEP 3: Add AI Agent Routes (Replit AI)
+
+**Paste this in Replit AI:**
+```
+Add API routes for the AI Agent and News Feed in server/routes.ts:
+
+// ============= AI AGENT ROUTES =============
+
+// Run AI Agent on all pending intel
+app.post('/api/admin/ai-agent/process', requireAdmin, async (req, res) => {
+  try {
+    const { aiAgent } = await import('./services/ai-agent');
+    const result = await aiAgent.processAllPendingIntel();
+    
+    res.json({
+      success: true,
+      message: `Processed ${result.processed} intel items, ${result.autoApproved} auto-approved`,
+      ...result
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get AI Agent logs
+app.get('/api/admin/ai-agent/logs', requireAdmin, async (req, res) => {
+  try {
+    const logs = await db.select()
+      .from(aiAgentLogs)
+      .orderBy(desc(aiAgentLogs.createdAt))
+      .limit(100);
+    
+    res.json({ success: true, logs });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============= NEWS FEED ROUTES =============
+
+// Get public news feed
+app.get('/api/news', async (req, res) => {
+  try {
+    const { type, school, limit = 20, offset = 0 } = req.query;
+    
+    let query = db.select()
+      .from(coachingNews)
+      .where(eq(coachingNews.isPublished, true))
+      .orderBy(desc(coachingNews.publishedAt))
+      .limit(Number(limit))
+      .offset(Number(offset));
+    
+    // Optional filters would need additional where clauses
+    const news = await query;
+    
+    res.json({ success: true, news });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get news by type
+app.get('/api/news/type/:type', async (req, res) => {
+  try {
+    const news = await db.select()
+      .from(coachingNews)
+      .where(
+        and(
+          eq(coachingNews.isPublished, true),
+          eq(coachingNews.newsType, req.params.type)
+        )
+      )
+      .orderBy(desc(coachingNews.publishedAt))
+      .limit(20);
+    
+    res.json({ success: true, news });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get news for a specific school
+app.get('/api/news/school/:school', async (req, res) => {
+  try {
+    const schoolName = decodeURIComponent(req.params.school);
+    const news = await db.select()
+      .from(coachingNews)
+      .where(
+        and(
+          eq(coachingNews.isPublished, true),
+          or(
+            like(coachingNews.relatedSchool, `%${schoolName}%`),
+            like(coachingNews.fromSchool, `%${schoolName}%`),
+            like(coachingNews.toSchool, `%${schoolName}%`)
+          )
+        )
+      )
+      .orderBy(desc(coachingNews.publishedAt))
+      .limit(20);
+    
+    res.json({ success: true, news });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin: Publish/unpublish news
+app.patch('/api/admin/news/:id', requireAdmin, async (req, res) => {
+  try {
+    const { isPublished, isVerified } = req.body;
+    
+    await db.update(coachingNews)
+      .set({
+        ...(isPublished !== undefined && { isPublished }),
+        ...(isVerified !== undefined && { isVerified }),
+        updatedAt: new Date()
+      })
+      .where(eq(coachingNews.id, req.params.id));
+    
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+```
+
+---
+
+## STEP 4: Enhanced Scheduler with AI Agent (Replit AI)
+
+**Paste this in Replit AI:**
+```
+Update the intel-scheduler.ts to include AI Agent processing:
+
+In server/services/intel-scheduler.ts, update the runIntelCycle function:
+
+async runIntelCycle(): Promise<{ tweets: number; processed: number; aiActions: number }> {
+  console.log('[SCHEDULER] Starting intel cycle...');
+  
+  // Step 1: Fetch new tweets
+  const { twitterService } = await import('./twitter-service');
+  const tweets = await twitterService.fetchAllMonitoredTweets();
+  console.log(`[SCHEDULER] Fetched ${tweets.length} new tweets`);
+  
+  // Step 2: Process tweets with Claude AI
+  const { processUnprocessedTweets } = await import('./ai-intel-parser');
+  const processed = await processUnprocessedTweets(50);
+  console.log(`[SCHEDULER] AI processed ${processed} tweets`);
+  
+  // Step 3: Run AI Agent on pending intel
+  const { aiAgent } = await import('./ai-agent');
+  const agentResult = await aiAgent.processAllPendingIntel();
+  console.log(`[SCHEDULER] AI Agent: ${agentResult.processed} processed, ${agentResult.autoApproved} auto-approved`);
+  
+  this.lastRunAt = new Date();
+  this.nextRunAt = new Date(Date.now() + this.intervalMs);
+  
+  return {
+    tweets: tweets.length,
+    processed,
+    aiActions: agentResult.autoApproved
+  };
+}
+```
+
+---
+
+## STEP 5: News Feed Component (Replit AI)
+
+**Paste this in Replit AI:**
+```
+Create a News Feed component at client/src/components/NewsFeed.tsx:
+
+import { useQuery } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatDistanceToNow } from 'date-fns';
+import { ArrowRight, TrendingUp, UserMinus, UserPlus, Award, Newspaper } from 'lucide-react';
+
+interface NewsItem {
+  id: string;
+  headline: string;
+  summary: string;
+  newsType: string;
+  fromSchool?: string;
+  toSchool?: string;
+  position?: string;
+  isVerified: boolean;
+  publishedAt: string;
+}
+
+const newsTypeConfig: Record<string, { icon: any; color: string; label: string }> = {
+  hire: { icon: UserPlus, color: 'bg-green-100 text-green-800', label: 'Hire' },
+  departure: { icon: UserMinus, color: 'bg-orange-100 text-orange-800', label: 'Departure' },
+  transfer: { icon: ArrowRight, color: 'bg-blue-100 text-blue-800', label: 'Transfer' },
+  promotion: { icon: Award, color: 'bg-purple-100 text-purple-800', label: 'Promotion' },
+  general: { icon: Newspaper, color: 'bg-gray-100 text-gray-800', label: 'News' },
+};
+
+export default function NewsFeed({ limit = 10, type }: { limit?: number; type?: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['news', type, limit],
+    queryFn: async () => {
+      const url = type ? `/api/news/type/${type}` : `/api/news?limit=${limit}`;
+      const res = await fetch(url, { credentials: 'include' });
+      return res.json();
+    },
+    refetchInterval: 60000, // Refresh every minute
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        {[...Array(3)].map((_, i) => (
+          <Card key={i}>
+            <CardContent className="p-4">
+              <Skeleton className="h-4 w-3/4 mb-2" />
+              <Skeleton className="h-3 w-full" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  const news: NewsItem[] = data?.news || [];
+
+  if (news.length === 0) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-center text-muted-foreground">
+          <Newspaper className="h-12 w-12 mx-auto mb-2 opacity-50" />
+          <p>No news yet. Check back soon!</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {news.map((item) => {
+        const config = newsTypeConfig[item.newsType] || newsTypeConfig.general;
+        const Icon = config.icon;
+        
+        return (
+          <Card key={item.id} className="hover:shadow-md transition-shadow">
+            <CardContent className="p-4">
+              <div className="flex items-start gap-3">
+                <div className={`p-2 rounded-lg ${config.color}`}>
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Badge variant="outline" className={config.color}>
+                      {config.label}
+                    </Badge>
+                    {item.isVerified && (
+                      <Badge variant="secondary" className="text-xs">Verified</Badge>
+                    )}
+                    <span className="text-xs text-muted-foreground ml-auto">
+                      {formatDistanceToNow(new Date(item.publishedAt), { addSuffix: true })}
+                    </span>
+                  </div>
+                  <h3 className="font-semibold text-sm mb-1">{item.headline}</h3>
+                  {item.summary && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">{item.summary}</p>
+                  )}
+                  {(item.fromSchool || item.toSchool) && (
+                    <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+                      {item.fromSchool && <span>{item.fromSchool}</span>}
+                      {item.fromSchool && item.toSchool && <ArrowRight className="h-3 w-3" />}
+                      {item.toSchool && <span className="font-medium">{item.toSchool}</span>}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+```
+
+---
+
+## STEP 6: AI Agent Tab in Admin Dashboard (Replit AI)
+
+**Paste this in Replit AI:**
+```
+Add an "AI Agent" tab to the Admin dashboard that shows agent status and controls:
+
+Create client/src/components/admin/AIAgentDashboard.tsx:
+
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+import { Bot, Play, RefreshCw, Activity, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+
+export default function AIAgentDashboard() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  // Fetch agent logs
+  const { data: logsData, isLoading: logsLoading } = useQuery({
+    queryKey: ['ai-agent-logs'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/ai-agent/logs', { credentials: 'include' });
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  // Fetch pending intel count
+  const { data: intelData } = useQuery({
+    queryKey: ['pending-intel'],
+    queryFn: async () => {
+      const res = await fetch('/api/intel/pending', { credentials: 'include' });
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  // Run AI Agent
+  const runAgent = async () => {
+    setIsProcessing(true);
+    try {
+      const res = await fetch('/api/admin/ai-agent/process', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        toast({
+          title: 'AI Agent Complete',
+          description: data.message,
+        });
+        queryClient.invalidateQueries(['ai-agent-logs']);
+        queryClient.invalidateQueries(['pending-intel']);
+      } else {
+        toast({ title: 'Error', description: data.error, variant: 'destructive' });
+      }
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to run AI Agent', variant: 'destructive' });
+    }
+    setIsProcessing(false);
+  };
+
+  const logs = logsData?.logs || [];
+  const pendingCount = intelData?.intel?.length || 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold flex items-center gap-2">
+            <Bot className="h-6 w-6" />
+            AI Agent Control
+          </h2>
+          <p className="text-muted-foreground">
+            Autonomous processing of Twitter intel with 90%+ confidence auto-approval
+          </p>
+        </div>
+        <Button onClick={runAgent} disabled={isProcessing} size="lg">
+          {isProcessing ? (
+            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+          ) : (
+            <Play className="h-4 w-4 mr-2" />
+          )}
+          Run AI Agent
+        </Button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Pending Intel</p>
+                <p className="text-2xl font-bold">{pendingCount}</p>
+              </div>
+              <AlertCircle className="h-8 w-8 text-orange-500" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Auto-Approved Today</p>
+                <p className="text-2xl font-bold">
+                  {logs.filter((l: any) => l.autoApproved).length}
+                </p>
+              </div>
+              <CheckCircle className="h-8 w-8 text-green-500" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Actions Executed</p>
+                <p className="text-2xl font-bold">
+                  {logs.filter((l: any) => !l.actionType.includes('error')).length}
+                </p>
+              </div>
+              <Activity className="h-8 w-8 text-blue-500" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Confidence Threshold</p>
+                <p className="text-2xl font-bold">90%</p>
+              </div>
+              <Bot className="h-8 w-8 text-purple-500" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Agent Actions */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Activity className="h-5 w-5" />
+            Recent Agent Actions
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {logsLoading ? (
+            <p className="text-muted-foreground">Loading...</p>
+          ) : logs.length === 0 ? (
+            <p className="text-muted-foreground">No agent actions yet. Run the AI Agent to start processing.</p>
+          ) : (
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {logs.slice(0, 50).map((log: any) => (
+                <div key={log.id} className="flex items-center gap-3 p-2 border rounded-lg">
+                  <Badge variant={log.actionType.includes('error') ? 'destructive' : 'secondary'}>
+                    {log.actionType}
+                  </Badge>
+                  <span className="text-sm flex-1 truncate">{log.description}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDistanceToNow(new Date(log.createdAt), { addSuffix: true })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+Add this component to the Admin page as a new "AI Agent" tab.
+
+Summary: Run Order
+StepWhereWhat1Supabase SQLCreate coaching_news and ai_agent_logs tables2Replit AICreate AI Agent service3Replit AIAdd AI Agent and News routes4Replit AIUpdate scheduler with AI Agent5Replit AICreate NewsFeed component6Replit AICreate AIAgentDashboard component
+
+Start with Step 1 (Supabase SQL) and let me know when done!give me step 2 Summary
+I have successfully created the News Table in Supabase by running the provided SQL script. Here's what was created:
+1. coaching_news table
+* All 17 columns created correctly (id, headline, summary, content, news_type, source_tweet_id, source_url, related_coach_id, related_school, from_school, to_school, position, is_verified, is_published, published_at, created_at, updated_at)
+* Foreign key reference to twitter_raw_tweets(id)
+* Three indexes: idx_news_type, idx_news_published, idx_news_school
+2. ai_agent_logs table
+* All 10 columns created correctly (id, action_type, description, intel_id, coach_id, news_id, confidence_score, auto_approved, details, created_at)
+* Two indexes: idx_agent_logs_type, idx_agent_logs_created
+Both tables are now available in the Supabase database and ready to be used for the CFB Portal application.Show more4:26 AMClaude is AI and can make mistakes. Please double-check responses.

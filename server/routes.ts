@@ -2,7 +2,9 @@ import type { Express, Request, Response, NextFunction } from "express";
 import rateLimit from 'express-rate-limit';
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, insertOpportunityAlertSchema, type InsertCoach, type Coach } from "@shared/schema";
+import { db } from "./db";
+import { eq, and, or, like, desc } from "drizzle-orm";
+import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, insertOpportunityAlertSchema, type InsertCoach, type Coach, coachingNews, aiAgentLogs } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
@@ -3304,6 +3306,143 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       });
     } catch (error: any) {
       console.error("[CLEANUP] Error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============= AI AGENT ROUTES =============
+
+  // Run AI Agent on all pending intel
+  app.post('/api/admin/ai-agent/process', requireAdmin, async (req, res) => {
+    try {
+      const { aiAgent } = await import('./services/ai-agent');
+      const result = await aiAgent.processAllPendingIntel();
+      
+      res.json({
+        success: true,
+        message: `Processed ${result.processed} intel items, ${result.autoApproved} auto-approved`,
+        ...result
+      });
+    } catch (error: any) {
+      console.error("[AI AGENT] Process error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get AI Agent logs
+  app.get('/api/admin/ai-agent/logs', requireAdmin, async (req, res) => {
+    try {
+      const logs = await db.select()
+        .from(aiAgentLogs)
+        .orderBy(desc(aiAgentLogs.createdAt))
+        .limit(100);
+      
+      res.json({ success: true, logs });
+    } catch (error: any) {
+      console.error("[AI AGENT] Logs error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============= NEWS FEED ROUTES =============
+
+  // Get public news feed
+  app.get('/api/news', async (req, res) => {
+    try {
+      const { limit = 20, offset = 0 } = req.query;
+      
+      const news = await db.select()
+        .from(coachingNews)
+        .where(eq(coachingNews.isPublished, true))
+        .orderBy(desc(coachingNews.publishedAt))
+        .limit(Number(limit))
+        .offset(Number(offset));
+      
+      res.json({ success: true, news });
+    } catch (error: any) {
+      console.error("[NEWS] Error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get news by type
+  app.get('/api/news/type/:type', async (req, res) => {
+    try {
+      const news = await db.select()
+        .from(coachingNews)
+        .where(
+          and(
+            eq(coachingNews.isPublished, true),
+            eq(coachingNews.newsType, req.params.type)
+          )
+        )
+        .orderBy(desc(coachingNews.publishedAt))
+        .limit(20);
+      
+      res.json({ success: true, news });
+    } catch (error: any) {
+      console.error("[NEWS] Type error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get news for a specific school
+  app.get('/api/news/school/:school', async (req, res) => {
+    try {
+      const schoolName = decodeURIComponent(req.params.school);
+      const news = await db.select()
+        .from(coachingNews)
+        .where(
+          and(
+            eq(coachingNews.isPublished, true),
+            or(
+              like(coachingNews.relatedSchool, `%${schoolName}%`),
+              like(coachingNews.fromSchool, `%${schoolName}%`),
+              like(coachingNews.toSchool, `%${schoolName}%`)
+            )
+          )
+        )
+        .orderBy(desc(coachingNews.publishedAt))
+        .limit(20);
+      
+      res.json({ success: true, news });
+    } catch (error: any) {
+      console.error("[NEWS] School error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Admin: Manage news
+  app.patch('/api/admin/news/:id', requireAdmin, async (req, res) => {
+    try {
+      const { isPublished, isVerified } = req.body;
+      
+      await db.update(coachingNews)
+        .set({
+          ...(isPublished !== undefined && { isPublished }),
+          ...(isVerified !== undefined && { isVerified }),
+          updatedAt: new Date()
+        })
+        .where(eq(coachingNews.id, req.params.id));
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("[NEWS] Update error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get all news for admin
+  app.get('/api/admin/news', requireAdmin, async (req, res) => {
+    try {
+      const news = await db.select()
+        .from(coachingNews)
+        .orderBy(desc(coachingNews.createdAt))
+        .limit(100);
+      
+      res.json({ success: true, news });
+    } catch (error: any) {
+      console.error("[NEWS] Admin error:", error);
       res.status(500).json({ error: error.message });
     }
   });

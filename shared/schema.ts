@@ -7,6 +7,8 @@ import {
   integer,
   timestamp,
   real,
+  decimal,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -384,3 +386,53 @@ export const insertIntelExtractionSchema = createInsertSchema(intelExtractions).
 });
 export type InsertIntelExtraction = z.infer<typeof insertIntelExtractionSchema>;
 export type IntelExtraction = typeof intelExtractions.$inferSelect;
+
+// Coaching News for public news feed
+export const coachingNews = pgTable("coaching_news", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()::text`),
+  headline: text("headline").notNull(),
+  summary: text("summary"),
+  content: text("content"),
+  newsType: varchar("news_type", { length: 50 }).default('general'),
+  sourceTweetId: varchar("source_tweet_id"),
+  sourceUrl: text("source_url"),
+  relatedCoachId: varchar("related_coach_id"),
+  relatedSchool: varchar("related_school"),
+  fromSchool: varchar("from_school"),
+  toSchool: varchar("to_school"),
+  position: varchar("position"),
+  isVerified: boolean("is_verified").default(false),
+  isPublished: boolean("is_published").default(false),
+  publishedAt: timestamp("published_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertCoachingNewsSchema = createInsertSchema(coachingNews).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertCoachingNews = z.infer<typeof insertCoachingNewsSchema>;
+export type CoachingNews = typeof coachingNews.$inferSelect;
+
+// AI Agent action logs
+export const aiAgentLogs = pgTable("ai_agent_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()::text`),
+  actionType: varchar("action_type", { length: 50 }).notNull(),
+  description: text("description"),
+  intelId: varchar("intel_id"),
+  coachId: varchar("coach_id"),
+  newsId: varchar("news_id"),
+  confidenceScore: decimal("confidence_score", { precision: 3, scale: 2 }),
+  autoApproved: boolean("auto_approved").default(false),
+  details: jsonb("details"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAIAgentLogSchema = createInsertSchema(aiAgentLogs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAIAgentLog = z.infer<typeof insertAIAgentLogSchema>;
+export type AIAgentLog = typeof aiAgentLogs.$inferSelect;
