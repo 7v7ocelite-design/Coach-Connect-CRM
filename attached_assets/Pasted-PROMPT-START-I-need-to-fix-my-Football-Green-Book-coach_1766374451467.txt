@@ -1,0 +1,118 @@
+PROMPT START
+
+I need to fix my Football Green Book coach data sync and add CSV/paste import capabilities. Here's what needs to be done:
+
+### PROBLEM
+My current Green Book scraper returns 0 coaches because the site loads data via JavaScript. A simple fetch only gets empty HTML.
+
+### SOLUTION NEEDED
+
+**1. Update Database Schema (shared/schema.ts)**
+
+Add these two new tables:
+
+```typescript
+// Schools table
+export const schools = pgTable("schools", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  greenBookId: text("green_book_id"),
+  greenBookUrl: text("green_book_url"),
+  conference: text("conference"),
+  division: text("division"),
+  state: text("state"),
+  isActive: boolean("is_active").default(true),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Staff contacts table
+export const staffContacts = pgTable("staff_contacts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id"),
+  schoolName: text("school_name").notNull(),
+  title: text("title"),
+  name: text("name").notNull(),
+  assignments: text("assignments"),
+  email: text("email"),
+  phone: text("phone"),
+  cell: text("cell"),
+  twitter: text("twitter"),
+  source: text("source").default("manual"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+```
+
+**2. Create Text Parser (server/greenbook-parser.ts)**
+
+Create a parser that can handle copy-pasted text from Green Book. The input looks like:
+```
+TitleNameAssignmentsEMailPhoneCellXDeputy AD/FB COOPaul Weirpmw23a@acu.eduDir/FB OpsJayda Lowejll21b@acu.edu...
+```
+
+Parse by:
+- Finding email patterns (@xxx.edu) as field boundaries
+- Extracting title and name from text before each email
+- Finding phone patterns (XXX-XXX-XXXX) after email
+- Extracting Twitter handles
+
+**3. Create CSV Import (server/csv-import.ts)**
+
+- Accept CSV with columns: title, name, assignments, email, phone, cell, twitter
+- Map flexible column names (e.g., "Full Name" → name, "Position" → title)
+- Validate data before import
+- Generate downloadable template
+
+**4. Create API Routes**
+
+```
+POST /api/admin/parse-greenbook-text - Parse pasted text
+POST /api/admin/import-csv - Upload CSV file  
+POST /api/admin/commit-contacts - Save to database
+GET /api/admin/csv-template - Download CSV template
+```
+
+**5. Create Admin UI Component**
+
+React component with three tabs:
+- Paste Text: textarea to paste Green Book data
+- CSV Upload: file upload with template download
+- (Optional) Scrape URL: direct scraping with Puppeteer
+
+Show parsed contacts as a selectable list with:
+- Name, title, assignments
+- Email, phone, twitter
+- Badge showing "new" or "update" status
+
+Let admin select which contacts to import, then commit to database.
+
+**6. Storage Methods**
+
+Add to storage.ts:
+- findSchoolByName(name)
+- createSchool(data)
+- findStaffContactByEmail(email, schoolName)
+- createStaffContact(data)
+- updateStaffContact(id, data)
+- bulkUpsertStaffContacts(contacts, schoolName, source)
+
+### DEPENDENCIES TO INSTALL
+```bash
+npm install csv-parse multer
+npm install -D @types/multer
+```
+
+### IMPORTANT NOTES
+- The paste method is most reliable since it doesn't depend on scraping
+- Use email patterns as the primary way to separate contact records
+- Support flexible CSV column names
+- Show preview before committing to database
+- Track source of each contact (paste, csv, manual)
+
+Please implement these changes across my codebase.
+
+---
+
+## PROMPT END

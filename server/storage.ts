@@ -10,6 +10,8 @@ import {
   syncLogs,
   opportunityAlerts,
   dashboardLayouts,
+  schools,
+  staffContacts,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -24,7 +26,11 @@ import {
   type OpportunityAlert,
   type InsertOpportunityAlert,
   type DashboardLayout,
-  type InsertDashboardLayout
+  type InsertDashboardLayout,
+  type School,
+  type InsertSchool,
+  type StaffContact,
+  type InsertStaffContact
 } from "@shared/schema";
 import { and } from "drizzle-orm";
 
@@ -617,6 +623,88 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return result[0];
     }
+  }
+
+  async findSchoolByName(name: string): Promise<School | undefined> {
+    const result = await this.db
+      .select()
+      .from(schools)
+      .where(ilike(schools.name, name));
+    return result[0];
+  }
+
+  async createSchool(data: InsertSchool): Promise<School> {
+    const result = await this.db.insert(schools).values(data).returning();
+    return result[0];
+  }
+
+  async findStaffContactByEmail(email: string, schoolName: string): Promise<StaffContact | undefined> {
+    const result = await this.db
+      .select()
+      .from(staffContacts)
+      .where(and(
+        eq(staffContacts.email, email.toLowerCase()),
+        ilike(staffContacts.schoolName, schoolName)
+      ));
+    return result[0];
+  }
+
+  async createStaffContact(data: InsertStaffContact): Promise<StaffContact> {
+    const result = await this.db.insert(staffContacts).values(data).returning();
+    return result[0];
+  }
+
+  async updateStaffContact(id: string, data: Partial<InsertStaffContact>): Promise<StaffContact | undefined> {
+    const result = await this.db
+      .update(staffContacts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(staffContacts.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async getStaffContacts(schoolName?: string): Promise<StaffContact[]> {
+    if (schoolName) {
+      return await this.db
+        .select()
+        .from(staffContacts)
+        .where(ilike(staffContacts.schoolName, `%${schoolName}%`))
+        .orderBy(desc(staffContacts.createdAt));
+    }
+    return await this.db.select().from(staffContacts).orderBy(desc(staffContacts.createdAt));
+  }
+
+  async bulkUpsertStaffContacts(contacts: InsertStaffContact[], schoolName: string, source: string): Promise<{ added: number; updated: number; errors: number }> {
+    const results = { added: 0, updated: 0, errors: 0 };
+    
+    for (const contact of contacts) {
+      try {
+        const existing = contact.email 
+          ? await this.findStaffContactByEmail(contact.email, schoolName)
+          : null;
+        
+        if (existing) {
+          await this.updateStaffContact(existing.id, {
+            ...contact,
+            source,
+            lastSyncedAt: new Date()
+          });
+          results.updated++;
+        } else {
+          await this.createStaffContact({
+            ...contact,
+            schoolName,
+            source,
+            lastSyncedAt: new Date()
+          });
+          results.added++;
+        }
+      } catch (err) {
+        results.errors++;
+      }
+    }
+    
+    return results;
   }
 }
 

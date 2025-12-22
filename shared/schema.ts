@@ -218,3 +218,54 @@ export const insertDashboardLayoutSchema = createInsertSchema(dashboardLayouts).
 });
 export type InsertDashboardLayout = z.infer<typeof insertDashboardLayoutSchema>;
 export type DashboardLayout = typeof dashboardLayouts.$inferSelect;
+
+// Schools table for Green Book data
+export const schools = pgTable("schools", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  greenBookId: text("green_book_id"),
+  greenBookUrl: text("green_book_url"),
+  conference: text("conference"),
+  division: text("division"),
+  state: text("state"),
+  isActive: boolean("is_active").default(true),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSchoolSchema = createInsertSchema(schools).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSchool = z.infer<typeof insertSchoolSchema>;
+export type School = typeof schools.$inferSelect;
+
+// Staff contacts table for Green Book imported data
+export const staffContacts = pgTable("staff_contacts", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id"),
+  schoolName: text("school_name").notNull(),
+  title: text("title"),
+  name: text("name").notNull(),
+  assignments: text("assignments"),
+  email: text("email"),
+  phone: text("phone"),
+  cell: text("cell"),
+  twitter: text("twitter"),
+  source: text("source").default("manual"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertStaffContactSchema = createInsertSchema(staffContacts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertStaffContact = z.infer<typeof insertStaffContactSchema>;
+export type StaffContact = typeof staffContacts.$inferSelect;
