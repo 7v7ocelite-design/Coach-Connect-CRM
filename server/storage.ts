@@ -97,6 +97,24 @@ export interface IStorage {
   updateOpportunityAlert(id: string, alert: Partial<InsertOpportunityAlert>): Promise<OpportunityAlert | undefined>;
   deleteOpportunityAlert(id: string): Promise<boolean>;
   getSchoolNames(): Promise<string[]>;
+  upsertSchool(data: {
+    name: string;
+    nickname?: string;
+    conference?: string;
+    division?: string;
+    levelOfPlay?: string;
+    colors?: string;
+    address?: string;
+    website?: string;
+    facebook?: string;
+    twitter?: string;
+    instagram?: string;
+    gameDayPhone?: string;
+    officePhone?: string;
+    stadiumName?: string;
+    fieldSurface?: string;
+    capacity?: string;
+  }): Promise<School & { isNew: boolean }>;
   
   // Dashboard layouts
   getDashboardLayout(userId: string): Promise<DashboardLayout | undefined>;
@@ -593,6 +611,52 @@ export class DatabaseStorage implements IStorage {
       .from(coaches)
       .where(sql`${coaches.schoolName} IS NOT NULL`);
     return result.map(r => r.schoolName).filter(Boolean) as string[];
+  }
+
+  async upsertSchool(data: {
+    name: string;
+    nickname?: string;
+    conference?: string;
+    division?: string;
+    levelOfPlay?: string;
+    colors?: string;
+    address?: string;
+    website?: string;
+    facebook?: string;
+    twitter?: string;
+    instagram?: string;
+    gameDayPhone?: string;
+    officePhone?: string;
+    stadiumName?: string;
+    fieldSurface?: string;
+    capacity?: string;
+  }): Promise<School & { isNew: boolean }> {
+    const [existing] = await this.db
+      .select()
+      .from(schools)
+      .where(eq(schools.name, data.name))
+      .limit(1);
+
+    if (existing) {
+      await this.db
+        .update(schools)
+        .set({
+          ...data,
+          lastSyncedAt: new Date(),
+        })
+        .where(eq(schools.id, existing.id));
+      return { ...existing, ...data, isNew: false };
+    } else {
+      const [newSchool] = await this.db
+        .insert(schools)
+        .values({
+          ...data,
+          isActive: true,
+          lastSyncedAt: new Date(),
+        })
+        .returning();
+      return { ...newSchool, isNew: true };
+    }
   }
 
   async getDashboardLayout(userId: string): Promise<DashboardLayout | undefined> {
