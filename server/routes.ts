@@ -3028,6 +3028,15 @@ Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,Co
       let teamInfo: any = null;
       const contacts: any[] = [];
       
+      // Try to extract school name from filename (e.g. "Abilene_Christian_Import_Data.csv" -> "Abilene Christian")
+      const filenameMatch = filename.match(/^([^_]+(?:_[^_]+)*?)_?(?:import|data|coaches|staff|contacts)/i);
+      let schoolNameFromFile: string | null = null;
+      if (filenameMatch) {
+        schoolNameFromFile = filenameMatch[1].replace(/_/g, ' ').trim();
+        // Apply cleanSchoolName function
+        schoolNameFromFile = cleanSchoolName(schoolNameFromFile);
+      }
+      
       // Check for team info columns
       const hasTeamColumns = headers.some(h => 
         ['organization', 'nickname', 'conference', 'stadium'].includes(h)
@@ -3060,23 +3069,45 @@ Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,Co
       }
       
       // Parse contacts
+      console.log('[CSV PARSE] Headers found:', headers);
+      console.log('[CSV PARSE] First row keys:', Object.keys(rows[0] || {}));
+      
       for (const row of rows) {
-        // Map various possible column names
-        const title = row['Title'] || row['title'] || row['Position'] || row['position'] || 'Staff';
-        const name = row['Name'] || row['name'] || row['Full Name'] || row['fullname'] || '';
-        const assignments = row['Assignments'] || row['assignments'] || row['Role'] || row['role'] || null;
-        const email = row['EMail'] || row['Email'] || row['E-Mail'] || row['email'] || row['e-mail'] || '';
-        const phone = row['Phone'] || row['phone'] || row['Cell'] || row['cell'] || null;
-        const twitter = row['X'] || row['x'] || row['Twitter'] || row['twitter'] || null;
+        // Map various possible column names (case-insensitive)
+        const getField = (...keys: string[]): string | null => {
+          for (const key of keys) {
+            if (row[key] !== undefined && row[key] !== '') return String(row[key]).trim();
+            // Try case-insensitive match
+            const lowerKey = key.toLowerCase();
+            for (const rowKey of Object.keys(row)) {
+              if (rowKey.toLowerCase() === lowerKey && row[rowKey] !== undefined && row[rowKey] !== '') {
+                return String(row[rowKey]).trim();
+              }
+            }
+          }
+          return null;
+        };
         
-        if (name && email) {
+        const title = getField('Title', 'title', 'Position', 'position') || 'Staff';
+        const name = getField('Name', 'name', 'Full Name', 'fullname', 'Coach Name', 'Staff Name');
+        const assignments = getField('Assignments', 'assignments', 'Role', 'role', 'Responsibility');
+        const email = getField('EMail', 'Email', 'E-Mail', 'email', 'e-mail', 'E Mail');
+        const phone = getField('Phone', 'phone', 'Office Phone', 'Work Phone');
+        const cell = getField('Cell', 'cell', 'Mobile', 'Cell Phone');
+        const twitter = getField('X', 'x', 'Twitter', 'twitter', 'Social');
+        
+        // Accept contact if they have a name (email is optional but preferred)
+        if (name) {
           // Split name into first/last
           const nameParts = name.trim().split(' ');
           const firstName = nameParts[0] || '';
           const lastName = nameParts.slice(1).join(' ') || '';
           
-          // Check if contact exists
-          const exists = await storage.coachExistsByEmail(email);
+          // Check if contact exists (by email if available, else always treat as new)
+          let exists = false;
+          if (email) {
+            exists = await storage.coachExistsByEmail(email);
+          }
           
           contacts.push({
             title,
@@ -3084,14 +3115,28 @@ Assistant Coach,Mike Jones,LB,mjones@university.edu,555-345-6789,555-345-6790,Co
             firstName,
             lastName,
             assignments,
-            email,
-            phone,
+            email: email || null,
+            phone: phone || cell || null,
             twitter,
             schoolName: teamInfo?.name || '',
             isNew: !exists,
             status: exists ? 'update' : 'new',
           });
         }
+      }
+      
+      console.log('[CSV PARSE] Parsed', contacts.length, 'contacts, skipped rows without names');
+      
+      // If no teamInfo from columns, try to create from filename
+      if (!teamInfo && schoolNameFromFile) {
+        const schoolExists = await storage.schoolExistsByName(schoolNameFromFile);
+        teamInfo = {
+          name: schoolNameFromFile,
+          isNew: !schoolExists,
+          status: schoolExists ? 'update' : 'new',
+        };
+        // Update contacts with school name
+        contacts.forEach(c => c.schoolName = schoolNameFromFile);
       }
       
       // Check if school exists
