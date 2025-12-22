@@ -188,9 +188,16 @@ function hashPasswordSync(password: string): string {
 
 // Admin authentication middleware
 function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  if (req.session?.isAdmin) {
+  const isAdmin = req.session?.isAdmin === true || !!req.session?.adminId;
+  
+  if (isAdmin) {
     next();
   } else {
+    console.log('[AUTH] Admin check failed:', {
+      isAdmin: req.session?.isAdmin,
+      adminId: req.session?.adminId,
+      userId: req.session?.userId
+    });
     res.status(401).json({ error: "Admin authentication required" });
   }
 }
