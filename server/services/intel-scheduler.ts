@@ -1,5 +1,6 @@
 import { fetchAllMonitoredAccounts } from './twitter-service';
 import { processUnprocessedTweets } from './ai-intel-parser';
+import { aiAgent } from './ai-agent';
 
 let isRunning = false;
 let lastRunAt: Date | null = null;
@@ -17,26 +18,35 @@ const INTERVAL_MINUTES = 15;
 export async function runIntelCycle(): Promise<{
   twitterResults: any;
   aiResults: any;
+  agentResults: any;
   completedAt: Date;
 }> {
   console.log('[Scheduler] Starting Intel Cycle...');
   
-  console.log('[Scheduler] Fetching tweets from monitored accounts...');
+  // Step 1: Fetch tweets from monitored accounts
+  console.log('[Scheduler] Step 1: Fetching tweets from monitored accounts...');
   const twitterResults = await fetchAllMonitoredAccounts();
   const totalTweets = twitterResults.reduce((sum: number, r: any) => sum + r.count, 0);
   
-  console.log('[Scheduler] Processing tweets with AI...');
+  // Step 2: Process tweets with AI to extract intel
+  console.log('[Scheduler] Step 2: Processing tweets with AI...');
   const aiResults = await processUnprocessedTweets(20);
+  
+  // Step 3: Run AI Agent to auto-approve high-confidence intel and execute actions
+  console.log('[Scheduler] Step 3: Running AI Agent for auto-approval...');
+  const agentResults = await aiAgent.processAllPendingIntel();
   
   lastRunAt = new Date();
   
   console.log('[Scheduler] Intel Cycle complete!');
   console.log(`[Scheduler] Tweets fetched: ${totalTweets}`);
   console.log(`[Scheduler] Relevant intel found: ${aiResults.relevant}`);
+  console.log(`[Scheduler] AI Agent: ${agentResults.processed} processed, ${agentResults.autoApproved} auto-approved`);
   
   return {
     twitterResults: { accounts: twitterResults.length, newTweets: totalTweets },
     aiResults,
+    agentResults,
     completedAt: lastRunAt,
   };
 }
