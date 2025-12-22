@@ -1,0 +1,127 @@
+STEP 3: Add AI Agent Routes (Replit AI)
+
+**Paste this in Replit AI:**
+```
+Add API routes for the AI Agent and News Feed in server/routes.ts:
+
+// ============= AI AGENT ROUTES =============
+
+// Run AI Agent on all pending intel
+app.post('/api/admin/ai-agent/process', requireAdmin, async (req, res) => {
+  try {
+    const { aiAgent } = await import('./services/ai-agent');
+    const result = await aiAgent.processAllPendingIntel();
+    
+    res.json({
+      success: true,
+      message: `Processed ${result.processed} intel items, ${result.autoApproved} auto-approved`,
+      ...result
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get AI Agent logs
+app.get('/api/admin/ai-agent/logs', requireAdmin, async (req, res) => {
+  try {
+    const logs = await db.select()
+      .from(aiAgentLogs)
+      .orderBy(desc(aiAgentLogs.createdAt))
+      .limit(100);
+    
+    res.json({ success: true, logs });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============= NEWS FEED ROUTES =============
+
+// Get public news feed
+app.get('/api/news', async (req, res) => {
+  try {
+    const { type, school, limit = 20, offset = 0 } = req.query;
+    
+    let query = db.select()
+      .from(coachingNews)
+      .where(eq(coachingNews.isPublished, true))
+      .orderBy(desc(coachingNews.publishedAt))
+      .limit(Number(limit))
+      .offset(Number(offset));
+    
+    // Optional filters would need additional where clauses
+    const news = await query;
+    
+    res.json({ success: true, news });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get news by type
+app.get('/api/news/type/:type', async (req, res) => {
+  try {
+    const news = await db.select()
+      .from(coachingNews)
+      .where(
+        and(
+          eq(coachingNews.isPublished, true),
+          eq(coachingNews.newsType, req.params.type)
+        )
+      )
+      .orderBy(desc(coachingNews.publishedAt))
+      .limit(20);
+    
+    res.json({ success: true, news });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get news for a specific school
+app.get('/api/news/school/:school', async (req, res) => {
+  try {
+    const schoolName = decodeURIComponent(req.params.school);
+    const news = await db.select()
+      .from(coachingNews)
+      .where(
+        and(
+          eq(coachingNews.isPublished, true),
+          or(
+            like(coachingNews.relatedSchool, `%${schoolName}%`),
+            like(coachingNews.fromSchool, `%${schoolName}%`),
+            like(coachingNews.toSchool, `%${schoolName}%`)
+          )
+        )
+      )
+      .orderBy(desc(coachingNews.publishedAt))
+      .limit(20);
+    
+    res.json({ success: true, news });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin: Publish/unpublish news
+app.patch('/api/admin/news/:id', requireAdmin, async (req, res) => {
+  try {
+    const { isPublished, isVerified } = req.body;
+    
+    await db.update(coachingNews)
+      .set({
+        ...(isPublished !== undefined && { isPublished }),
+        ...(isVerified !== undefined && { isVerified }),
+        updatedAt: new Date()
+      })
+      .where(eq(coachingNews.id, req.params.id));
+    
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+```
+
+---

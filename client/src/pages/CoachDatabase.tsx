@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Trash2,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
@@ -69,6 +70,7 @@ export default function CoachDatabase() {
   const [divisionFilter, setDivisionFilter] = useState("");
   const [positionFilter, setPositionFilter] = useState("");
   const [editCoach, setEditCoach] = useState<Coach | null>(null);
+  const [deleteCoach, setDeleteCoach] = useState<Coach | null>(null);
   const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
@@ -152,6 +154,33 @@ export default function CoachDatabase() {
     },
   });
 
+  // Delete coach mutation (admin only)
+  const deleteMutation = useMutation({
+    mutationFn: async (coachId: string) => {
+      const res = await fetch(`/api/coaches/${coachId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to delete coach");
+      return true;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/coaches/search"] });
+      setDeleteCoach(null);
+      toast({
+        title: "Coach deleted",
+        description: "The coach has been removed from the database.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete coach. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const { data: searchResult, isLoading } = useQuery<{ total: number; coaches: Coach[] }>({
     queryKey: [
       "/api/coaches/search",
@@ -194,10 +223,14 @@ export default function CoachDatabase() {
     },
   });
 
-  const handleSaveEdit = (data: { email: string; phone: string }) => {
+  const handleSaveEdit = (data: { email: string; phone: string; divisionLevel?: string }) => {
     if (!editCoach) return;
     updateMutation.mutate({ id: editCoach.id, data });
     setEditCoach(null);
+    toast({
+      title: "Coach updated",
+      description: "The coach details have been saved.",
+    });
   };
 
   return (
@@ -366,6 +399,7 @@ export default function CoachDatabase() {
                 coach={coach}
                 index={index}
                 onEdit={() => setEditCoach(coach)}
+                onDelete={() => setDeleteCoach(coach)}
                 onViewRoster={() => setRosterCoach(coach)}
                 hasActiveSubscription={hasActiveSubscription}
                 isAdmin={isAdmin}
@@ -400,6 +434,7 @@ export default function CoachDatabase() {
                 handleSaveEdit({
                   email: formData.get("email") as string,
                   phone: formData.get("phone") as string,
+                  divisionLevel: formData.get("divisionLevel") as string,
                 });
               }}
             >
@@ -428,6 +463,26 @@ export default function CoachDatabase() {
                     data-testid="input-edit-phone"
                   />
                 </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="divisionLevel" className="text-right">
+                    Division
+                  </Label>
+                  <select
+                    id="divisionLevel"
+                    name="divisionLevel"
+                    defaultValue={editCoach.divisionLevel || ""}
+                    className="col-span-3 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+                    data-testid="select-edit-division"
+                  >
+                    <option value="">Select Division</option>
+                    <option value="FBS">FBS</option>
+                    <option value="FCS">FCS</option>
+                    <option value="D2">D2</option>
+                    <option value="D3">D3</option>
+                    <option value="NAIA">NAIA</option>
+                    <option value="High Academic">High Academic</option>
+                  </select>
+                </div>
               </div>
               <DialogFooter>
                 <Button type="submit" data-testid="button-save-coach">
@@ -436,6 +491,37 @@ export default function CoachDatabase() {
               </DialogFooter>
             </form>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={!!deleteCoach} onOpenChange={() => setDeleteCoach(null)}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle className="text-red-600">Delete Coach</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete{" "}
+              <strong>{deleteCoach?.firstName} {deleteCoach?.lastName}</strong>?
+              This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteCoach(null)}
+              data-testid="button-cancel-delete"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteCoach && deleteMutation.mutate(deleteCoach.id)}
+              disabled={deleteMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete Coach"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -482,6 +568,7 @@ function CoachCard({
   coach,
   index,
   onEdit,
+  onDelete,
   onViewRoster,
   hasActiveSubscription,
   isAdmin,
@@ -707,15 +794,26 @@ function CoachCard({
             </Button>
 
             {isAdmin && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-full text-gray-400 hover:text-primary hover:bg-primary/10"
-                onClick={(e) => { e.stopPropagation(); onEdit(); }}
-                data-testid={`button-edit-${coach.id}`}
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full text-gray-400 hover:text-primary hover:bg-primary/10"
+                  onClick={(e) => { e.stopPropagation(); onEdit(); }}
+                  data-testid={`button-edit-${coach.id}`}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50"
+                  onClick={(e) => { e.stopPropagation(); onDelete(); }}
+                  data-testid={`button-delete-${coach.id}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </>
             )}
 
             {/* Expand indicator */}
