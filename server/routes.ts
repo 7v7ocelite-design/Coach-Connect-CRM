@@ -2833,5 +2833,41 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // Upsert school (create or update)
+  app.post('/api/admin/upsert-school', requireAdmin, async (req, res) => {
+    try {
+      const result = await storage.upsertSchool(req.body);
+      res.json({ 
+        success: true, 
+        school: result,
+        message: result.isNew ? 'School created' : 'School updated'
+      });
+    } catch (error: any) {
+      console.error("Upsert school error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get school by name (for school profile modal)
+  app.get('/api/schools/by-name/:name', async (req, res) => {
+    try {
+      const schoolName = decodeURIComponent(req.params.name);
+      const result = await storage.getSchoolByName(schoolName);
+      
+      if (result) {
+        res.json({ 
+          success: true, 
+          school: result.school,
+          coachCount: result.coachCount
+        });
+      } else {
+        res.status(404).json({ error: 'School not found' });
+      }
+    } catch (error: any) {
+      console.error("Get school by name error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }
