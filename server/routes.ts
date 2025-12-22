@@ -1189,6 +1189,70 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== USER NOTIFICATIONS =====
+
+  app.get('/api/notifications', async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user?.id) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+      
+      const notifications = await storage.getUserNotifications(user.id);
+      const unreadCount = await storage.getUnreadNotificationCount(user.id);
+      
+      res.json({ 
+        success: true, 
+        notifications,
+        unreadCount
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/notifications/unread-count', async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user?.id) {
+        return res.json({ count: 0 });
+      }
+      
+      const count = await storage.getUnreadNotificationCount(user.id);
+      res.json({ count });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/notifications/:id/read', async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user?.id) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+      
+      await storage.markNotificationRead(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/notifications/mark-all-read', async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user?.id) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+      
+      await storage.markAllNotificationsRead(user.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ===== SAVED COACHES ROUTES =====
 
   // Get user's saved coaches
