@@ -116,6 +116,8 @@ export interface IStorage {
     capacity?: string;
   }): Promise<School & { isNew: boolean }>;
   getSchoolByName(name: string): Promise<{ school: School; coachCount: number } | null>;
+  coachExistsByEmail(email: string): Promise<boolean>;
+  schoolExistsByName(name: string): Promise<boolean>;
   
   // Dashboard layouts
   getDashboardLayout(userId: string): Promise<DashboardLayout | undefined>;
@@ -680,6 +682,24 @@ export class DatabaseStorage implements IStorage {
       school,
       coachCount: coachResult[0]?.count || 0,
     };
+  }
+
+  async coachExistsByEmail(email: string): Promise<boolean> {
+    const [found] = await this.db
+      .select({ id: coaches.id })
+      .from(coaches)
+      .where(eq(coaches.email, email))
+      .limit(1);
+    return !!found;
+  }
+
+  async schoolExistsByName(name: string): Promise<boolean> {
+    const [found] = await this.db
+      .select({ id: schools.id })
+      .from(schools)
+      .where(eq(schools.name, name))
+      .limit(1);
+    return !!found;
   }
 
   async getDashboardLayout(userId: string): Promise<DashboardLayout | undefined> {

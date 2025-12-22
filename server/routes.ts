@@ -2683,91 +2683,180 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.post('/api/admin/parse-greenbook-text', requireAdmin, async (req, res) => {
     try {
-      const { text, schoolName } = req.body;
+      const { text } = req.body;
       
-      if (!text || typeof text !== 'string') {
-        return res.status(400).json({ error: "Text content is required" });
-      }
-      if (!schoolName || typeof schoolName !== 'string') {
-        return res.status(400).json({ error: "School name is required" });
+      if (!text) {
+        return res.status(400).json({ error: 'text is required' });
       }
 
-      const lines = text.split('\n').map(l => l.trim()).filter(l => l);
-      const parsedContacts: any[] = [];
-      let currentContact: any = null;
-
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      const phoneRegex = /^\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}$/;
-      const twitterRegex = /^@[A-Za-z0-9_]+$/;
-
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        
-        if (emailRegex.test(line)) {
-          if (currentContact) {
-            currentContact.email = line.toLowerCase();
-          }
-          continue;
+      // ========== PARSE TEAM INFO ==========
+      const teamInfo: any = {};
+      
+      // Extract Organization/School Name
+      const orgMatch = text.match(/Organization\s*\n?\s*([A-Z][A-Z\s&.'()\-]+(?:UNIV\.?|UNIVERSITY|COLLEGE|STATE|TECH|ACADEMY)?\.?)/i);
+      if (orgMatch) {
+        teamInfo.name = orgMatch[1].trim();
+      }
+      
+      // Extract fields using patterns
+      const patterns: { key: string; pattern: RegExp }[] = [
+        { key: 'nickname', pattern: /Nickname\s*\n?\s*([A-Za-z\s]+?)(?=\n|Level|Conference|Colors|$)/i },
+        { key: 'levelOfPlay', pattern: /Level\s*Of\s*Play\s*\n?\s*([A-Za-z\s\-I0-9]+?)(?=\n|Conference|Colors|$)/i },
+        { key: 'conference', pattern: /Conference\s*\n?\s*([A-Za-z\s\-&0-9]+?)(?=\n|Colors|Address|$)/i },
+        { key: 'colors', pattern: /Colors\s*\n?\s*([A-Za-z,\s]+?)(?=\n|Address|Web|$)/i },
+        { key: 'website', pattern: /Web\s*Site\s*\n?\s*(https?:\/\/[^\s\n]+)/i },
+        { key: 'facebook', pattern: /Facebook\s*\n?\s*([A-Za-z0-9_\/]+?)(?=\n|X\s*\n|Twitter|Instagram|Game|$)/i },
+        { key: 'twitter', pattern: /(?:^X|\nX)\s*\n?\s*([A-Za-z0-9_]+?)(?=\n|Instagram|Game|FB Office|$)/im },
+        { key: 'instagram', pattern: /Instagram\s*\n?\s*([A-Za-z0-9_]+?)(?=\n|Game|FB Office|Stadium|$)/i },
+        { key: 'gameDayPhone', pattern: /Game\s*Day\s*Phone\s*\n?\s*([\d\-().\s]+?)(?=\n|FB Office|Stadium|$)/i },
+        { key: 'officePhone', pattern: /FB\s*Office\s*Phone\s*\n?\s*([\d\-().\s]+?)(?=\n|Stadium|$)/i },
+        { key: 'stadiumName', pattern: /Stadium\s*\n?Stadium\s*\n?\s*([A-Za-z0-9\s\.]+?)(?=\n|Field|Capacity|Press|$)/i },
+        { key: 'fieldSurface', pattern: /Field\s*Surface\s*\n?\s*([A-Za-z0-9\s]+?)(?=\n|Capacity|Press|$)/i },
+        { key: 'capacity', pattern: /Capacity[^\d]*([\d,]+)/i },
+      ];
+      
+      for (const { key, pattern } of patterns) {
+        const match = text.match(pattern);
+        if (match && match[1]) {
+          teamInfo[key] = match[1].trim();
         }
+      }
+      
+      // Extract multi-line address
+      const addressMatch = text.match(/Address\s*\n?([\s\S]*?)(?=Web\s*Site|Facebook|Game|$)/i);
+      if (addressMatch) {
+        teamInfo.address = addressMatch[1]
+          .split('\n')
+          .map((l: string) => l.trim())
+          .filter((l: string) => l && !l.match(/^(Web|Facebook|X$|Instagram|Game|Stadium|Field|Capacity)/i))
+          .join('\n')
+          .trim();
+      }
 
-        if (phoneRegex.test(line.replace(/[^\d]/g, '').length === 10 ? line : '')) {
-          if (currentContact) {
-            if (!currentContact.phone) {
-              currentContact.phone = line;
-            } else if (!currentContact.cell) {
-              currentContact.cell = line;
+      // ========== PARSE CONTACTS ==========
+      const contacts: any[] = [];
+      
+      // Find contacts section - stop at Schedule, Hot Prospects, Scout, or copyright
+      const contactsMatch = text.match(/Contacts[\s\S]*?(?=Schedule|Hot\s*Prospects|Scout|©|$)/i);
+      
+      if (contactsMatch) {
+        let contactText = contactsMatch[0];
+        
+        // Remove header
+        contactText = contactText.replace(/Contacts\s*/i, '');
+        contactText = contactText.replace(/Title\s*Name\s*Assignments?\s*E?Mail\s*Phone\s*Cell\s*X?\s*/gi, '');
+        
+        // Find all emails
+        const emailRegex = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,})/g;
+        const emails = [...contactText.matchAll(emailRegex)];
+        
+        // Common titles
+        const titles = [
+          'Deputy AD', 'Athletic Director', 'Head Coach', 'Assistant Coach',
+          'Offensive Coordinator', 'Defensive Coordinator', 'Dir/FB Ops',
+          'FB Admin Asst', 'Athletic Trainer', 'Equipment Mgr', 'SID',
+          'Academic Advisor', 'Sports Medicine', 'Recruiting', 'Strength Coach',
+          'Video Coordinator', 'Graduate Assistant', 'Director', 'Coordinator',
+          'Coach', 'Admin', 'Trainer', 'Manager', 'Analyst'
+        ];
+        
+        for (const emailMatch of emails) {
+          const email = emailMatch[1];
+          const emailIndex = emailMatch.index || 0;
+          
+          // Text before email (title + name)
+          const before = contactText.substring(Math.max(0, emailIndex - 100), emailIndex);
+          // Text after email (phone + twitter)
+          const after = contactText.substring(emailIndex + email.length, emailIndex + email.length + 80);
+          
+          // Find title
+          let title = 'Staff';
+          let titleEnd = before.length;
+          for (const t of titles) {
+            const idx = before.toLowerCase().lastIndexOf(t.toLowerCase());
+            if (idx !== -1) {
+              title = before.substring(idx, idx + t.length + 20).split(/[a-z]@/i)[0].trim();
+              titleEnd = idx + title.length;
+              break;
             }
           }
-          continue;
-        }
-
-        if (twitterRegex.test(line)) {
-          if (currentContact) {
-            currentContact.twitter = line;
+          
+          // Extract name (usually 2-3 words after title, before email)
+          const nameSection = before.substring(titleEnd);
+          const nameMatch = nameSection.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?(?:\s+(?:Jr\.?|Sr\.?|II|III|IV))?)/);
+          const name = nameMatch ? nameMatch[1].trim() : '';
+          
+          // Extract phone
+          const phoneMatch = after.match(/(\d{3}[-.]?\d{3}[-.]?\d{4})/);
+          const phone = phoneMatch ? phoneMatch[1] : null;
+          
+          // Extract Twitter (word at end, no special chars)
+          const twitterMatch = after.match(/([A-Za-z][A-Za-z0-9_]{2,15})(?:\s|$|[A-Z])/);
+          const twitter = twitterMatch ? twitterMatch[1] : null;
+          
+          // Extract assignments (abbreviations like OC, WR, DC, ST)
+          const assignMatch = before.match(/([A-Z]{1,4}(?:,\s*[A-Z]{1,4})*)\s*$/);
+          const assignments = assignMatch ? assignMatch[1] : null;
+          
+          if (name && email) {
+            contacts.push({
+              title,
+              name,
+              assignments,
+              email,
+              phone,
+              twitter,
+              schoolName: teamInfo.name || '',
+            });
           }
-          continue;
-        }
-
-        const positionKeywords = ['Coach', 'Coordinator', 'Director', 'Analyst', 'Assistant', 'Head', 'Quality Control', 'Graduate', 'Offensive', 'Defensive', 'Special Teams', 'Recruiting', 'Strength', 'Video'];
-        const isPosition = positionKeywords.some(kw => line.includes(kw));
-        
-        if (isPosition && currentContact && !currentContact.title) {
-          currentContact.title = line;
-          continue;
-        }
-
-        const hasNumbers = /\d/.test(line);
-        const looksLikeName = !hasNumbers && line.length >= 3 && line.length <= 50 && /^[A-Z]/.test(line);
-        
-        if (looksLikeName && !isPosition) {
-          if (currentContact && currentContact.name) {
-            parsedContacts.push(currentContact);
-          }
-          currentContact = {
-            name: line,
-            schoolName,
-            title: null,
-            email: null,
-            phone: null,
-            cell: null,
-            twitter: null,
-            source: 'greenbook_paste'
-          };
         }
       }
-
-      if (currentContact && currentContact.name) {
-        parsedContacts.push(currentContact);
+      
+      // Enrich contacts with existing status
+      const enrichedContacts = await Promise.all(contacts.map(async (contact) => {
+        const nameParts = (contact.name || '').split(' ');
+        const firstName = nameParts[0] || '';
+        const lastName = nameParts.slice(1).join(' ') || '';
+        
+        let exists = false;
+        if (contact.email) {
+          exists = await storage.coachExistsByEmail(contact.email);
+        }
+        
+        return {
+          ...contact,
+          firstName,
+          lastName,
+          isNew: !exists,
+          status: exists ? 'update' : 'new',
+        };
+      }));
+      
+      // Check if school exists
+      let schoolExists = false;
+      if (teamInfo.name) {
+        schoolExists = await storage.schoolExistsByName(teamInfo.name);
       }
 
-      res.json({ 
-        success: true, 
-        parsed: parsedContacts.length,
-        contacts: parsedContacts 
+      res.json({
+        success: true,
+        teamInfo: {
+          ...teamInfo,
+          isNew: !schoolExists,
+          status: schoolExists ? 'update' : 'new',
+        },
+        contacts: enrichedContacts,
+        summary: {
+          schoolName: teamInfo.name || 'Unknown',
+          schoolStatus: schoolExists ? 'update' : 'new',
+          totalContacts: enrichedContacts.length,
+          newContacts: enrichedContacts.filter((c: any) => c.isNew).length,
+          updateContacts: enrichedContacts.filter((c: any) => !c.isNew).length,
+        }
       });
     } catch (error: any) {
-      console.error("Green Book text parse error:", error);
-      res.status(500).json({ error: "Failed to parse text" });
+      console.error('Parse error:', error);
+      res.status(500).json({ error: error.message });
     }
   });
 
