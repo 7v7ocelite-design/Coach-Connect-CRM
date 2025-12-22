@@ -201,6 +201,45 @@ export async function registerRoutes(
       res.json({ ok: false });
     }
   });
+
+  // Test database connection with details
+  app.get('/api/test-db-connection', async (req, res) => {
+    try {
+      // Test 1: Check if we can query the coaches table
+      const coaches = await storage.getCoaches({});
+      const coachCount = coaches.length;
+      
+      // Test 2: Sample coaches
+      const sampleCoaches = coaches.slice(0, 5).map(c => {
+        return { 
+          name: `${c.firstName} ${c.lastName}`,
+          school: c.schoolName || 'N/A',
+          position: c.positionTitle || 'N/A'
+        };
+      });
+      
+      // Test 3: Check if health check passes
+      const healthOk = await storage.healthCheck();
+      
+      res.json({
+        success: true,
+        connection: 'OK',
+        tests: {
+          coachCount: coachCount,
+          sampleCoaches: sampleCoaches,
+          healthCheck: healthOk,
+        },
+        message: 'Database connection verified!'
+      });
+    } catch (error: any) {
+      res.status(500).json({
+        success: false,
+        connection: 'FAILED',
+        error: error.message,
+        hint: 'Check DATABASE_URL in Replit Secrets and Supabase connection settings'
+      });
+    }
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   
