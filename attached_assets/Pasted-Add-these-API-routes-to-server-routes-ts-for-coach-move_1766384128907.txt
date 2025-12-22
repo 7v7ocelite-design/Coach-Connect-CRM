@@ -1,0 +1,158 @@
+Add these API routes to server/routes.ts for coach movements:
+
+// ============= PUBLIC: COACHING MOVEMENTS =============
+
+// Get recent coaching changes (public - for the widget)
+app.get('/api/coaching-movements', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit as string) || 20;
+    const movements = await storage.getRecentMovements(limit);
+    res.json({ success: true, movements });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get movement history for a specific coach
+app.get('/api/coaches/:id/movements', async (req, res) => {
+  try {
+    const movements = await storage.getMovementsByCoach(req.params.id);
+    res.json({ success: true, movements });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============= ADMIN: MANAGE COACH MOVEMENTS =============
+
+// Record a coach transfer/move
+app.post('/api/admin/record-movement', requireAdmin, async (req, res) => {
+  try {
+    const { coachId, toSchool, toPosition, movementType, notes } = req.body;
+    
+    if (!coachId) {
+      return res.status(400).json({ error: 'coachId is required' });
+    }
+    
+    const coach = await storage.getCoach(coachId);
+    if (!coach) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+    
+    // Record the movement
+    const movement = await storage.recordCoachMovement({
+      coachId,
+      coachName: `${coach.firstName} ${coach.lastName}`,
+      fromSchool: coach.schoolName,
+      toSchool: toSchool || null,
+      fromPosition: coach.positionTitle,
+      toPosition: toPosition || null,
+      movementType: movementType || 'transfer',
+      source: 'manual',
+      notes,
+    });
+    
+    // Update the coach record
+    await storage.updateCoach(coachId, {
+      schoolName: toSchool || coach.schoolName,
+      positionTitle: toPosition || coach.positionTitle,
+      updatedAt: new Date(),
+    });
+    
+    // Notify users who saved this coach
+    const notifiedCount = await storage.notifyUsersOfCoachMovement(coachId, movement);
+    
+    res.json({ 
+      success: true, 
+      movement,
+      notifiedUsers: notifiedCount,
+      message: `Movement recorded. ${notifiedCount} users notified.`
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark coach as departed (destination unknown)
+app.post('/api/admin/mark-departure', requireAdmin, async (req, res) => {
+  try {
+    const { coachId, notes } = req.body;
+    
+    const coach = await storage.getCoach(coachId);
+    if (!coach) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+    
+    const movement = await storage.recordCoachMovement({
+      coachId,
+      coachName: `${coach.firstName} ${coach.lastName}`,
+      fromSchool: coach.schoolName,
+      toSchool: null,
+      fromPosition: coach.positionTitle,
+      toPosition: null,
+      movementType: 'departure',
+      source: 'manual',
+      notes,
+    });
+    
+    await storage.updateCoach(coachId, {
+      schoolName: null,
+      positionTitle: 'Unknown - No Longer at ' + coach.schoolName,
+      updatedAt: new Date(),
+    });
+    
+    const notifiedCount = await storage.notifyUsersOfCoachMovement(coachId, movement);
+    
+    res.json({ 
+      success: true, 
+      message: `Coach marked as departed. ${notifiedCount} users notified.`
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Quick update coach info (school, position, contact)
+app.post('/api/admin/quick-update-coach', requireAdmin, async (req, res) => {
+  try {
+    const { coachId, schoolName, positionTitle, email, phone, recordMovement } = req.body;
+    
+    const coach = await storage.getCoach(coachId);
+    if (!coach) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+    
+    // Check if this is actually a movement
+    const schoolChanged = schoolName && schoolName !== coach.schoolName;
+    const positionChanged = positionTitle && positionTitle !== coach.positionTitle;
+    
+    // Record movement if requested and something changed
+    if (recordMovement && (schoolChanged || positionChanged)) {
+      const movement = await storage.recordCoachMovement({
+        coachId,
+        coachName: `${coach.firstName} ${coach.lastName}`,
+        fromSchool: coach.schoolName,
+        toSchool: schoolName || coach.schoolName,
+        fromPosition: coach.positionTitle,
+        toPosition: positionTitle || coach.positionTitle,
+        movementType: schoolChanged ? 'transfer' : 'promotion',
+        source: 'manual',
+      });
+      
+      await storage.notifyUsersOfCoachMovement(coachId, movement);
+    }
+    
+    // Update coach
+    await storage.updateCoach(coachId, {
+      ...(schoolName && { schoolName }),
+      ...(positionTitle && { positionTitle }),
+      ...(email && { email }),
+      ...(phone && { phone }),
+      updatedAt: new Date(),
+    });
+    
+    res.json({ success: true, message: 'Coach updated' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
