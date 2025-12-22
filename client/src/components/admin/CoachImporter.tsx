@@ -13,6 +13,7 @@ import { Upload, FileText, Database, Check, Loader2, Building } from 'lucide-rea
 interface ParsedContact {
   name: string;
   title: string;
+  assignments: string | null;
   email: string | null;
   phone: string | null;
   twitter: string | null;
@@ -378,6 +379,7 @@ export default function CoachImporter() {
                     <th className="p-2 text-left w-10"></th>
                     <th className="p-2 text-left">Name</th>
                     <th className="p-2 text-left">Title</th>
+                    <th className="p-2 text-left">Assign</th>
                     <th className="p-2 text-left">Email</th>
                     <th className="p-2 text-left">Phone</th>
                     <th className="p-2 text-left">Twitter</th>
@@ -400,6 +402,7 @@ export default function CoachImporter() {
                       </td>
                       <td className="p-2 font-medium">{contact.name}</td>
                       <td className="p-2">{contact.title || '-'}</td>
+                      <td className="p-2 text-xs text-gray-600">{contact.assignments || '-'}</td>
                       <td className="p-2 text-xs">{contact.email || '-'}</td>
                       <td className="p-2 text-xs">{contact.phone || '-'}</td>
                       <td className="p-2 text-xs">

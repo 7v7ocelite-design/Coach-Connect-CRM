@@ -1,0 +1,194 @@
+Rewrite the contact parsing logic in /api/admin/parse-greenbook-text to correctly extract Title, Name, Assignments, Email, Phone, and Twitter.
+
+**The Green Book columns are:**
+Title | Name | Assignments | EMail | Phone | Cell | X (Twitter)
+
+**Examples of raw data:**
+Line-by-line with tabs/spaces:
+"Deputy AD/FB COO    Paul Weir       pmw23a@acu.edu"
+"Athletic Director   Zack Lassiter   athletics@acu.edu   325-674-2873    ZackLassiter"
+"Assistant Coach     Conor Dubin     LB      ctd22a@acu.edu      CoachDubin"
+"Assistant Coach     Ryan Pugh       OL      rap22b@acu.edu      CoachRyanPugh"
+
+Mashed together:
+"Deputy AD/FB COOPaul Weirpmw23a@acu.eduDir/FB OpsJayda Lowejll21b@acu.edu"
+
+**New parsing approach:**
+
+1. First, try to detect if the contacts section has line breaks and tabs (clean format)
+2. If clean format, parse line by line:
+   - Split each line by 2+ spaces or tabs
+   - Map columns: [0]=Title, [1]=Name, [2]=Assignments or Email, etc.
+   - Detect email column by @ symbol
+   
+3. If mashed format, use email anchoring but improve extraction:
+
+**Replace the contacts parsing section with:**
+```typescript
+// ========== PARSE CONTACTS ==========
+const contacts: any[] = [];
+
+// Find contacts section
+const contactsMatch = text.match(/Contacts[\s\S]*?(?=Schedule|Hot\s*Prospects|Scout|©|$)/i);
+
+if (contactsMatch) {
+  let contactText = contactsMatch[0];
+  
+  // Remove headers
+  contactText = contactText.replace(/Contacts\s*/i, '');
+  contactText = contactText.replace(/Title\s*Name\s*Assignments?\s*E?Mail\s*Phone\s*Cell\s*X?\s*/gi, '');
+  
+  // Check if data is line-separated (clean format)
+  const lines = contactText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  const hasCleanFormat = lines.some(line => line.includes('\t') || /\s{2,}/.test(line));
+  
+  if (hasCleanFormat && lines.length > 2) {
+    // Parse line by line
+    for (const line of lines) {
+      // Skip header-like lines
+      if (/^Title|^Name|^EMail|^Phone/i.test(line)) continue;
+      
+      // Split by tabs or multiple spaces
+      const parts = line.split(/\t+|\s{2,}/).map(p => p.trim()).filter(p => p);
+      
+      if (parts.length < 2) continue;
+      
+      // Find the email column (contains @)
+      const emailIndex = parts.findIndex(p => p.includes('@'));
+      if (emailIndex === -1) continue;
+      
+      // Title is always first
+      const title = parts[0] || 'Staff';
+      
+      // Name is second (before assignments/email)
+      const name = parts[1] || '';
+      
+      // Assignments: if there's a column between name and email, that's assignments
+      let assignments = null;
+      if (emailIndex > 2) {
+        assignments = parts.slice(2, emailIndex).join(', ');
+      }
+      
+      const email = parts[emailIndex];
+      
+      // Phone is after email (10 digits)
+      let phone = null;
+      let twitter = null;
+      
+      for (let i = emailIndex + 1; i < parts.length; i++) {
+        const part = parts[i];
+        if (/\d{3}[-.]?\d{3}[-.]?\d{4}/.test(part)) {
+          phone = part.match(/\d{3}[-.]?\d{3}[-.]?\d{4}/)?.[0] || null;
+        } else if (/^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(part)) {
+          // Looks like a Twitter handle
+          const notTwitter = ['None', 'Yes', 'No', 'Cell'];
+          if (!notTwitter.includes(part)) {
+            twitter = part;
+          }
+        }
+      }
+      
+      if (name && email) {
+        contacts.push({
+          title,
+          name,
+          assignments,
+          email,
+          phone,
+          twitter,
+          schoolName: teamInfo.name || '',
+        });
+      }
+    }
+  } else {
+    // Mashed format - use email anchoring
+    const emailRegex = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,})/g;
+    const emails = [...contactText.matchAll(emailRegex)];
+    
+    // Known titles that appear in Green Book
+    const knownTitles = [
+      'Deputy AD/FB COO', 'Deputy AD', 'Dir/FB Ops', 'Athletic Director',
+      'FB Admin Asst', 'Head Coach', 'Athletic Trainer', 'Equipment Mgr',
+      'SID', 'Academic Advisor', 'Sports Medicine', 'Recruiting (HS & Other)',
+      'Recruiting', 'Strength Coach', 'Video Coordinator', 'Assistant Coach',
+      'Graduate Assistant', 'Director', 'Coordinator', 'Coach', 'Analyst'
+    ];
+    
+    for (let i = 0; i < emails.length; i++) {
+      const email = emails[i][1];
+      const emailIndex = emails[i].index || 0;
+      
+      // Get text between previous email (or start) and this email
+      const prevEnd = i > 0 ? (emails[i-1].index || 0) + emails[i-1][1].length : 0;
+      const beforeEmail = contactText.substring(prevEnd, emailIndex);
+      
+      // Get text after email until next email or end
+      const nextStart = i < emails.length - 1 ? emails[i+1].index || contactText.length : contactText.length;
+      const afterEmail = contactText.substring(emailIndex + email.length, nextStart);
+      
+      // Find title (longest matching known title)
+      let title = 'Staff';
+      let titleEndPos = 0;
+      for (const t of knownTitles) {
+        const idx = beforeEmail.indexOf(t);
+        if (idx !== -1 && t.length > title.length) {
+          title = t;
+          titleEndPos = idx + t.length;
+        }
+      }
+      
+      // Name is between title and email
+      let nameSection = beforeEmail.substring(titleEndPos).trim();
+      // Remove any assignment codes at the end (2-4 uppercase letters with commas)
+      const assignMatch = nameSection.match(/\s+([A-Z]{1,4}(?:,\s*[A-Z]{1,4})*)$/);
+      let assignments = null;
+      if (assignMatch) {
+        assignments = assignMatch[1];
+        nameSection = nameSection.replace(assignMatch[0], '').trim();
+      }
+      
+      // Extract name (First Last, possibly Jr/Sr/III)
+      const nameMatch = nameSection.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?(?:\s+(?:Jr\.?|Sr\.?|II|III|IV))?)/);
+      const name = nameMatch ? nameMatch[1].trim() : nameSection.trim();
+      
+      // Extract phone from after email
+      const phoneMatch = afterEmail.match(/(\d{3}[-.]?\d{3}[-.]?\d{4})/);
+      const phone = phoneMatch ? phoneMatch[1] : null;
+      
+      // Extract Twitter from after email (after phone if present)
+      let twitter = null;
+      const afterPhone = phone ? afterEmail.substring(afterEmail.indexOf(phone) + phone.length) : afterEmail;
+      const twitterMatch = afterPhone.match(/([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$|[A-Z])/);
+      if (twitterMatch) {
+        const handle = twitterMatch[1];
+        const notTwitter = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'None', 'Yes', 'No'];
+        if (!notTwitter.some(w => handle.toLowerCase() === w.toLowerCase())) {
+          twitter = handle;
+        }
+      }
+      
+      if (name && email && name.length > 1) {
+        contacts.push({
+          title,
+          name,
+          assignments,
+          email,
+          phone,
+          twitter,
+          schoolName: teamInfo.name || '',
+        });
+      }
+    }
+  }
+}
+```
+
+**Also update the CoachImporter.tsx preview table to show Assignments column:**
+
+Add "Assignments" header between Name and Email, and add the cell:
+<td className="px-4 py-2 text-sm text-gray-600">{contact.assignments || '-'}</td>
+
+**Make sure when syncing to coaches, assignments maps to positionTitle:**
+In syncStaffToCoaches, when creating/updating a coach:
+- positionTitle should be: `${staff.title}${staff.assignments ? ' - ' + staff.assignments : ''}`
+- Or if you prefer: staff.assignments || staff.title

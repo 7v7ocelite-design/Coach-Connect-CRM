@@ -859,7 +859,10 @@ export class DatabaseStorage implements IStorage {
       const nameParts = staff.name.split(' ');
       const firstName = nameParts[0] || '';
       const lastName = nameParts.slice(1).join(' ') || '';
-      const positionTitle = staff.title || 'Staff';
+      // Combine title with assignments for full position title
+      const positionTitle = staff.assignments 
+        ? `${staff.title || 'Staff'} - ${staff.assignments}`
+        : (staff.title || 'Staff');
       
       if (existingCoach) {
         const schoolChanged = existingCoach.schoolName !== schoolName;
