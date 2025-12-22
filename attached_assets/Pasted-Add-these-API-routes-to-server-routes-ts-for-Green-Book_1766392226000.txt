@@ -1,0 +1,273 @@
+Add these API routes to server/routes.ts for Green Book text parsing and import:
+
+// ============= GREEN BOOK IMPORT SYSTEM =============
+
+// Parse pasted Green Book text
+app.post('/api/admin/parse-greenbook-text', requireAdmin, async (req, res) => {
+  try {
+    const { text, schoolName } = req.body;
+    
+    if (!text || !schoolName) {
+      return res.status(400).json({ error: 'text and schoolName are required' });
+    }
+    
+    // Parse the text - detect contacts by email pattern
+    const contacts: any[] = [];
+    const emailRegex = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,})/g;
+    
+    // Split text by emails to find contact blocks
+    const parts = text.split(emailRegex);
+    
+    for (let i = 0; i < parts.length - 1; i += 2) {
+      const beforeEmail = parts[i] || '';
+      const email = parts[i + 1] || '';
+      const afterEmail = parts[i + 2] || '';
+      
+      if (!email.includes('@')) continue;
+      
+      // Extract name and title from before email
+      // Common pattern: "Title Name" or "Name Title"
+      const lines = beforeEmail.trim().split(/\n/).filter(l => l.trim());
+      const lastLine = lines[lines.length - 1] || '';
+      
+      // Try to extract phone from after email
+      const phoneMatch = afterEmail.match(/(\d{3}[-.]?\d{3}[-.]?\d{4})/);
+      const phone = phoneMatch ? phoneMatch[1] : null;
+      
+      // Try to extract Twitter handle
+      const twitterMatch = afterEmail.match(/@?([a-zA-Z0-9_]+)(?:\s|$)/);
+      const twitter = twitterMatch ? twitterMatch[1] : null;
+      
+      // Parse title and name from the line
+      let title = '';
+      let name = lastLine;
+      
+      // Common titles to look for
+      const titlePatterns = [
+        'Head Coach', 'Offensive Coordinator', 'Defensive Coordinator',
+        'OC', 'DC', 'HC', 'Assistant', 'Director', 'Coordinator',
+        'Position Coach', 'QB Coach', 'RB Coach', 'WR Coach',
+        'Recruiting', 'Operations', 'Analyst', 'Graduate Assistant', 'GA'
+      ];
+      
+      for (const pattern of titlePatterns) {
+        if (lastLine.toLowerCase().includes(pattern.toLowerCase())) {
+          const idx = lastLine.toLowerCase().indexOf(pattern.toLowerCase());
+          title = lastLine.substring(0, idx + pattern.length).trim();
+          name = lastLine.substring(idx + pattern.length).trim();
+          if (!name && lines.length > 1) {
+            name = lines[lines.length - 2] || '';
+          }
+          break;
+        }
+      }
+      
+      // Clean up name
+      name = name.replace(/[^a-zA-Z\s'-]/g, '').trim();
+      
+      if (name && email) {
+        contacts.push({
+          name,
+          title: title || 'Staff',
+          email,
+          phone,
+          twitter,
+          schoolName,
+        });
+      }
+    }
+    
+    // Check which contacts already exist
+    const enrichedContacts = await Promise.all(contacts.map(async (contact) => {
+      const nameParts = contact.name.split(' ');
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || '';
+      
+      // Check if exists by email
+      let exists = false;
+      if (contact.email) {
+        const [found] = await db.select().from(coaches).where(eq(coaches.email, contact.email)).limit(1);
+        exists = !!found;
+      }
+      
+      // Check by name + school if no email match
+      if (!exists && firstName && lastName) {
+        const [found] = await db.select().from(coaches).where(
+          and(
+            eq(coaches.firstName, firstName),
+            eq(coaches.lastName, lastName),
+            eq(coaches.schoolName, schoolName)
+          )
+        ).limit(1);
+        exists = !!found;
+      }
+      
+      return {
+        ...contact,
+        isNew: !exists,
+        status: exists ? 'update' : 'new',
+      };
+    }));
+    
+    res.json({
+      success: true,
+      schoolName,
+      contacts: enrichedContacts,
+      totalFound: enrichedContacts.length,
+      newCount: enrichedContacts.filter(c => c.isNew).length,
+      updateCount: enrichedContacts.filter(c => !c.isNew).length,
+    });
+  } catch (error: any) {
+    console.error('Parse error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Commit parsed contacts to staging (staff_contacts)
+app.post('/api/admin/commit-staff-contacts', requireAdmin, async (req, res) => {
+  try {
+    const { schoolName, contacts } = req.body;
+    
+    if (!schoolName || !contacts || !Array.isArray(contacts)) {
+      return res.status(400).json({ error: 'schoolName and contacts array required' });
+    }
+    
+    // Clear existing staff contacts for this school
+    await storage.clearStaffContactsBySchool(schoolName);
+    
+    // Insert new contacts
+    let inserted = 0;
+    for (const contact of contacts) {
+      await storage.createStaffContact({
+        schoolName,
+        name: contact.name,
+        title: contact.title,
+        email: contact.email,
+        phone: contact.phone,
+        twitter: contact.twitter,
+        source: 'greenbook',
+      });
+      inserted++;
+    }
+    
+    res.json({
+      success: true,
+      message: `${inserted} contacts saved to staging for ${schoolName}`,
+      inserted,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Sync staff contacts to coaches table
+app.post('/api/admin/sync-staff-to-coaches', requireAdmin, async (req, res) => {
+  try {
+    const { schoolName } = req.body;
+    
+    if (!schoolName) {
+      return res.status(400).json({ error: 'schoolName is required' });
+    }
+    
+    const results = await storage.syncStaffToCoaches(schoolName);
+    
+    res.json({
+      success: true,
+      message: `Sync complete: ${results.added} added, ${results.updated} updated, ${results.skipped} skipped`,
+      ...results,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Quick update coach
+app.post('/api/admin/quick-update-coach', requireAdmin, async (req, res) => {
+  try {
+    const { coachId, schoolName, positionTitle, email, phone, recordMovement } = req.body;
+    
+    if (!coachId) {
+      return res.status(400).json({ error: 'coachId is required' });
+    }
+    
+    const coach = await storage.getCoach(coachId);
+    if (!coach) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+    
+    const schoolChanged = schoolName && schoolName !== coach.schoolName;
+    const positionChanged = positionTitle && positionTitle !== coach.positionTitle;
+    
+    // Record movement if requested
+    if (recordMovement && (schoolChanged || positionChanged)) {
+      const movement = await storage.recordCoachMovement({
+        coachId,
+        coachName: `${coach.firstName} ${coach.lastName}`,
+        fromSchool: coach.schoolName,
+        toSchool: schoolName || coach.schoolName,
+        fromPosition: coach.positionTitle,
+        toPosition: positionTitle || coach.positionTitle,
+        movementType: schoolChanged ? 'transfer' : 'promotion',
+        source: 'manual',
+      });
+      await storage.notifyUsersOfCoachMovement(coachId, movement);
+    }
+    
+    await storage.updateCoach(coachId, {
+      ...(schoolName && { schoolName }),
+      ...(positionTitle && { positionTitle }),
+      ...(email && { email }),
+      ...(phone && { phone }),
+      updatedAt: new Date(),
+    });
+    
+    res.json({ success: true, message: 'Coach updated' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark coach as departed
+app.post('/api/admin/mark-departure', requireAdmin, async (req, res) => {
+  try {
+    const { coachId, notes } = req.body;
+    
+    if (!coachId) {
+      return res.status(400).json({ error: 'coachId is required' });
+    }
+    
+    const coach = await storage.getCoach(coachId);
+    if (!coach) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+    
+    const movement = await storage.recordCoachMovement({
+      coachId,
+      coachName: `${coach.firstName} ${coach.lastName}`,
+      fromSchool: coach.schoolName,
+      toSchool: null,
+      fromPosition: coach.positionTitle,
+      toPosition: null,
+      movementType: 'departure',
+      source: 'manual',
+      notes,
+    });
+    
+    await storage.updateCoach(coachId, {
+      schoolName: 'Unknown - Departed',
+      positionTitle: `Former ${coach.positionTitle}`,
+      updatedAt: new Date(),
+    });
+    
+    const notified = await storage.notifyUsersOfCoachMovement(coachId, movement);
+    
+    res.json({
+      success: true,
+      message: `Coach marked as departed. ${notified} users notified.`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+Make sure to import the necessary schema tables at the top of routes.ts.
