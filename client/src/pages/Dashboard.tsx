@@ -26,6 +26,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type CoachingChange } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
+import CoachingChangesWidget from "@/components/CoachingChangesWidget";
 import {
   DndContext,
   closestCenter,
@@ -50,6 +51,7 @@ const DEFAULT_WIDGET_ORDER = [
   "stats",
   "transfer-window",
   "market-composition",
+  "coaching-carousel",
   "latest-intel",
 ];
 
@@ -412,6 +414,15 @@ export default function Dashboard() {
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
+            </motion.div>
+          </SortableWidget>
+        );
+
+      case "coaching-carousel":
+        return (
+          <SortableWidget key="coaching-carousel" id="coaching-carousel" isEditMode={isEditMode} className="lg:col-span-1 relative">
+            <motion.div variants={item}>
+              <CoachingChangesWidget />
             </motion.div>
           </SortableWidget>
         );

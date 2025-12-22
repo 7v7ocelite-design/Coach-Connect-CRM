@@ -1,0 +1,61 @@
+Create a React component at client/src/components/CoachingChangesWidget.tsx that shows recent coaching movements to users.
+
+**Features:**
+
+1. Compact card design suitable for dashboard sidebar or widget area
+2. Title: "Coaching Carousel" with a refresh icon button
+3. Fetches GET /api/coaching-movements?limit=8
+
+4. List of movements, each showing:
+   - Coach name (bold, clickable - could link to coach profile later)
+   - Movement description based on type:
+     - Transfer: "Texas → Alabama"
+     - Promotion: "Promoted to OC at Texas"
+     - Departure: "Left Texas"
+     - Hire: "Hired by Alabama"
+   - New position if changed (smaller text)
+   - Relative date: "2 days ago", "1 week ago" (use date-fns formatDistanceToNow)
+   - Small colored dot or badge for movement type
+
+5. Loading state: Show skeleton placeholders (3-4 items)
+
+6. Empty state: "No recent coaching changes" with subtle icon
+
+7. Footer: "View All" link (can be placeholder for now)
+
+**Styling:**
+- Max height around 400px with overflow scroll
+- Subtle hover effect on each movement item
+- Compact spacing to fit more items
+- Movement type colors:
+  - Transfer: blue
+  - Promotion: green
+  - Departure: red/orange
+  - Hire: purple
+
+**Use these imports:**
+```tsx
+import { useQuery } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { RefreshCw, ArrowRight, TrendingUp, UserMinus, UserPlus } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+```
+
+**Query setup:**
+```tsx
+const { data, isLoading, refetch } = useQuery({
+  queryKey: ['coaching-movements'],
+  queryFn: async () => {
+    const res = await fetch('/api/coaching-movements?limit=8');
+    return res.json();
+  },
+  refetchInterval: 60000, // Refresh every minute
+});
+```
+
+Export as both default and named export.
+
+Then add this widget to the main user dashboard page. Place it in the sidebar area or as a card alongside other dashboard content. It should be visible to all logged-in users.
