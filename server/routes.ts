@@ -682,6 +682,182 @@ export async function registerRoutes(
     }
   });
 
+  // Portal Activity - public endpoint for portal tracker page
+  // Queries intel_extractions where extractionType = 'player_transfer'
+  app.get("/api/portal/activity", async (req, res) => {
+    try {
+      const { sql } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      
+      const { days = '30', conference, position } = req.query;
+      const daysNum = parseInt(days as string) || 30;
+      const conferenceFilter = conference && conference !== 'all' ? conference as string : null;
+      const positionFilter = position && position !== 'all' ? position as string : null;
+      
+      let schoolLosses: any[] = [];
+      let recentEntries: any[] = [];
+      let positionTotals: any[] = [];
+      let conferences: string[] = [];
+      
+      // Get available conferences
+      try {
+        const confResult = await db.execute(sql`
+          SELECT DISTINCT s.conference 
+          FROM schools s 
+          WHERE s.conference IS NOT NULL AND s.conference != ''
+          ORDER BY s.conference
+        `);
+        conferences = ((confResult as any).rows || []).map((r: any) => r.conference).filter(Boolean);
+      } catch (err) {
+        console.error('[Portal Activity] Error fetching conferences:', err);
+      }
+      
+      try {
+        // Schools losing players - join with schools for conference filtering
+        let schoolsQuery;
+        if (conferenceFilter) {
+          schoolsQuery = sql`
+            SELECT ie.from_school, ie.position, COUNT(*) as count
+            FROM intel_extractions ie
+            LEFT JOIN schools s ON LOWER(ie.from_school) = LOWER(s.name)
+            WHERE ie.extraction_type = 'player_transfer'
+              AND ie.status = 'approved'
+              AND ie.from_school IS NOT NULL
+              AND ie.created_at > NOW() - ${daysNum} * INTERVAL '1 day'
+              AND s.conference = ${conferenceFilter}
+            GROUP BY ie.from_school, ie.position
+            ORDER BY ie.from_school, count DESC
+          `;
+        } else {
+          schoolsQuery = sql`
+            SELECT from_school, position, COUNT(*) as count
+            FROM intel_extractions 
+            WHERE extraction_type = 'player_transfer'
+              AND status = 'approved'
+              AND from_school IS NOT NULL
+              AND created_at > NOW() - ${daysNum} * INTERVAL '1 day'
+            GROUP BY from_school, position
+            ORDER BY from_school, count DESC
+          `;
+        }
+        const schoolsResult = await db.execute(schoolsQuery);
+        
+        // Group by school with position breakdown
+        const schoolMap = new Map<string, { school: string; total: number; positions: Record<string, number> }>();
+        for (const row of (schoolsResult as any).rows || []) {
+          const school = row.from_school;
+          const pos = row.position || 'Unknown';
+          const count = Number(row.count);
+          
+          if (!schoolMap.has(school)) {
+            schoolMap.set(school, { school, total: 0, positions: {} });
+          }
+          const entry = schoolMap.get(school)!;
+          entry.total += count;
+          entry.positions[pos] = (entry.positions[pos] || 0) + count;
+        }
+        schoolLosses = Array.from(schoolMap.values())
+          .sort((a, b) => b.total - a.total)
+          .slice(0, 25);
+      } catch (err) {
+        console.error('[Portal Activity] Error fetching school losses:', err);
+      }
+      
+      try {
+        // Recent entries - with optional conference filter
+        let entriesQuery;
+        if (conferenceFilter) {
+          entriesQuery = sql`
+            SELECT ie.id, ie.player_name, ie.position, ie.from_school, ie.to_school, ie.created_at
+            FROM intel_extractions ie
+            LEFT JOIN schools s ON LOWER(ie.from_school) = LOWER(s.name)
+            WHERE ie.extraction_type = 'player_transfer'
+              AND ie.status = 'approved'
+              AND ie.created_at > NOW() - ${daysNum} * INTERVAL '1 day'
+              AND s.conference = ${conferenceFilter}
+            ORDER BY ie.created_at DESC
+            LIMIT 50
+          `;
+        } else {
+          entriesQuery = sql`
+            SELECT id, player_name, position, from_school, to_school, created_at
+            FROM intel_extractions 
+            WHERE extraction_type = 'player_transfer'
+              AND status = 'approved'
+              AND created_at > NOW() - ${daysNum} * INTERVAL '1 day'
+            ORDER BY created_at DESC
+            LIMIT 50
+          `;
+        }
+        const entriesResult = await db.execute(entriesQuery);
+        recentEntries = ((entriesResult as any).rows || []).map((r: any) => ({
+          id: r.id,
+          playerName: r.player_name || 'Unknown',
+          position: r.position || 'Unknown',
+          fromSchool: r.from_school || 'Unknown',
+          toSchool: r.to_school || null,
+          createdAt: r.created_at
+        }));
+      } catch (err) {
+        console.error('[Portal Activity] Error fetching recent entries:', err);
+      }
+      
+      try {
+        // Position totals - with optional conference filter
+        let posQuery;
+        if (conferenceFilter) {
+          posQuery = sql`
+            SELECT ie.position, COUNT(*) as count
+            FROM intel_extractions ie
+            LEFT JOIN schools s ON LOWER(ie.from_school) = LOWER(s.name)
+            WHERE ie.extraction_type = 'player_transfer'
+              AND ie.status = 'approved'
+              AND ie.position IS NOT NULL
+              AND ie.created_at > NOW() - ${daysNum} * INTERVAL '1 day'
+              AND s.conference = ${conferenceFilter}
+            GROUP BY ie.position
+            ORDER BY count DESC
+          `;
+        } else {
+          posQuery = sql`
+            SELECT position, COUNT(*) as count
+            FROM intel_extractions 
+            WHERE extraction_type = 'player_transfer'
+              AND status = 'approved'
+              AND position IS NOT NULL
+              AND created_at > NOW() - ${daysNum} * INTERVAL '1 day'
+            GROUP BY position
+            ORDER BY count DESC
+          `;
+        }
+        const posResult = await db.execute(posQuery);
+        positionTotals = ((posResult as any).rows || []).map((r: any) => ({
+          position: r.position,
+          count: Number(r.count)
+        }));
+      } catch (err) {
+        console.error('[Portal Activity] Error fetching position totals:', err);
+      }
+      
+      res.json({
+        schoolLosses,
+        recentEntries,
+        positionTotals,
+        conferences,
+        filters: { days: daysNum, conference: conferenceFilter }
+      });
+    } catch (error) {
+      console.error("[Portal Activity] Error:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch portal activity",
+        schoolLosses: [],
+        recentEntries: [],
+        positionTotals: [],
+        conferences: []
+      });
+    }
+  });
+
   // Recent users for admin
   app.get("/api/admin/recent-users", async (req, res) => {
     try {
