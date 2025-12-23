@@ -669,6 +669,159 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ===== GOOGLE SEARCH ROUTES =====
+
+  // Search for coach Twitter handle
+  app.post('/api/google/search/coach-twitter', requireAdmin, async (req, res) => {
+    try {
+      const { coachName, schoolName } = req.body;
+      if (!coachName || !schoolName) {
+        return res.status(400).json({ error: 'coachName and schoolName required' });
+      }
+      const { googleSearch } = await import('./services/google-search');
+      if (!googleSearch.isConfigured()) {
+        return res.status(400).json({ error: 'Google Search API not configured' });
+      }
+      const result = await googleSearch.findCoachTwitter(coachName, schoolName);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Search for coach email
+  app.post('/api/google/search/coach-email', requireAdmin, async (req, res) => {
+    try {
+      const { coachName, schoolName } = req.body;
+      if (!coachName || !schoolName) {
+        return res.status(400).json({ error: 'coachName and schoolName required' });
+      }
+      const { googleSearch } = await import('./services/google-search');
+      if (!googleSearch.isConfigured()) {
+        return res.status(400).json({ error: 'Google Search API not configured' });
+      }
+      const result = await googleSearch.findCoachEmail(coachName, schoolName);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Search for school staff page
+  app.get('/api/google/search/staff-page/:schoolName', requireAdmin, async (req, res) => {
+    try {
+      const { schoolName } = req.params;
+      const { googleSearch } = await import('./services/google-search');
+      if (!googleSearch.isConfigured()) {
+        return res.status(400).json({ error: 'Google Search API not configured' });
+      }
+      const url = await googleSearch.findSchoolStaffPage(schoolName);
+      res.json({ url });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Search coaching news
+  app.get('/api/google/search/coaching-news', requireAdmin, async (req, res) => {
+    try {
+      const schoolName = req.query.school as string | undefined;
+      const { googleSearch } = await import('./services/google-search');
+      if (!googleSearch.isConfigured()) {
+        return res.status(400).json({ error: 'Google Search API not configured' });
+      }
+      const results = await googleSearch.searchCoachingNews(schoolName);
+      res.json({ results });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ===== GMAIL API ROUTES =====
+
+  // Get Gmail OAuth URL
+  app.get('/api/gmail/auth-url', async (req, res) => {
+    try {
+      const { gmailService } = await import('./services/gmail');
+      if (!gmailService.isConfigured()) {
+        return res.status(400).json({ error: 'Gmail API not configured' });
+      }
+      const url = gmailService.getAuthUrl();
+      res.json({ url });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Gmail OAuth callback
+  app.get('/api/auth/google/callback', async (req, res) => {
+    const { code } = req.query;
+    
+    if (!code || typeof code !== 'string') {
+      return res.redirect('/settings?error=missing_code');
+    }
+    
+    try {
+      const { gmailService } = await import('./services/gmail');
+      const tokens = await gmailService.getTokensFromCode(code);
+      
+      if (req.session) {
+        (req.session as any).gmailAccessToken = tokens.accessToken;
+        (req.session as any).gmailRefreshToken = tokens.refreshToken;
+        (req.session as any).gmailConnected = true;
+      }
+      
+      res.redirect('/dashboard?gmail=connected');
+    } catch (error) {
+      console.error('[Gmail] OAuth error:', error);
+      res.redirect('/dashboard?error=oauth_failed');
+    }
+  });
+
+  // Check Gmail connection status
+  app.get('/api/gmail/status', (req, res) => {
+    res.json({
+      connected: (req.session as any)?.gmailConnected || false,
+    });
+  });
+
+  // Send email via Gmail
+  app.post('/api/gmail/send', async (req, res) => {
+    try {
+      const { to, subject, body } = req.body;
+      
+      if (!to || !subject || !body) {
+        return res.status(400).json({ error: 'to, subject, and body required' });
+      }
+      
+      const accessToken = (req.session as any)?.gmailAccessToken;
+      if (!accessToken) {
+        return res.status(401).json({ error: 'Gmail not connected' });
+      }
+      
+      const { gmailService } = await import('./services/gmail');
+      const result = await gmailService.sendEmail(accessToken, to, subject, body);
+      
+      if (result.success) {
+        res.json({ success: true, messageId: result.messageId });
+      } else {
+        res.status(500).json({ error: result.error });
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Disconnect Gmail
+  app.post('/api/gmail/disconnect', (req, res) => {
+    if (req.session) {
+      delete (req.session as any).gmailAccessToken;
+      delete (req.session as any).gmailRefreshToken;
+      delete (req.session as any).gmailConnected;
+    }
+    res.json({ success: true });
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   
