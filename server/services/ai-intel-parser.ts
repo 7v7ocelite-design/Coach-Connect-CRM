@@ -2,6 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db';
 import { intelExtractions, twitterRawTweets } from '@shared/schema';
 import { eq } from 'drizzle-orm';
+import { getCredibilityScore, adjustConfidenceWithCredibility } from './credibility-scoring';
+import { inferOpportunities } from './opportunity-inference';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -16,6 +18,10 @@ interface ExtractedIntel {
   position?: string;
   confidenceScore: number;
   summary: string;
+  // Enhanced fields
+  affectedPositions?: string[];
+  opportunityLevel?: 'HIGH' | 'MEDIUM' | 'LOW';
+  sourceCredibility?: number;
 }
 
 const SYSTEM_PROMPT = `You are a college football intelligence analyst. Your job is to extract structured information about coaching changes and player transfers from tweets.
@@ -115,6 +121,22 @@ export async function processUnprocessedTweets(limit: number = 10) {
       const isRelevant = intel.extractionType !== 'not_relevant';
       
       if (isRelevant) {
+        // Apply credibility scoring
+        const credibility = getCredibilityScore(tweet.authorUsername);
+        const adjustedConfidence = adjustConfidenceWithCredibility(intel.confidenceScore, credibility);
+        
+        // Infer opportunities from coaching changes
+        let affectedPositions: string[] = [];
+        let opportunityLevel: string | null = null;
+        
+        if (intel.extractionType === 'hire' || intel.extractionType === 'coach_move') {
+          const opportunity = inferOpportunities(intel.position);
+          if (opportunity) {
+            affectedPositions = opportunity.positions;
+            opportunityLevel = opportunity.opportunityLevel;
+          }
+        }
+        
         await db.insert(intelExtractions).values({
           sourceTweetId: tweet.id,
           extractionType: intel.extractionType,
@@ -123,11 +145,19 @@ export async function processUnprocessedTweets(limit: number = 10) {
           fromSchool: intel.fromSchool || null,
           toSchool: intel.toSchool || null,
           position: intel.position || null,
-          confidenceScore: intel.confidenceScore,
-          rawAiResponse: JSON.stringify(intel),
+          confidenceScore: adjustedConfidence,
+          rawAiResponse: JSON.stringify({
+            ...intel,
+            sourceCredibility: credibility.score,
+            credibilityTier: credibility.tier,
+            affectedPositions,
+            opportunityLevel,
+          }),
           status: 'pending',
         });
         results.relevant++;
+        
+        console.log(`[AI Parser] Extracted: ${intel.extractionType} - ${intel.coachName || intel.playerName} (Confidence: ${Math.round(adjustedConfidence * 100)}%, Credibility: ${credibility.label})`);
       } else {
         results.notRelevant++;
       }

@@ -447,6 +447,111 @@ export async function registerRoutes(
     }
   });
 
+  // ===== KEYWORD SEARCH ROUTES =====
+  
+  // Get available search keywords
+  app.get('/api/intel/keywords', async (req, res) => {
+    const { PORTAL_KEYWORDS, COACHING_KEYWORDS } = await import('./services/twitter-service');
+    res.json({
+      portal: PORTAL_KEYWORDS,
+      coaching: COACHING_KEYWORDS,
+    });
+  });
+
+  // Fetch tweets by portal keywords
+  app.post('/api/intel/search/portal', requireAdmin, async (req, res) => {
+    try {
+      const { fetchPortalKeywordTweets, isTwitterConfigured } = await import('./services/twitter-service');
+      
+      if (!isTwitterConfigured()) {
+        return res.status(400).json({ error: 'Twitter API not configured. Please set TWITTER_BEARER_TOKEN.' });
+      }
+      
+      const count = await fetchPortalKeywordTweets();
+      res.json({ 
+        success: true, 
+        tweetsFound: count,
+        message: `Found ${count} new portal-related tweets`
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Fetch tweets by coaching keywords
+  app.post('/api/intel/search/coaching', requireAdmin, async (req, res) => {
+    try {
+      const { fetchCoachingKeywordTweets, isTwitterConfigured } = await import('./services/twitter-service');
+      
+      if (!isTwitterConfigured()) {
+        return res.status(400).json({ error: 'Twitter API not configured. Please set TWITTER_BEARER_TOKEN.' });
+      }
+      
+      const count = await fetchCoachingKeywordTweets();
+      res.json({ 
+        success: true, 
+        tweetsFound: count,
+        message: `Found ${count} new coaching-related tweets`
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Run full keyword search (both portal and coaching)
+  app.post('/api/intel/search/all', requireAdmin, async (req, res) => {
+    try {
+      const { fetchPortalKeywordTweets, fetchCoachingKeywordTweets, isTwitterConfigured } = await import('./services/twitter-service');
+      
+      if (!isTwitterConfigured()) {
+        return res.status(400).json({ error: 'Twitter API not configured. Please set TWITTER_BEARER_TOKEN.' });
+      }
+      
+      const portalCount = await fetchPortalKeywordTweets();
+      const coachingCount = await fetchCoachingKeywordTweets();
+      
+      res.json({ 
+        success: true, 
+        portalTweets: portalCount,
+        coachingTweets: coachingCount,
+        totalTweets: portalCount + coachingCount,
+        message: `Found ${portalCount + coachingCount} new tweets (${portalCount} portal, ${coachingCount} coaching)`
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get credibility info for an account
+  app.get('/api/intel/credibility/:username', async (req, res) => {
+    try {
+      const { username } = req.params;
+      const { getCredibilityScore, getCredibilityBadge } = await import('./services/credibility-scoring');
+      const credibility = getCredibilityScore(username);
+      const badge = getCredibilityBadge(credibility);
+      res.json({ ...credibility, badge });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get opportunity inference for a position
+  app.get('/api/intel/opportunities/:position', async (req, res) => {
+    try {
+      const { position } = req.params;
+      const { inferOpportunities, getOpportunityBadge } = await import('./services/opportunity-inference');
+      const opportunity = inferOpportunities(position);
+      if (opportunity) {
+        const badge = getOpportunityBadge(opportunity);
+        res.json({ ...opportunity, badge });
+      } else {
+        res.json({ positions: [], opportunityLevel: null, reason: 'No opportunities inferred for this position' });
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ===== INTEL SCHEDULER ROUTES =====
 
   // Get scheduler status

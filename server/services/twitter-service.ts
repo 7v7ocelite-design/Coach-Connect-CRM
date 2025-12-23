@@ -253,6 +253,185 @@ export function isTwitterConfigured(): boolean {
   return !!TWITTER_BEARER_TOKEN;
 }
 
+// ===== KEYWORD SEARCH =====
+// Search queries for portal and coaching news
+
+export const PORTAL_KEYWORDS = [
+  '"entered the portal"',
+  '"transfer portal"',
+  '"has entered"',
+  '"entering the portal"',
+  '"in the portal"',
+];
+
+export const COACHING_KEYWORDS = [
+  '"has been hired as"',
+  '"leaving for"',
+  '"named head coach"',
+  '"hired as"',
+  '"new head coach"',
+  '"coaching change"',
+  '"new OC"',
+  '"new DC"',
+  '"joins staff"',
+];
+
+interface TweetWithAuthor extends Tweet {
+  authorUsername: string;
+  authorVerified: boolean;
+}
+
+export async function searchTwitterByKeyword(
+  query: string,
+  maxResults: number = 20
+): Promise<TweetWithAuthor[]> {
+  if (!TWITTER_BEARER_TOKEN) {
+    console.error('[Twitter] TWITTER_BEARER_TOKEN not set');
+    return [];
+  }
+
+  try {
+    const params = new URLSearchParams({
+      'query': `${query} -is:retweet lang:en`,
+      'tweet.fields': 'created_at,author_id',
+      'expansions': 'author_id',
+      'user.fields': 'username,name,verified',
+      'max_results': String(Math.min(maxResults, 100)),
+    });
+
+    const response = await fetch(
+      `${TWITTER_API_BASE}/tweets/search/recent?${params}`,
+      {
+        headers: {
+          'Authorization': `Bearer ${TWITTER_BEARER_TOKEN}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`[Twitter] Keyword search failed: ${response.status} - ${errorText}`);
+      return [];
+    }
+
+    const data: TwitterResponse & { includes?: { users?: Array<{ id: string; username: string; verified?: boolean }> } } = await response.json();
+    
+    // Build author map from includes
+    const authorMap = new Map<string, { username: string; verified: boolean }>();
+    if (data.includes?.users) {
+      for (const user of data.includes.users) {
+        authorMap.set(user.id, { 
+          username: user.username, 
+          verified: user.verified || false 
+        });
+      }
+    }
+    
+    // Attach author info to each tweet
+    const tweetsWithAuthors: TweetWithAuthor[] = (data.data || []).map(tweet => {
+      const author = authorMap.get(tweet.author_id) || { username: 'unknown', verified: false };
+      return {
+        ...tweet,
+        authorUsername: author.username,
+        authorVerified: author.verified,
+      };
+    });
+    
+    return tweetsWithAuthors;
+  } catch (error) {
+    console.error('[Twitter] Keyword search error:', error);
+    return [];
+  }
+}
+
+export async function fetchPortalKeywordTweets(): Promise<number> {
+  console.log('[Twitter] Fetching portal keyword tweets...');
+  let totalStored = 0;
+
+  for (const keyword of PORTAL_KEYWORDS) {
+    try {
+      const tweets = await searchTwitterByKeyword(keyword, 10);
+      console.log(`[Twitter] Found ${tweets.length} tweets for "${keyword}"`);
+
+      for (const tweet of tweets) {
+        try {
+          const existing = await db
+            .select()
+            .from(twitterRawTweets)
+            .where(eq(twitterRawTweets.id, tweet.id))
+            .limit(1);
+
+          if (existing.length === 0) {
+            await db.insert(twitterRawTweets).values({
+              id: tweet.id,
+              authorUsername: tweet.authorUsername,
+              content: tweet.text,
+              tweetUrl: `https://twitter.com/${tweet.authorUsername}/status/${tweet.id}`,
+              postedAt: tweet.created_at ? new Date(tweet.created_at) : null,
+              isProcessed: false,
+            });
+            totalStored++;
+            console.log(`[Twitter] Stored tweet from @${tweet.authorUsername} (verified: ${tweet.authorVerified})`);
+          }
+        } catch (err) {
+          console.error(`[Twitter] Error storing keyword tweet:`, err);
+        }
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    } catch (error) {
+      console.error(`[Twitter] Error searching "${keyword}":`, error);
+    }
+  }
+
+  console.log(`[Twitter] Stored ${totalStored} portal keyword tweets`);
+  return totalStored;
+}
+
+export async function fetchCoachingKeywordTweets(): Promise<number> {
+  console.log('[Twitter] Fetching coaching keyword tweets...');
+  let totalStored = 0;
+
+  for (const keyword of COACHING_KEYWORDS) {
+    try {
+      const tweets = await searchTwitterByKeyword(`${keyword} football`, 10);
+      console.log(`[Twitter] Found ${tweets.length} tweets for "${keyword}"`);
+
+      for (const tweet of tweets) {
+        try {
+          const existing = await db
+            .select()
+            .from(twitterRawTweets)
+            .where(eq(twitterRawTweets.id, tweet.id))
+            .limit(1);
+
+          if (existing.length === 0) {
+            await db.insert(twitterRawTweets).values({
+              id: tweet.id,
+              authorUsername: tweet.authorUsername,
+              content: tweet.text,
+              tweetUrl: `https://twitter.com/${tweet.authorUsername}/status/${tweet.id}`,
+              postedAt: tweet.created_at ? new Date(tweet.created_at) : null,
+              isProcessed: false,
+            });
+            totalStored++;
+            console.log(`[Twitter] Stored tweet from @${tweet.authorUsername} (verified: ${tweet.authorVerified})`);
+          }
+        } catch (err) {
+          console.error(`[Twitter] Error storing keyword tweet:`, err);
+        }
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    } catch (error) {
+      console.error(`[Twitter] Error searching "${keyword}":`, error);
+    }
+  }
+
+  console.log(`[Twitter] Stored ${totalStored} coaching keyword tweets`);
+  return totalStored;
+}
+
 export async function deleteMonitoredAccount(id: string): Promise<boolean> {
   try {
     await db.delete(twitterMonitoredAccounts).where(eq(twitterMonitoredAccounts.id, id));
