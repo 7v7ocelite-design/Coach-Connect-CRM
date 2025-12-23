@@ -28,6 +28,7 @@ import SubscriptionSuccess from "@/pages/SubscriptionSuccess";
 import SubscriptionCancel from "@/pages/SubscriptionCancel";
 import SavedCoachesPage from "@/pages/SavedCoachesPage";
 import PortalAdvisor from "@/pages/PortalAdvisor";
+import LiveNews from "@/pages/LiveNews";
 
 function Router() {
   return (
@@ -40,6 +41,7 @@ function Router() {
       <Route path="/recruiting-board" component={RecruitingBoard} />
       <Route path="/saved-coaches" component={SavedCoachesPage} />
       <Route path="/intel" component={Intel} />
+      <Route path="/live-news" component={LiveNews} />
       <Route path="/find-fit" component={PositionMatcher} />
       <Route path="/portal-tracker" component={PortalTracker} />
       <Route path="/portal-advisor" component={PortalAdvisor} />

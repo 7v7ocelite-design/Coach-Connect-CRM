@@ -822,6 +822,49 @@ export async function registerRoutes(
     }
     res.json({ success: true });
   });
+
+  // ===== LIVE NEWS ROUTES =====
+
+  // Get live news feed
+  app.get('/api/news/live', async (req, res) => {
+    const { division, limit } = req.query;
+    
+    try {
+      const { liveNewsService } = await import('./services/live-news');
+      const news = await liveNewsService.fetchLiveNews({
+        division: division as string,
+        limit: limit ? parseInt(limit as string) : 50,
+      });
+      
+      res.json({ success: true, news });
+    } catch (error: any) {
+      console.error('[LiveNews] Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get live stats
+  app.get('/api/news/stats', async (req, res) => {
+    try {
+      const { liveNewsService } = await import('./services/live-news');
+      const stats = await liveNewsService.getLiveStats();
+      res.json({ success: true, stats });
+    } catch (error: any) {
+      console.error('[LiveNews] Stats error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Refresh news (force fetch)
+  app.post('/api/news/refresh', async (req, res) => {
+    try {
+      const { liveNewsService } = await import('./services/live-news');
+      const news = await liveNewsService.fetchLiveNews({ limit: 100 });
+      res.json({ success: true, count: news.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   
