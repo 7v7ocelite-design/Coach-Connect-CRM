@@ -34,9 +34,18 @@ Preferred communication style: Simple, everyday language.
 - **Migrations**: Drizzle Kit with `db:push` command for schema synchronization
 
 ### Key Data Models
-- **Coaches**: Contact information, school, division, conference, priority status
+- **Coaches**: Contact information, school, division, conference, priority status. Extended with GM fields (isGM, gmPriority, gmVerified, gmNotes, featuredContact)
 - **Coaching Changes**: Track portal windows and coaching transitions
 - **Roster Opportunities**: Position openings at schools
+- **GM Discovery**: Pending GM discoveries from Twitter crawler with confidence scores
+
+### GM Discovery System
+The GM Discovery System identifies and tracks General Managers and Directors of Player Personnel as key recruiting contacts:
+- **GM Identifier Service**: Scans existing coaches for GM-related titles
+- **GM Twitter Crawler**: Uses Twitter API + Claude AI to find new GMs
+- **Priority System**: 1=Primary GM, 2=Operations, 3=Recruiting
+- **Featured GMs**: Priority 1 GMs are shown on the dashboard
+- **Admin Dashboard**: Review and approve pending discoveries in the GMs tab
 
 ### Project Structure
 ```
