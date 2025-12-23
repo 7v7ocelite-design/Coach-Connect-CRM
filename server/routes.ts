@@ -1497,7 +1497,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Smart search endpoint with intelligent matching
   app.get("/api/coaches/search", coachesLimiter, async (req, res) => {
     try {
-      const { q, division, state, position } = req.query;
+      const { q, division, state, position, gmOnly } = req.query;
       const searchQuery = (q as string || '').trim();
       
       // Get all coaches first
@@ -1505,6 +1505,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       
       // Apply smart filtering
       let filteredCoaches = allCoaches;
+      
+      // Apply GM only filter
+      if (gmOnly === 'true') {
+        filteredCoaches = filteredCoaches.filter(c => (c as any).isGM === true);
+      }
       
       // Apply division filter (dropdown)
       if (division && division !== 'all') {
@@ -4455,6 +4460,182 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
           monitoredAccounts: Number(accountCount?.count || 0),
         }
       });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ===== GM DISCOVERY ROUTES =====
+  
+  // Get featured GMs (for dashboard display)
+  app.get('/api/gm/featured', async (req, res) => {
+    try {
+      const featuredGMs = await db.select()
+        .from(coaches)
+        .where(
+          and(
+            eq(coaches.isGM, true),
+            eq(coaches.featuredContact, true)
+          )
+        )
+        .orderBy(coaches.gmPriority)
+        .limit(10);
+      
+      res.json(featuredGMs);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get all GMs
+  app.get('/api/gm/all', async (req, res) => {
+    try {
+      const allGMs = await db.select()
+        .from(coaches)
+        .where(eq(coaches.isGM, true))
+        .orderBy(coaches.gmPriority, coaches.schoolName);
+      
+      res.json(allGMs);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get GM discovery stats
+  app.get('/api/admin/gm/stats', requireAdmin, async (req, res) => {
+    try {
+      const { getGMStats } = await import('./services/gm-identifier');
+      const stats = await getGMStats();
+      res.json(stats);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get pending GM discoveries
+  app.get('/api/admin/gm/discoveries', requireAdmin, async (req, res) => {
+    try {
+      const { gmDiscovery } = await import('@shared/schema');
+      const pending = await db.select()
+        .from(gmDiscovery)
+        .where(eq(gmDiscovery.status, 'pending'))
+        .orderBy(desc(gmDiscovery.createdAt));
+      
+      res.json(pending);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Scan existing coaches for GMs
+  app.post('/api/admin/gm/scan', requireAdmin, async (req, res) => {
+    try {
+      const { identifyExistingGMs } = await import('./services/gm-identifier');
+      const result = await identifyExistingGMs();
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Crawl Twitter for GMs
+  app.post('/api/admin/gm/crawl', requireAdmin, async (req, res) => {
+    try {
+      const { limit = 10 } = req.body;
+      const { gmCrawler } = await import('./services/gm-twitter-crawler');
+      const result = await gmCrawler.crawlSchoolsForGMs(limit);
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Approve a GM discovery
+  app.post('/api/admin/gm/approve/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { gmDiscovery } = await import('@shared/schema');
+      const { determineGMPriority } = await import('./services/gm-discovery');
+      
+      // Get the discovery record
+      const [discovery] = await db.select()
+        .from(gmDiscovery)
+        .where(eq(gmDiscovery.id, id));
+      
+      if (!discovery) {
+        return res.status(404).json({ error: 'Discovery not found' });
+      }
+      
+      const priority = determineGMPriority(discovery.gmTitle || '');
+      
+      // Create or update coach record
+      const newCoach = await db.insert(coaches)
+        .values({
+          firstName: discovery.gmName?.split(' ')[0] || '',
+          lastName: discovery.gmName?.split(' ').slice(1).join(' ') || '',
+          schoolName: discovery.schoolName,
+          positionTitle: discovery.gmTitle,
+          twitter: discovery.gmTwitter,
+          email: discovery.gmEmail,
+          phone: discovery.gmPhone,
+          isGM: true,
+          gmVerified: true,
+          gmPriority: priority,
+          featuredContact: priority === 1,
+        })
+        .returning();
+      
+      // Update discovery status
+      await db.update(gmDiscovery)
+        .set({
+          status: 'added_to_db',
+          verifiedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(gmDiscovery.id, id));
+      
+      res.json({ success: true, coach: newCoach[0] });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reject a GM discovery
+  app.post('/api/admin/gm/reject/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { gmDiscovery } = await import('@shared/schema');
+      
+      await db.update(gmDiscovery)
+        .set({
+          status: 'rejected',
+          updatedAt: new Date(),
+        })
+        .where(eq(gmDiscovery.id, id));
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Toggle coach as GM
+  app.patch('/api/admin/coach/:id/gm', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isGM, gmPriority, featuredContact } = req.body;
+      
+      const [updated] = await db.update(coaches)
+        .set({
+          isGM,
+          gmPriority,
+          featuredContact,
+          updatedAt: new Date(),
+        })
+        .where(eq(coaches.id, id))
+        .returning();
+      
+      res.json(updated);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

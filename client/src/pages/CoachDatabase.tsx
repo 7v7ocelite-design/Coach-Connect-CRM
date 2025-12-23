@@ -70,6 +70,7 @@ export default function CoachDatabase() {
   const [stateFilter, setStateFilter] = useState("");
   const [divisionFilter, setDivisionFilter] = useState("");
   const [positionFilter, setPositionFilter] = useState("");
+  const [gmOnlyFilter, setGmOnlyFilter] = useState(false);
   const [editCoach, setEditCoach] = useState<Coach | null>(null);
   const [deleteCoach, setDeleteCoach] = useState<Coach | null>(null);
   const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
@@ -189,6 +190,7 @@ export default function CoachDatabase() {
       stateFilter,
       divisionFilter,
       positionFilter,
+      gmOnlyFilter,
     ],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -199,6 +201,8 @@ export default function CoachDatabase() {
         params.append("division", divisionFilter);
       if (positionFilter && positionFilter !== "all")
         params.append("position", positionFilter);
+      if (gmOnlyFilter)
+        params.append("gmOnly", "true");
       const res = await fetch(`/api/coaches/search?${params.toString()}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch coaches");
       return res.json();
@@ -252,7 +256,22 @@ export default function CoachDatabase() {
         </div>
 
         {/* Filter Dropdowns */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {/* GM Only Toggle */}
+          <div className="flex items-center gap-2 bg-gradient-to-r from-amber-50 to-white border-2 border-amber-200 rounded-md px-3 py-2">
+            <input
+              type="checkbox"
+              id="gm-filter"
+              checked={gmOnlyFilter}
+              onChange={(e) => setGmOnlyFilter(e.target.checked)}
+              className="h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+              data-testid="checkbox-gm-filter"
+            />
+            <label htmlFor="gm-filter" className="text-sm font-medium text-amber-800 cursor-pointer">
+              GMs & Directors Only
+            </label>
+          </div>
+
           {/* Division Filter */}
           <Select value={divisionFilter} onValueChange={setDivisionFilter}>
             <SelectTrigger data-testid="select-division">

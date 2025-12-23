@@ -1,6 +1,6 @@
 import { db } from '../db';
-import { coaches } from '@shared/schema';
-import { ilike, or, eq } from 'drizzle-orm';
+import { coaches, gmDiscovery, schools } from '@shared/schema';
+import { ilike, or, eq, sql } from 'drizzle-orm';
 import { GM_TITLES, determineGMPriority } from './gm-discovery';
 
 export async function identifyExistingGMs(): Promise<{
@@ -48,18 +48,17 @@ export async function getGMStats(): Promise<{
   
   const uniqueSchools = new Set(allGMs.map(gm => gm.schoolName).filter(Boolean));
   
-  const { gmDiscovery } = await import('@shared/schema');
   const pendingDiscoveries = await db.select()
     .from(gmDiscovery)
     .where(eq(gmDiscovery.status, 'pending'));
   
-  const { schools } = await import('@shared/schema');
-  const totalSchools = await db.select().from(schools);
+  const [schoolCountResult] = await db.select({ count: sql<number>`count(*)` }).from(schools);
+  const totalSchoolsCount = schoolCountResult?.count || 0;
   
   return {
     totalGMs: allGMs.length,
     schoolsWithGM: uniqueSchools.size,
     pendingReview: pendingDiscoveries.length,
-    schoolsWithoutGM: Math.max(0, totalSchools.length - uniqueSchools.size),
+    schoolsWithoutGM: Math.max(0, Number(totalSchoolsCount) - uniqueSchools.size),
   };
 }

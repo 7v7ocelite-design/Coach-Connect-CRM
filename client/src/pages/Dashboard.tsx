@@ -26,6 +26,7 @@ import { motion } from "framer-motion";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ChatWidget from "@/components/ChatWidget";
+import FeaturedGMs from "@/components/FeaturedGMs";
 import {
   Dialog,
   DialogContent,
@@ -500,6 +501,9 @@ export default function Dashboard() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Featured GMs & Directors */}
+        <FeaturedGMs />
 
         {/* Two Column Layout - Coaching Carousel & Latest Portal Intel */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

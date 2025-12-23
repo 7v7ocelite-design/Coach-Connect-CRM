@@ -25,6 +25,7 @@ import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
 import CoachImporter from "@/components/admin/CoachImporter";
 import ResearchAgentDashboard from "@/components/admin/ResearchAgentDashboard";
+import GMDiscoveryDashboard from "@/components/GMDiscoveryDashboard";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -178,12 +179,15 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-6 h-12 bg-gray-100 p-1">
+          <TabsList className="grid w-full grid-cols-7 h-12 bg-gray-100 p-1">
             <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <RefreshCw className="mr-1 h-4 w-4" /> Sync
             </TabsTrigger>
             <TabsTrigger value="intel" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <Brain className="mr-1 h-4 w-4" /> Intel
+            </TabsTrigger>
+            <TabsTrigger value="gm" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <Sparkles className="mr-1 h-4 w-4" /> GMs
             </TabsTrigger>
             <TabsTrigger value="movements" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <ArrowRightLeft className="mr-1 h-4 w-4" /> Coaches
@@ -277,6 +281,10 @@ export default function Admin() {
 
           <TabsContent value="intel" className="mt-6">
             <IntelDashboard />
+          </TabsContent>
+
+          <TabsContent value="gm" className="mt-6">
+            <GMDiscoveryDashboard />
           </TabsContent>
 
           <TabsContent value="movements" className="mt-6">
