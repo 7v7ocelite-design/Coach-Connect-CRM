@@ -1,60 +1,78 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Mail, Phone, ExternalLink } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useAuth } from "@/context/AuthContext";
 
 interface Coach {
   firstName: string;
   lastName: string;
-  email: string | null;
-  twitter: string | null;
-  phone: string | null;
-  schoolName: string | null;
-}
-
-interface UserProfile {
-  name?: string;
-  position?: string;
-  currentSchool?: string;
+  email?: string | null;
+  twitter?: string | null;
+  phone?: string | null;
+  schoolName?: string | null;
 }
 
 interface CoachContactButtonsProps {
   coach: Coach;
-  userProfile?: UserProfile;
-  compact?: boolean;
+  size?: 'sm' | 'default';
+  showLabels?: boolean;
 }
 
-export default function CoachContactButtons({ coach, userProfile, compact = false }: CoachContactButtonsProps) {
-  const coachFullName = `${coach.firstName} ${coach.lastName}`;
-  const userName = userProfile?.name || 'A Transfer Portal Athlete';
-  const userPosition = userProfile?.position || 'Student-Athlete';
-  const userSchool = userProfile?.currentSchool || 'my current program';
+export default function CoachContactButtons({ 
+  coach, 
+  size = 'default',
+  showLabels = true 
+}: CoachContactButtonsProps) {
+  const { user } = useAuth();
+  const isAdmin = (user as any)?.isAdmin;
   
-  const emailSubject = encodeURIComponent(
-    `Transfer Portal Inquiry - ${userPosition} from ${userSchool}`
+  const [showEmailDialog, setShowEmailDialog] = useState(false);
+  const [showTweetDialog, setShowTweetDialog] = useState(false);
+  
+  const schoolName = coach.schoolName || 'your program';
+  const coachName = `${coach.firstName} ${coach.lastName}`;
+  
+  const [emailSubject, setEmailSubject] = useState(
+    `Transfer Portal Inquiry - ${schoolName} Football`
   );
-  const emailBody = encodeURIComponent(
+  const [emailBody, setEmailBody] = useState(
     `Hello Coach ${coach.lastName},\n\n` +
-    `My name is ${userName} and I am a ${userPosition} ` +
-    `currently at ${userSchool}. I am entering the transfer portal ` +
-    `and am very interested in the program at ${coach.schoolName || 'your school'}.\n\n` +
+    `My name is [Your Name] and I am a [Position] currently at [Your School]. ` +
+    `I am entering the transfer portal and am very interested in the program at ${schoolName}.\n\n` +
     `I would love the opportunity to discuss how I can contribute to your team.\n\n` +
-    `Thank you for your time,\n${userName}`
+    `Thank you for your time,\n[Your Name]`
   );
   
   const twitterHandle = coach.twitter?.replace('@', '') || '';
-  const tweetText = encodeURIComponent(
-    `@${twitterHandle} Hello Coach! I'm a ${userPosition} entering the portal ` +
-    `and very interested in ${coach.schoolName || 'your program'}. Would love to connect!`
+  const [tweetText, setTweetText] = useState(
+    `@${twitterHandle} Hello Coach! Interested in ${schoolName} football. Would love to connect!`
   );
   
-  const handleEmail = () => {
+  const handleSendEmail = () => {
     if (coach.email) {
-      window.open(`mailto:${coach.email}?subject=${emailSubject}&body=${emailBody}`);
+      const subject = encodeURIComponent(emailSubject);
+      const body = encodeURIComponent(emailBody);
+      window.open(`mailto:${coach.email}?subject=${subject}&body=${body}`);
+      setShowEmailDialog(false);
     }
   };
   
-  const handleTweet = () => {
+  const handleSendTweet = () => {
     if (coach.twitter) {
-      window.open(`https://twitter.com/intent/tweet?text=${tweetText}`, '_blank');
+      const text = encodeURIComponent(tweetText);
+      window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank');
+      setShowTweetDialog(false);
     }
   };
   
@@ -71,121 +89,294 @@ export default function CoachContactButtons({ coach, userProfile, compact = fals
     }
   };
 
-  if (compact) {
+  const buttonSize = size === 'sm' ? 'sm' : 'default';
+  const iconSize = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
+
+  const XIcon = () => (
+    <svg className={iconSize} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+
+  if (!showLabels) {
     return (
-      <div className="flex gap-1">
-        {coach.email && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 text-blue-600 hover:bg-blue-50"
-            onClick={handleEmail}
-            title="Send Email"
-            data-testid={`button-email-${coach.firstName}-${coach.lastName}`}
-          >
-            <Mail className="h-4 w-4" />
-          </Button>
-        )}
-        
-        {coach.twitter && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 text-sky-500 hover:bg-sky-50"
-            onClick={handleTweet}
-            title="Send Tweet"
-            data-testid={`button-tweet-${coach.firstName}-${coach.lastName}`}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-            </svg>
-          </Button>
-        )}
-        
-        {coach.twitter && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 text-gray-500 hover:bg-gray-100"
-            onClick={handleViewProfile}
-            title="View Twitter Profile"
-            data-testid={`button-profile-${coach.firstName}-${coach.lastName}`}
-          >
-            <ExternalLink className="h-4 w-4" />
-          </Button>
-        )}
-        
-        {coach.phone && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 text-green-600 hover:bg-green-50"
-            onClick={handleCall}
-            title="Call Coach"
-            data-testid={`button-call-${coach.firstName}-${coach.lastName}`}
-          >
-            <Phone className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
+      <>
+        <div className="flex gap-1">
+          {coach.email && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className={`${size === 'sm' ? 'h-7 w-7' : 'h-8 w-8'} text-blue-600 hover:bg-blue-50`}
+              onClick={() => setShowEmailDialog(true)}
+              title="Send Email"
+              data-testid={`button-email-icon-${coach.firstName}-${coach.lastName}`}
+            >
+              <Mail className={iconSize} />
+            </Button>
+          )}
+          
+          {coach.twitter && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className={`${size === 'sm' ? 'h-7 w-7' : 'h-8 w-8'} text-sky-500 hover:bg-sky-50`}
+              onClick={() => setShowTweetDialog(true)}
+              title="Send Tweet"
+              data-testid={`button-tweet-icon-${coach.firstName}-${coach.lastName}`}
+            >
+              <XIcon />
+            </Button>
+          )}
+          
+          {coach.twitter && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className={`${size === 'sm' ? 'h-7 w-7' : 'h-8 w-8'} text-gray-500 hover:bg-gray-100`}
+              onClick={handleViewProfile}
+              title="View Twitter Profile"
+              data-testid={`button-profile-icon-${coach.firstName}-${coach.lastName}`}
+            >
+              <ExternalLink className={iconSize} />
+            </Button>
+          )}
+          
+          {isAdmin && coach.phone && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className={`${size === 'sm' ? 'h-7 w-7' : 'h-8 w-8'} text-green-600 hover:bg-green-50`}
+              onClick={handleCall}
+              title="Call Coach"
+              data-testid={`button-call-icon-${coach.firstName}-${coach.lastName}`}
+            >
+              <Phone className={iconSize} />
+            </Button>
+          )}
+        </div>
+
+        {/* Email Dialog */}
+        <Dialog open={showEmailDialog} onOpenChange={setShowEmailDialog}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Mail className="h-5 w-5 text-blue-600" />
+                Email {coachName}
+              </DialogTitle>
+              <DialogDescription>
+                Edit your message before sending to {coach.email}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label>Subject</Label>
+                <Input
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  data-testid="input-email-subject"
+                />
+              </div>
+              <div>
+                <Label>Message</Label>
+                <Textarea
+                  value={emailBody}
+                  onChange={(e) => setEmailBody(e.target.value)}
+                  rows={8}
+                  data-testid="input-email-body"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowEmailDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSendEmail} className="bg-blue-600 hover:bg-blue-700" data-testid="button-send-email">
+                <Mail className="h-4 w-4 mr-2" />
+                Open Email
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Tweet Dialog */}
+        <Dialog open={showTweetDialog} onOpenChange={setShowTweetDialog}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <XIcon />
+                Tweet to {coachName}
+              </DialogTitle>
+              <DialogDescription>
+                Edit your tweet before posting
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label>Tweet</Label>
+                <Textarea
+                  value={tweetText}
+                  onChange={(e) => setTweetText(e.target.value)}
+                  rows={4}
+                  maxLength={280}
+                  data-testid="input-tweet-text"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {tweetText.length}/280 characters
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowTweetDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSendTweet} className="bg-sky-500 hover:bg-sky-600" data-testid="button-send-tweet">
+                <XIcon />
+                <span className="ml-2">Post Tweet</span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
     );
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
-      {coach.email && (
-        <Button
-          size="sm"
-          variant="outline"
-          className="text-blue-600 hover:bg-blue-50 border-blue-200"
-          onClick={handleEmail}
-          data-testid={`button-email-${coach.firstName}-${coach.lastName}`}
-        >
-          <Mail className="h-4 w-4 mr-1" />
-          Email
-        </Button>
-      )}
-      
-      {coach.twitter && (
-        <Button
-          size="sm"
-          variant="outline"
-          className="text-sky-500 hover:bg-sky-50 border-sky-200"
-          onClick={handleTweet}
-          data-testid={`button-tweet-${coach.firstName}-${coach.lastName}`}
-        >
-          <svg className="h-4 w-4 mr-1" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-          </svg>
-          Tweet
-        </Button>
-      )}
-      
-      {coach.twitter && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-gray-500"
-          onClick={handleViewProfile}
-          data-testid={`button-profile-${coach.firstName}-${coach.lastName}`}
-        >
-          <ExternalLink className="h-4 w-4 mr-1" />
-          Profile
-        </Button>
-      )}
-      
-      {coach.phone && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-green-600"
-          onClick={handleCall}
-          data-testid={`button-call-${coach.firstName}-${coach.lastName}`}
-        >
-          <Phone className="h-4 w-4 mr-1" />
-          Call
-        </Button>
-      )}
-    </div>
+    <>
+      <div className="flex flex-wrap gap-2">
+        {coach.email && (
+          <Button
+            size={buttonSize}
+            variant="outline"
+            className="text-blue-600 hover:bg-blue-50 border-blue-200"
+            onClick={() => setShowEmailDialog(true)}
+            data-testid={`button-email-${coach.firstName}-${coach.lastName}`}
+          >
+            <Mail className={`${iconSize} mr-1.5`} />
+            Email
+          </Button>
+        )}
+        
+        {coach.twitter && (
+          <Button
+            size={buttonSize}
+            variant="outline"
+            className="text-sky-500 hover:bg-sky-50 border-sky-200"
+            onClick={() => setShowTweetDialog(true)}
+            data-testid={`button-tweet-${coach.firstName}-${coach.lastName}`}
+          >
+            <XIcon />
+            <span className="ml-1.5">Tweet</span>
+          </Button>
+        )}
+        
+        {coach.twitter && (
+          <Button
+            size={buttonSize}
+            variant="ghost"
+            className="text-gray-500"
+            onClick={handleViewProfile}
+            data-testid={`button-profile-${coach.firstName}-${coach.lastName}`}
+          >
+            <ExternalLink className={`${iconSize} mr-1.5`} />
+            Profile
+          </Button>
+        )}
+        
+        {isAdmin && coach.phone && (
+          <Button
+            size={buttonSize}
+            variant="ghost"
+            className="text-green-600"
+            onClick={handleCall}
+            data-testid={`button-call-${coach.firstName}-${coach.lastName}`}
+          >
+            <Phone className={`${iconSize} mr-1.5`} />
+            Call
+          </Button>
+        )}
+      </div>
+
+      {/* Email Dialog */}
+      <Dialog open={showEmailDialog} onOpenChange={setShowEmailDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5 text-blue-600" />
+              Email {coachName}
+            </DialogTitle>
+            <DialogDescription>
+              Edit your message before sending to {coach.email}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Subject</Label>
+              <Input
+                value={emailSubject}
+                onChange={(e) => setEmailSubject(e.target.value)}
+                data-testid="input-email-subject"
+              />
+            </div>
+            <div>
+              <Label>Message</Label>
+              <Textarea
+                value={emailBody}
+                onChange={(e) => setEmailBody(e.target.value)}
+                rows={8}
+                data-testid="input-email-body"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEmailDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSendEmail} className="bg-blue-600 hover:bg-blue-700" data-testid="button-send-email">
+              <Mail className="h-4 w-4 mr-2" />
+              Open Email
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Tweet Dialog */}
+      <Dialog open={showTweetDialog} onOpenChange={setShowTweetDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <XIcon />
+              Tweet to {coachName}
+            </DialogTitle>
+            <DialogDescription>
+              Edit your tweet before posting
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Tweet</Label>
+              <Textarea
+                value={tweetText}
+                onChange={(e) => setTweetText(e.target.value)}
+                rows={4}
+                maxLength={280}
+                data-testid="input-tweet-text"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {tweetText.length}/280 characters
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowTweetDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSendTweet} className="bg-sky-500 hover:bg-sky-600" data-testid="button-send-tweet">
+              <XIcon />
+              <span className="ml-2">Post Tweet</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

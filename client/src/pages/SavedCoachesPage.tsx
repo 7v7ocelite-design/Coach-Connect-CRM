@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { Mail, Phone, Twitter, Trash2, Search, Users, ArrowUpDown, GraduationCap, Heart } from 'lucide-react';
+import { Trash2, Search, Users, ArrowUpDown, GraduationCap, Heart } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Link } from 'wouter';
 import Layout from '@/components/Layout';
+import CoachContactButtons from '@/components/CoachContactButtons';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -248,49 +249,18 @@ export default function SavedCoachesPage() {
                   </div>
 
                   <div className="flex items-center gap-2 mt-4 pt-3 border-t">
-                    {saved.coach.email && (
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8"
-                        asChild
-                        data-testid={`btn-email-${saved.coachId}`}
-                      >
-                        <a href={`mailto:${saved.coach.email}`}>
-                          <Mail className="h-4 w-4" />
-                        </a>
-                      </Button>
-                    )}
-                    {saved.coach.phone && (
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8"
-                        asChild
-                        data-testid={`btn-phone-${saved.coachId}`}
-                      >
-                        <a href={`tel:${saved.coach.phone}`}>
-                          <Phone className="h-4 w-4" />
-                        </a>
-                      </Button>
-                    )}
-                    {saved.coach.twitter && (
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8"
-                        asChild
-                        data-testid={`btn-twitter-${saved.coachId}`}
-                      >
-                        <a 
-                          href={`https://twitter.com/${saved.coach.twitter.replace('@', '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <Twitter className="h-4 w-4" />
-                        </a>
-                      </Button>
-                    )}
+                    <CoachContactButtons 
+                      coach={{
+                        firstName: saved.coach.firstName || saved.coach.name?.split(' ')[0] || '',
+                        lastName: saved.coach.lastName || saved.coach.name?.split(' ').slice(1).join(' ') || '',
+                        email: saved.coach.email,
+                        twitter: saved.coach.twitter,
+                        phone: saved.coach.phone,
+                        schoolName: saved.coach.school || saved.coach.schoolName,
+                      }}
+                      size="sm"
+                      showLabels={false}
+                    />
                     <span className="text-xs text-muted-foreground ml-auto">
                       Saved {formatDistanceToNow(new Date(saved.savedAt || saved.createdAt), { addSuffix: true })}
                     </span>

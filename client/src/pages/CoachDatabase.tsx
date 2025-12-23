@@ -21,6 +21,7 @@ import {
   ExternalLink,
   Trash2,
 } from "lucide-react";
+import CoachContactButtons from "@/components/CoachContactButtons";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
 import {
@@ -829,40 +830,44 @@ function CoachCard({
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               className="mt-4 pt-4 border-t border-gray-100 space-y-3"
+              onClick={e => e.stopPropagation()}
             >
               {canViewContacts ? (
                 <>
+                  <div className="mb-3">
+                    <p className="text-xs text-muted-foreground mb-2">Quick Actions</p>
+                    <CoachContactButtons 
+                      coach={{
+                        firstName: coach.firstName,
+                        lastName: coach.lastName,
+                        email: coach.email,
+                        twitter: coach.socialMedia || coach.twitter,
+                        phone: coach.phone,
+                        schoolName: coach.schoolName,
+                      }}
+                      size="sm"
+                      showLabels={true}
+                    />
+                  </div>
                   {coach.email && (
                     <div className="flex items-center gap-2 text-sm">
                       <Mail className="h-4 w-4 text-blue-500" />
-                      <a href={`mailto:${coach.email}`} className="text-blue-600 hover:underline" onClick={e => e.stopPropagation()}>
-                        {coach.email}
-                      </a>
+                      <span className="text-gray-600">{coach.email}</span>
                     </div>
                   )}
                   {coach.phone && (
                     <div className="flex items-center gap-2 text-sm">
                       <Phone className="h-4 w-4 text-green-500" />
-                      <a href={`tel:${coach.phone}`} className="text-green-600 hover:underline" onClick={e => e.stopPropagation()}>
-                        {coach.phone}
-                      </a>
+                      <span className="text-gray-600">{coach.phone}</span>
                     </div>
                   )}
-                  {coach.socialMedia && (
+                  {(coach.socialMedia || coach.twitter) && (
                     <div className="flex items-center gap-2 text-sm">
                       <Twitter className="h-4 w-4 text-sky-500" />
-                      <a 
-                        href={coach.socialMedia.startsWith("http") ? coach.socialMedia : `https://twitter.com/${coach.socialMedia.replace("@", "")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sky-600 hover:underline flex items-center gap-1"
-                        onClick={e => e.stopPropagation()}
-                      >
-                        {coach.socialMedia} <ExternalLink className="h-3 w-3" />
-                      </a>
+                      <span className="text-gray-600">{coach.socialMedia || coach.twitter}</span>
                     </div>
                   )}
-                  {!coach.email && !coach.phone && !coach.socialMedia && (
+                  {!coach.email && !coach.phone && !coach.socialMedia && !coach.twitter && (
                     <p className="text-sm text-gray-400 italic">No contact information available</p>
                   )}
                 </>
