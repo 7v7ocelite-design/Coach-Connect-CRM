@@ -55,6 +55,7 @@ export const coaches = pgTable("coaches", {
   bio: text("bio"),
   isVerified: boolean("is_verified").default(false),
   socialMedia: text("social_media"),
+  twitter: text("twitter"),
   userId: varchar("user_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

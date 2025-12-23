@@ -24,6 +24,7 @@ import {
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
 import CoachImporter from "@/components/admin/CoachImporter";
+import ResearchAgentDashboard from "@/components/admin/ResearchAgentDashboard";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -374,83 +375,8 @@ export default function Admin() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="ai" className="mt-6 space-y-6">
-            <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-              <div>
-                <h3 className="text-lg font-bold flex items-center gap-2 text-[#1a1a1a]">
-                  <Sparkles className="h-5 w-5 text-[#D4A843]" /> 
-                  Automated Contact Discovery
-                </h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Agent scans missing fields and queries university directories.
-                </p>
-              </div>
-              <Button 
-                onClick={startScan} 
-                disabled={isScanning || foundLeads.length > 0}
-                className="bg-[#D4A843] text-white hover:bg-[#b58d33]"
-              >
-                {isScanning ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Scanning...
-                  </>
-                ) : (
-                  "Run Research Agent"
-                )}
-              </Button>
-            </div>
-
-            <AnimatePresence>
-              {foundLeads.length > 0 && (
-                <motion.div 
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  className="space-y-4"
-                >
-                  <div className="flex items-center justify-between px-2">
-                    <h4 className="font-bold text-muted-foreground uppercase text-xs tracking-wider">Suggested Updates ({foundLeads.length})</h4>
-                    <Button variant="ghost" size="sm" onClick={() => setFoundLeads([])} className="text-xs">Clear All</Button>
-                  </div>
-                  
-                  {foundLeads.map((lead, i) => (
-                    <motion.div 
-                      key={i}
-                      initial={{ x: -20, opacity: 0 }}
-                      animate={{ x: 0, opacity: 1 }}
-                      transition={{ delay: i * 0.1 }}
-                    >
-                      <Card className="overflow-hidden border-gray-200">
-                        <div className="flex items-center p-4 gap-4">
-                          <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center font-bold text-gray-500">
-                            {lead.name.charAt(0)}
-                          </div>
-                          <div className="flex-1">
-                            <h4 className="font-bold text-[#1a1a1a]">{lead.name}</h4>
-                            <p className="text-xs text-muted-foreground">{lead.school}</p>
-                          </div>
-                          
-                          <div className="flex items-center gap-4 bg-gray-50 px-4 py-2 rounded-md">
-                            <span className="text-sm font-mono text-gray-700">{lead.email}</span>
-                            <Badge variant="outline" className="text-xs bg-white border-gray-200 text-[#D4A843]">
-                              {lead.confidence} Confidence
-                            </Badge>
-                          </div>
-
-                          <div className="flex items-center gap-2 ml-4">
-                            <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700">
-                              <Check className="h-4 w-4" />
-                            </Button>
-                            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:bg-destructive/10">
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </Card>
-                    </motion.div>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+          <TabsContent value="ai" className="mt-6">
+            <ResearchAgentDashboard />
           </TabsContent>
         </Tabs>
       </div>

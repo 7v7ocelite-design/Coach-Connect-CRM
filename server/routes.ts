@@ -1216,6 +1216,86 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to delete opportunity" });
     }
   });
+
+  // ===== AI RESEARCH AGENT ROUTES =====
+  
+  const { researchAgent } = await import('./services/research-agent');
+
+  app.get('/api/admin/research/missing-twitter', requireAdmin, async (req, res) => {
+    try {
+      const { limit = 50 } = req.query;
+      const coachesList = await researchAgent.getCoachesMissingTwitter(Number(limit));
+      
+      res.json({
+        success: true,
+        count: coachesList.length,
+        coaches: coachesList.map(c => ({
+          id: c.id,
+          name: `${c.firstName} ${c.lastName}`,
+          school: c.schoolName,
+          position: c.positionTitle,
+        })),
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/research/run', requireAdmin, async (req, res) => {
+    try {
+      const { limit = 10, autoUpdate = false } = req.body;
+      
+      const results = await researchAgent.runResearchBatch(
+        Math.min(Number(limit), 50),
+        Boolean(autoUpdate)
+      );
+      
+      res.json({
+        success: true,
+        message: `Processed ${results.processed} coaches`,
+        ...results,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/research/coach/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const coach = await storage.getCoach(id);
+      
+      if (!coach) {
+        return res.status(404).json({ error: 'Coach not found' });
+      }
+      
+      const result = await researchAgent.researchCoach(coach);
+      
+      res.json({
+        success: true,
+        result,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/research/approve/:coachId', requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      const { twitter } = req.body;
+      
+      await researchAgent.updateCoachTwitter(coachId, twitter);
+      
+      res.json({
+        success: true,
+        message: `Updated coach with @${twitter}`,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {
