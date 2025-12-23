@@ -342,10 +342,39 @@ export const twitterMonitoredAccounts = pgTable("twitter_monitored_accounts", {
   accountType: text("account_type").default("portal_news"),
   isActive: boolean("is_active").default(true),
   lastTweetId: text("last_tweet_id"),
+  tweetCount: integer("tweet_count").default(0),
+  lastFetchedAt: timestamp("last_fetched_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const insertTwitterMonitoredAccountSchema = createInsertSchema(twitterMonitoredAccounts).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertTwitterMonitoredAccount = z.infer<typeof insertTwitterMonitoredAccountSchema>;
 export type TwitterMonitoredAccount = typeof twitterMonitoredAccounts.$inferSelect;
+
+// Portal entries for player transfers
+export const portalEntries = pgTable("portal_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  playerName: text("player_name").notNull(),
+  position: text("position"),
+  fromSchool: text("from_school").notNull(),
+  toSchool: text("to_school"),
+  entryDate: timestamp("entry_date").defaultNow(),
+  status: text("status").default("entered"),
+  sourceTweetId: varchar("source_tweet_id"),
+  sourceIntelId: varchar("source_intel_id"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPortalEntrySchema = createInsertSchema(portalEntries).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertPortalEntry = z.infer<typeof insertPortalEntrySchema>;
+export type PortalEntry = typeof portalEntries.$inferSelect;
 
 // Raw tweets from Twitter API
 export const twitterRawTweets = pgTable("twitter_raw_tweets", {
