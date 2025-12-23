@@ -466,3 +466,40 @@ export const insertAIAgentLogSchema = createInsertSchema(aiAgentLogs).omit({
 });
 export type InsertAIAgentLog = z.infer<typeof insertAIAgentLogSchema>;
 export type AIAgentLog = typeof aiAgentLogs.$inferSelect;
+
+// User profiles for personalized dashboard
+export const userProfiles = pgTable("user_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  position: text("position"),
+  currentSchool: text("current_school"),
+  eligibility: text("eligibility"),
+  preferredDivisions: text("preferred_divisions"),
+  preferredConferences: text("preferred_conferences"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+export type UserProfile = typeof userProfiles.$inferSelect;
+
+// User watchlist for tracking schools
+export const userWatchlist = pgTable("user_watchlist", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  schoolId: varchar("school_id").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserWatchlistSchema = createInsertSchema(userWatchlist).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertUserWatchlist = z.infer<typeof insertUserWatchlistSchema>;
+export type UserWatchlist = typeof userWatchlist.$inferSelect;
