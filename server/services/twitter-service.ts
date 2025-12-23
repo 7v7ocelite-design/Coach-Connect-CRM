@@ -161,6 +161,19 @@ export async function fetchAndStoreTweetsForAccount(username: string): Promise<n
   }
 
   console.log(`[Twitter] Stored ${storedCount} new tweets for @${username}`);
+  
+  // Update account stats
+  if (storedCount > 0) {
+    const currentCount = (account as any).tweetCount || 0;
+    await db
+      .update(twitterMonitoredAccounts)
+      .set({ 
+        tweetCount: currentCount + storedCount,
+        lastFetchedAt: new Date()
+      })
+      .where(eq(twitterMonitoredAccounts.id, account.id));
+  }
+  
   return storedCount;
 }
 
@@ -238,4 +251,46 @@ export async function markTweetProcessed(
 
 export function isTwitterConfigured(): boolean {
   return !!TWITTER_BEARER_TOKEN;
+}
+
+export async function deleteMonitoredAccount(id: string): Promise<boolean> {
+  try {
+    await db.delete(twitterMonitoredAccounts).where(eq(twitterMonitoredAccounts.id, id));
+    return true;
+  } catch (error) {
+    console.error('[Twitter] Error deleting account:', error);
+    return false;
+  }
+}
+
+export async function toggleAccountActive(id: string, isActive: boolean): Promise<boolean> {
+  try {
+    await db
+      .update(twitterMonitoredAccounts)
+      .set({ isActive })
+      .where(eq(twitterMonitoredAccounts.id, id));
+    return true;
+  } catch (error) {
+    console.error('[Twitter] Error toggling account:', error);
+    return false;
+  }
+}
+
+export async function updateAccountStats(username: string, newTweets: number) {
+  const [account] = await db
+    .select()
+    .from(twitterMonitoredAccounts)
+    .where(eq(twitterMonitoredAccounts.username, username))
+    .limit(1);
+  
+  if (account) {
+    const currentCount = (account as any).tweetCount || 0;
+    await db
+      .update(twitterMonitoredAccounts)
+      .set({ 
+        tweetCount: currentCount + newTweets,
+        lastFetchedAt: new Date()
+      })
+      .where(eq(twitterMonitoredAccounts.id, account.id));
+  }
 }

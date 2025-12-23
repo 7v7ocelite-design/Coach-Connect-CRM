@@ -23,7 +23,7 @@ const SYSTEM_PROMPT = `You are a college football intelligence analyst. Your job
 Analyze the tweet and extract:
 1. Type of news: coach_move, player_transfer, hire, departure, promotion, or not_relevant
 2. Person's name (coach or player)
-3. From school (if mentioned)
+3. From school (the school LOSING the person - CRITICAL for player transfers)
 4. To school (if mentioned)  
 5. Position (if mentioned)
 6. Confidence score (0.0 to 1.0)
@@ -46,6 +46,9 @@ Guidelines:
 - For new hires (no previous school mentioned), use "hire"
 - For departures (leaving, no destination), use "departure"
 - For promotions within same school, use "promotion"
+- For PLAYER TRANSFERS (entering the transfer portal), use "player_transfer"
+  - IMPORTANT: fromSchool is the school the player is LEAVING (entering portal from)
+  - Track which school is losing players for portal analytics
 - Confidence should be high (0.8+) only if names and schools are explicitly stated
 - Extract full school names when possible (e.g., "Texas A&M" not just "A&M")
 - For position, use standard abbreviations: HC, OC, DC, QB, RB, WR, etc.`;

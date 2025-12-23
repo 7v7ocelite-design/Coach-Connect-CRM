@@ -320,6 +320,31 @@ export async function registerRoutes(
     }
   });
 
+  // Delete a monitored account
+  app.delete('/api/twitter/accounts/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { deleteMonitoredAccount } = await import('./services/twitter-service');
+      const deleted = await deleteMonitoredAccount(id);
+      res.json({ success: deleted });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Toggle account active status
+  app.patch('/api/twitter/accounts/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isActive } = req.body;
+      const { toggleAccountActive } = await import('./services/twitter-service');
+      const updated = await toggleAccountActive(id, isActive);
+      res.json({ success: updated });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Fetch tweets from all monitored accounts
   app.post('/api/twitter/fetch', requireAdmin, async (req, res) => {
     try {
@@ -539,14 +564,121 @@ export async function registerRoutes(
       const stats = await storage.getAdminStats();
       const monthlyRevenue = stats.paidSubscribers * 19.99;
       
+      // Get database counts using raw SQL (tables exist in DB but may not all be in Drizzle schema)
+      const { sql } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      
+      let totalCoaches = 0, totalSchools = 0, coachesAddedThisWeek = 0, portalEntriesThisWeek = 0;
+      
+      try {
+        const coachResult = await db.execute(sql`SELECT COUNT(*) as count FROM staff_contacts`);
+        totalCoaches = Number((coachResult as any).rows?.[0]?.count || 0);
+      } catch {}
+      
+      try {
+        const schoolResult = await db.execute(sql`SELECT COUNT(*) as count FROM schools`);
+        totalSchools = Number((schoolResult as any).rows?.[0]?.count || 0);
+      } catch {}
+      
+      try {
+        const weeklyCoachResult = await db.execute(sql`SELECT COUNT(*) as count FROM staff_contacts WHERE created_at > NOW() - INTERVAL '7 days'`);
+        coachesAddedThisWeek = Number((weeklyCoachResult as any).rows?.[0]?.count || 0);
+      } catch {}
+      
+      try {
+        const weeklyPortalResult = await db.execute(sql`SELECT COUNT(*) as count FROM portal_entries WHERE created_at > NOW() - INTERVAL '7 days'`);
+        portalEntriesThisWeek = Number((weeklyPortalResult as any).rows?.[0]?.count || 0);
+      } catch {}
+      
       res.json({
         ...stats,
         monthlyRevenue,
         coachingAlerts: 0,
+        totalCoaches,
+        totalSchools,
+        coachesAddedThisWeek,
+        portalEntriesThisWeek,
       });
     } catch (error) {
       console.error("Error fetching admin stats:", error);
       res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  // Add portal entry
+  app.post("/api/portal/entries", requireAdmin, async (req, res) => {
+    try {
+      const { sql } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      const { playerName, position, fromSchool, toSchool, sourceTweetId, sourceIntelId, notes } = req.body;
+      
+      if (!playerName || !fromSchool) {
+        return res.status(400).json({ error: "Player name and from school are required" });
+      }
+      
+      await db.execute(sql`
+        INSERT INTO portal_entries (player_name, position, from_school, to_school, source_tweet_id, source_intel_id, notes)
+        VALUES (${playerName}, ${position || null}, ${fromSchool}, ${toSchool || null}, ${sourceTweetId || null}, ${sourceIntelId || null}, ${notes || null})
+      `);
+      
+      res.json({ success: true, message: "Portal entry created" });
+    } catch (error) {
+      console.error("Error creating portal entry:", error);
+      res.status(500).json({ error: "Failed to create portal entry" });
+    }
+  });
+
+  // Portal stats
+  app.get("/api/portal/stats", requireAdmin, async (req, res) => {
+    try {
+      const { sql } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      
+      let schoolsLosing: any[] = [];
+      let recentEntries: any[] = [];
+      
+      try {
+        // Get schools losing most players in last 7 days
+        const schoolsResult = await db.execute(sql`
+          SELECT from_school, COUNT(*) as loss_count 
+          FROM portal_entries 
+          WHERE created_at > NOW() - INTERVAL '7 days' 
+          GROUP BY from_school 
+          ORDER BY loss_count DESC 
+          LIMIT 10
+        `);
+        schoolsLosing = ((schoolsResult as any).rows || []).map((r: any) => ({
+          fromSchool: r.from_school,
+          lossCount: Number(r.loss_count)
+        }));
+      } catch {}
+      
+      try {
+        // Get recent portal entries
+        const entriesResult = await db.execute(sql`
+          SELECT id, player_name, position, from_school, to_school, status, created_at 
+          FROM portal_entries 
+          ORDER BY created_at DESC 
+          LIMIT 20
+        `);
+        recentEntries = ((entriesResult as any).rows || []).map((r: any) => ({
+          id: r.id,
+          playerName: r.player_name,
+          position: r.position,
+          fromSchool: r.from_school,
+          toSchool: r.to_school,
+          status: r.status,
+          createdAt: r.created_at
+        }));
+      } catch {}
+      
+      res.json({
+        schoolsLosing,
+        recentEntries,
+      });
+    } catch (error) {
+      console.error("Error fetching portal stats:", error);
+      res.status(500).json({ error: "Failed to fetch portal stats", schoolsLosing: [], recentEntries: [] });
     }
   });
 
