@@ -57,6 +57,11 @@ export const coaches = pgTable("coaches", {
   socialMedia: text("social_media"),
   twitter: text("twitter"),
   userId: varchar("user_id"),
+  isGM: boolean("is_gm").default(false),
+  gmVerified: boolean("gm_verified").default(false),
+  gmPriority: integer("gm_priority").default(0),
+  gmNotes: text("gm_notes"),
+  featuredContact: boolean("featured_contact").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -69,6 +74,37 @@ export const insertCoachSchema = createInsertSchema(coaches).omit({
 
 export type InsertCoach = z.infer<typeof insertCoachSchema>;
 export type Coach = typeof coaches.$inferSelect;
+
+// GM Discovery table for tracking discovered GMs pending review
+export const gmDiscovery = pgTable("gm_discovery", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id"),
+  schoolName: text("school_name").notNull(),
+  gmName: text("gm_name"),
+  gmTitle: text("gm_title"),
+  gmEmail: text("gm_email"),
+  gmTwitter: text("gm_twitter"),
+  gmPhone: text("gm_phone"),
+  discoverySource: text("discovery_source"),
+  tweetUrl: text("tweet_url"),
+  confidence: real("confidence"),
+  status: text("status").default("pending"),
+  verifiedBy: text("verified_by"),
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertGMDiscoverySchema = createInsertSchema(gmDiscovery).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertGMDiscovery = z.infer<typeof insertGMDiscoverySchema>;
+export type GMDiscovery = typeof gmDiscovery.$inferSelect;
 
 // Schema for coaching changes (portal windows)
 export const coachingChanges = pgTable("coaching_changes", {
