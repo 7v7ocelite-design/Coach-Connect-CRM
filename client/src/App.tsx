@@ -36,6 +36,7 @@ function Router() {
       <Route path="/pricing" component={Pricing} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/database" component={CoachDatabase} />
+      <Route path="/coaches" component={CoachDatabase} />
       <Route path="/recruiting-board" component={RecruitingBoard} />
       <Route path="/saved-coaches" component={SavedCoachesPage} />
       <Route path="/intel" component={Intel} />
