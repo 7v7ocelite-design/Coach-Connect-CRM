@@ -724,35 +724,20 @@ function CoachCard({
               </button>
             )}
 
-            {/* Phone */}
-            {canViewContacts ? (
-              coach.phone ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-full bg-green-50 text-green-600 hover:bg-green-100"
-                  onClick={handlePhoneClick}
-                  data-testid={`button-phone-${coach.id}`}
-                >
-                  <Phone className="h-4 w-4" />
-                </Button>
-              ) : (
-                <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
-                  <Phone className="h-4 w-4 text-gray-300" />
-                </div>
-              )
-            ) : (
-              <button 
-                onClick={handleLockedClick}
-                className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
-                title="Upgrade to see phone"
-                data-testid={`button-locked-phone-${coach.id}`}
+            {/* Phone - Admin only */}
+            {isAdmin && coach.phone && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 rounded-full bg-green-50 text-green-600 hover:bg-green-100"
+                onClick={handlePhoneClick}
+                data-testid={`button-phone-${coach.id}`}
               >
-                <Lock className="h-4 w-4 text-amber-500" />
-              </button>
+                <Phone className="h-4 w-4" />
+              </Button>
             )}
 
-            {/* Twitter/Social */}
+            {/* Twitter/Social - X Icon */}
             {canViewContacts ? (
               coach.socialMedia ? (
                 <Button
@@ -762,11 +747,15 @@ function CoachCard({
                   onClick={handleSocialClick}
                   data-testid={`button-social-${coach.id}`}
                 >
-                  <Twitter className="h-4 w-4" />
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
                 </Button>
               ) : (
                 <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
-                  <Twitter className="h-4 w-4 text-gray-300" />
+                  <svg className="h-4 w-4 text-gray-300" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
                 </div>
               )
             ) : (
@@ -855,7 +844,7 @@ function CoachCard({
                       <span className="text-gray-600">{coach.email}</span>
                     </div>
                   )}
-                  {coach.phone && (
+                  {isAdmin && coach.phone && (
                     <div className="flex items-center gap-2 text-sm">
                       <Phone className="h-4 w-4 text-green-500" />
                       <span className="text-gray-600">{coach.phone}</span>
@@ -863,7 +852,9 @@ function CoachCard({
                   )}
                   {(coach.socialMedia || coach.twitter) && (
                     <div className="flex items-center gap-2 text-sm">
-                      <Twitter className="h-4 w-4 text-sky-500" />
+                      <svg className="h-4 w-4 text-sky-500" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                      </svg>
                       <span className="text-gray-600">{coach.socialMedia || coach.twitter}</span>
                     </div>
                   )}
