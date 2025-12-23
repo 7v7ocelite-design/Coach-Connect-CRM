@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { eq, and, or, like, desc, inArray, gte, sql } from "drizzle-orm";
-import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, insertOpportunityAlertSchema, type InsertCoach, type Coach, coachingNews, aiAgentLogs, twitterRawTweets, twitterMonitoredAccounts, intelExtractions } from "@shared/schema";
+import { insertCoachSchema, insertCoachingChangeSchema, insertRosterOpportunitySchema, insertOpportunityAlertSchema, type InsertCoach, type Coach, coachingNews, aiAgentLogs, twitterRawTweets, twitterMonitoredAccounts, intelExtractions, userProfiles, userWatchlist, schools, coaches } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
@@ -2091,6 +2091,271 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     } catch (error) {
       console.error("Error calculating stats:", error);
       res.status(500).json({ error: "Failed to calculate stats" });
+    }
+  });
+
+  // ===== DASHBOARD API (Player-Centric) =====
+
+  app.get("/api/dashboard", async (req, res) => {
+    try {
+      const userPosition = (req.query.position as string) || 'QB';
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+      // Get all coaches count
+      const allCoaches = await storage.getCoaches();
+      
+      // Get all schools count
+      const allSchools = await db.select().from(schools);
+
+      // Get coaching changes (hires/departures) from intel_extractions last 7 days
+      const coachingChanges = await db.select()
+        .from(intelExtractions)
+        .where(
+          and(
+            or(
+              eq(intelExtractions.extractionType, 'coach_move'),
+              eq(intelExtractions.extractionType, 'hire'),
+              eq(intelExtractions.extractionType, 'departure')
+            ),
+            eq(intelExtractions.status, 'approved'),
+            gte(intelExtractions.createdAt, sevenDaysAgo)
+          )
+        )
+        .orderBy(desc(intelExtractions.createdAt))
+        .limit(10);
+
+      // Get portal entries (player transfers) last 7 days
+      const portalEntries = await db.select()
+        .from(intelExtractions)
+        .where(
+          and(
+            eq(intelExtractions.extractionType, 'player_transfer'),
+            eq(intelExtractions.status, 'approved'),
+            gte(intelExtractions.createdAt, sevenDaysAgo)
+          )
+        )
+        .orderBy(desc(intelExtractions.createdAt))
+        .limit(10);
+
+      // Get position-specific opportunities (schools that lost players at user's position)
+      const positionOpportunities = await db.select()
+        .from(intelExtractions)
+        .where(
+          and(
+            eq(intelExtractions.extractionType, 'player_transfer'),
+            eq(intelExtractions.status, 'approved'),
+            eq(intelExtractions.position, userPosition),
+            gte(intelExtractions.createdAt, thirtyDaysAgo)
+          )
+        )
+        .orderBy(desc(intelExtractions.createdAt));
+
+      // Calculate hot opportunities (schools losing players at user's position)
+      const hotOpportunities = positionOpportunities.slice(0, 10).map(opp => ({
+        id: opp.id,
+        schoolName: opp.fromSchool || 'Unknown',
+        reason: `Lost ${opp.playerName} (${opp.position})`,
+        conference: 'TBD',
+        opportunityType: 'Portal Exit',
+        createdAt: opp.createdAt,
+      }));
+
+      // Get conference breakdown
+      const conferenceStats = await db.select({
+        conference: coaches.divisionLevel,
+        count: sql<number>`COUNT(*)::int`,
+      })
+      .from(coaches)
+      .groupBy(coaches.divisionLevel)
+      .orderBy(desc(sql`COUNT(*)`))
+      .limit(10);
+
+      // Days until portal opens (Jan 2, 2026)
+      const portalOpenDate = new Date('2026-01-02');
+      const now = new Date();
+      const daysUntilPortal = Math.max(0, Math.ceil((portalOpenDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+
+      res.json({
+        success: true,
+        stats: {
+          totalCoaches: allCoaches.length,
+          totalSchools: allSchools.length,
+          coachingChangesCount: coachingChanges.length,
+          positionOpportunitiesCount: positionOpportunities.length,
+          daysUntilPortal,
+        },
+        coachingChanges,
+        portalEntries,
+        hotOpportunities,
+        conferenceStats,
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
+      res.status(500).json({ error: "Failed to fetch dashboard data" });
+    }
+  });
+
+  // ===== USER PROFILE ROUTES =====
+
+  app.get("/api/user-profile", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.json({ profile: null });
+      }
+
+      const [profile] = await db.select()
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, userId))
+        .limit(1);
+
+      res.json({ profile: profile || null });
+    } catch (error) {
+      console.error("Error fetching user profile:", error);
+      res.status(500).json({ error: "Failed to fetch profile" });
+    }
+  });
+
+  app.post("/api/user-profile", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { position, currentSchool, eligibility, preferredDivisions, preferredConferences } = req.body;
+
+      // Upsert the profile
+      const [existing] = await db.select()
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, userId))
+        .limit(1);
+
+      if (existing) {
+        await db.update(userProfiles)
+          .set({
+            position,
+            currentSchool,
+            eligibility,
+            preferredDivisions: preferredDivisions ? JSON.stringify(preferredDivisions) : null,
+            preferredConferences: preferredConferences ? JSON.stringify(preferredConferences) : null,
+            updatedAt: new Date(),
+          })
+          .where(eq(userProfiles.userId, userId));
+      } else {
+        await db.insert(userProfiles).values({
+          userId,
+          position,
+          currentSchool,
+          eligibility,
+          preferredDivisions: preferredDivisions ? JSON.stringify(preferredDivisions) : null,
+          preferredConferences: preferredConferences ? JSON.stringify(preferredConferences) : null,
+        });
+      }
+
+      const [profile] = await db.select()
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, userId))
+        .limit(1);
+
+      res.json({ success: true, profile });
+    } catch (error) {
+      console.error("Error saving user profile:", error);
+      res.status(500).json({ error: "Failed to save profile" });
+    }
+  });
+
+  // ===== USER WATCHLIST ROUTES =====
+
+  app.get("/api/watchlist", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.json({ watchlist: [] });
+      }
+
+      const watchlistItems = await db.select({
+        id: userWatchlist.id,
+        schoolId: userWatchlist.schoolId,
+        notes: userWatchlist.notes,
+        createdAt: userWatchlist.createdAt,
+        school: {
+          id: schools.id,
+          name: schools.name,
+          conference: schools.conference,
+          division: schools.division,
+          state: schools.state,
+        },
+      })
+      .from(userWatchlist)
+      .leftJoin(schools, eq(userWatchlist.schoolId, schools.id))
+      .where(eq(userWatchlist.userId, userId));
+
+      res.json({ watchlist: watchlistItems });
+    } catch (error) {
+      console.error("Error fetching watchlist:", error);
+      res.status(500).json({ error: "Failed to fetch watchlist" });
+    }
+  });
+
+  app.post("/api/watchlist/:schoolId", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { schoolId } = req.params;
+      const { notes } = req.body;
+
+      // Check if already in watchlist
+      const [existing] = await db.select()
+        .from(userWatchlist)
+        .where(
+          and(
+            eq(userWatchlist.userId, userId),
+            eq(userWatchlist.schoolId, schoolId)
+          )
+        )
+        .limit(1);
+
+      if (!existing) {
+        await db.insert(userWatchlist).values({
+          userId,
+          schoolId,
+          notes,
+        });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error adding to watchlist:", error);
+      res.status(500).json({ error: "Failed to add to watchlist" });
+    }
+  });
+
+  app.delete("/api/watchlist/:schoolId", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { schoolId } = req.params;
+
+      await db.delete(userWatchlist)
+        .where(
+          and(
+            eq(userWatchlist.userId, userId),
+            eq(userWatchlist.schoolId, schoolId)
+          )
+        );
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from watchlist:", error);
+      res.status(500).json({ error: "Failed to remove from watchlist" });
     }
   });
 

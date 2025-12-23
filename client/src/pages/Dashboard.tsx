@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
@@ -8,208 +8,221 @@ import {
   Star, 
   Mail, 
   Phone, 
-  ArrowUpRight, 
-  Timer,
-  TrendingUp,
-  GripVertical,
-  Settings2,
-  RotateCcw,
-  Check,
+  Calendar,
+  Target,
+  RefreshCw,
+  TrendingDown,
+  Flame,
+  School,
+  ExternalLink,
   Crown,
   User,
-  Loader2
+  Loader2,
+  Settings
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
-import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { type CoachingChange } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
-import CoachingChangesWidget from "@/components/CoachingChangesWidget";
 import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  DragEndEvent,
-} from "@dnd-kit/core";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  rectSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { cn } from "@/lib/utils";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { formatDistanceToNow } from "date-fns";
 
-const DEFAULT_WIDGET_ORDER = [
-  "account",
-  "stats",
-  "transfer-window",
-  "market-composition",
-  "coaching-carousel",
-  "latest-intel",
+const POSITIONS = [
+  { value: "QB", label: "Quarterback (QB)" },
+  { value: "RB", label: "Running Back (RB)" },
+  { value: "WR", label: "Wide Receiver (WR)" },
+  { value: "TE", label: "Tight End (TE)" },
+  { value: "OL", label: "Offensive Line (OL)" },
+  { value: "DL", label: "Defensive Line (DL)" },
+  { value: "LB", label: "Linebacker (LB)" },
+  { value: "DB", label: "Defensive Back (DB)" },
+  { value: "K", label: "Kicker (K)" },
+  { value: "P", label: "Punter (P)" },
 ];
 
-type WidgetProps = {
-  id: string;
-  isEditMode: boolean;
-  children: React.ReactNode;
-  className?: string;
+const ELIGIBILITY = [
+  { value: "freshman", label: "Freshman" },
+  { value: "sophomore", label: "Sophomore" },
+  { value: "junior", label: "Junior" },
+  { value: "senior", label: "Senior" },
+  { value: "grad", label: "Graduate Transfer" },
+];
+
+const DIVISIONS = ["FBS", "FCS", "D2", "D3"];
+
+const positionColors: Record<string, string> = {
+  QB: "bg-red-100 text-red-800",
+  RB: "bg-orange-100 text-orange-800",
+  WR: "bg-yellow-100 text-yellow-800",
+  TE: "bg-lime-100 text-lime-800",
+  OL: "bg-green-100 text-green-800",
+  DL: "bg-teal-100 text-teal-800",
+  LB: "bg-cyan-100 text-cyan-800",
+  DB: "bg-blue-100 text-blue-800",
+  K: "bg-indigo-100 text-indigo-800",
+  P: "bg-purple-100 text-purple-800",
 };
 
-function SortableWidget({ id, isEditMode, children, className }: WidgetProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id, disabled: !isEditMode });
+interface UserProfile {
+  id: string;
+  userId: string;
+  position: string | null;
+  currentSchool: string | null;
+  eligibility: string | null;
+  preferredDivisions: string | null;
+  preferredConferences: string | null;
+}
 
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
+interface DashboardData {
+  stats: {
+    totalCoaches: number;
+    totalSchools: number;
+    coachingChangesCount: number;
+    positionOpportunitiesCount: number;
+    daysUntilPortal: number;
   };
+  coachingChanges: any[];
+  portalEntries: any[];
+  hotOpportunities: any[];
+  conferenceStats: { conference: string; count: number }[];
+}
 
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={cn(
-        className,
-        isDragging && "opacity-50 z-50",
-        isEditMode && "ring-2 ring-dashed ring-primary/30 rounded-lg"
-      )}
-    >
-      {isEditMode && (
-        <div
-          {...attributes}
-          {...listeners}
-          className="absolute top-2 right-2 z-10 cursor-grab active:cursor-grabbing bg-white/90 rounded p-1.5 shadow-sm border"
-          data-testid={`drag-handle-${id}`}
-        >
-          <GripVertical className="h-4 w-4 text-gray-400" />
-        </div>
-      )}
-      {children}
-    </div>
-  );
+interface WatchlistItem {
+  id: string;
+  schoolId: string;
+  notes: string | null;
+  school: {
+    id: string;
+    name: string;
+    conference: string | null;
+    division: string | null;
+    state: string | null;
+  } | null;
 }
 
 export default function Dashboard() {
   const queryClient = useQueryClient();
-  const { user, hasActiveSubscription, subscriptionStatus, loading: authLoading } = useAuth();
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [widgetOrder, setWidgetOrder] = useState<string[]>(DEFAULT_WIDGET_ORDER);
+  const [, navigate] = useLocation();
+  const { user, hasActiveSubscription, loading: authLoading } = useAuth();
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  
+  // Profile form state
+  const [position, setPosition] = useState("");
+  const [currentSchool, setCurrentSchool] = useState("");
+  const [eligibility, setEligibility] = useState("");
+  const [selectedDivisions, setSelectedDivisions] = useState<string[]>(["FBS"]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
-
-  const { data: stats } = useQuery({
-    queryKey: ['/api/stats'],
+  // Fetch user profile
+  const { data: profileData, isLoading: profileLoading } = useQuery({
+    queryKey: ['/api/user-profile'],
     queryFn: async () => {
-      const res = await fetch('/api/stats');
-      if (!res.ok) throw new Error('Failed to fetch stats');
+      const res = await fetch('/api/user-profile', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch profile');
+      return res.json();
+    },
+    enabled: !!user,
+  });
+
+  const userProfile = profileData?.profile as UserProfile | null;
+  const userPosition = userProfile?.position || position || 'QB';
+
+  // Fetch dashboard data
+  const { data: dashboardData, isLoading: dashboardLoading, refetch: refetchDashboard } = useQuery<DashboardData>({
+    queryKey: ['/api/dashboard', userPosition],
+    queryFn: async () => {
+      const res = await fetch(`/api/dashboard?position=${userPosition}`);
+      if (!res.ok) throw new Error('Failed to fetch dashboard');
       return res.json();
     },
   });
 
-  const { data: coachingChanges = [] } = useQuery<CoachingChange[]>({
-    queryKey: ['/api/coaching-changes'],
+  // Fetch watchlist
+  const { data: watchlistData } = useQuery({
+    queryKey: ['/api/watchlist'],
     queryFn: async () => {
-      const res = await fetch('/api/coaching-changes');
-      if (!res.ok) throw new Error('Failed to fetch coaching changes');
+      const res = await fetch('/api/watchlist', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch watchlist');
       return res.json();
     },
+    enabled: !!user,
   });
 
-  const { data: savedLayout } = useQuery({
-    queryKey: ['/api/dashboard-layout'],
-    queryFn: async () => {
-      const res = await fetch('/api/dashboard-layout', { credentials: 'include' });
-      if (!res.ok) return null;
-      return res.json();
-    },
-  });
+  const watchlist = (watchlistData?.watchlist || []) as WatchlistItem[];
 
-  const saveLayoutMutation = useMutation({
-    mutationFn: async (order: string[]) => {
-      const res = await fetch('/api/dashboard-layout', {
+  // Save profile mutation
+  const saveProfileMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch('/api/user-profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ widgetOrder: order }),
+        body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error('Failed to save layout');
+      if (!res.ok) throw new Error('Failed to save profile');
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard-layout'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user-profile'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+      setShowProfileModal(false);
     },
   });
 
+  // Show profile modal for first-time users
   useEffect(() => {
-    if (savedLayout?.widgetOrder?.length > 0) {
-      setWidgetOrder(savedLayout.widgetOrder);
+    if (user && !profileLoading && !userProfile && !showProfileModal) {
+      // Small delay to prevent flash
+      const timer = setTimeout(() => setShowProfileModal(true), 500);
+      return () => clearTimeout(timer);
     }
-  }, [savedLayout]);
+  }, [user, profileLoading, userProfile, showProfileModal]);
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    
-    if (over && active.id !== over.id) {
-      setWidgetOrder((items) => {
-        const oldIndex = items.indexOf(active.id as string);
-        const newIndex = items.indexOf(over.id as string);
-        return arrayMove(items, oldIndex, newIndex);
-      });
-    }
-  };
-
-  const handleSaveLayout = () => {
-    saveLayoutMutation.mutate(widgetOrder);
-    setIsEditMode(false);
-  };
-
-  const handleResetLayout = () => {
-    setWidgetOrder(DEFAULT_WIDGET_ORDER);
-  };
-
-  const container = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1
+  // Load profile data into form
+  useEffect(() => {
+    if (userProfile) {
+      setPosition(userProfile.position || "");
+      setCurrentSchool(userProfile.currentSchool || "");
+      setEligibility(userProfile.eligibility || "");
+      try {
+        const divs = userProfile.preferredDivisions ? JSON.parse(userProfile.preferredDivisions) : ["FBS"];
+        setSelectedDivisions(divs);
+      } catch {
+        setSelectedDivisions(["FBS"]);
       }
     }
+  }, [userProfile]);
+
+  const handleSaveProfile = () => {
+    saveProfileMutation.mutate({
+      position,
+      currentSchool,
+      eligibility,
+      preferredDivisions: selectedDivisions,
+    });
   };
 
-  const item = {
-    hidden: { y: 20, opacity: 0 },
-    show: { y: 0, opacity: 1 }
+  const toggleDivision = (div: string) => {
+    setSelectedDivisions(prev => 
+      prev.includes(div) ? prev.filter(d => d !== div) : [...prev, div]
+    );
   };
-
-  const barData = [
-    { name: 'SEC', value: 245 },
-    { name: 'Big 10', value: 210 },
-    { name: 'ACC', value: 180 },
-    { name: 'Big 12', value: 195 },
-  ];
 
   const handleManageSubscription = async () => {
     try {
@@ -226,331 +239,448 @@ export default function Dashboard() {
     }
   };
 
-  const renderWidget = (widgetId: string) => {
-    switch (widgetId) {
-      case "account":
-        return (
-          <SortableWidget key="account" id="account" isEditMode={isEditMode} className="col-span-full relative">
-            <motion.div variants={item}>
-              <Card className="shadow-luxury border-border hover:border-primary/30 transition-colors bg-gradient-to-r from-white to-primary/5">
-                <CardContent className="p-6">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center">
-                        {hasActiveSubscription ? (
-                          <Crown className="h-7 w-7 text-primary" />
-                        ) : (
-                          <User className="h-7 w-7 text-gray-400" />
-                        )}
-                      </div>
-                      <div>
-                        <h3 className="text-xl font-heading font-bold text-foreground">
-                          {authLoading ? 'Loading...' : user ? `Welcome back!` : 'Welcome to CFB Pipeline'}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          {user ? user.email : 'Sign in to access premium features'}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
-                      {authLoading ? (
-                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                      ) : user ? (
-                        <>
-                          <Badge 
-                            className={hasActiveSubscription 
-                              ? "bg-primary text-white px-3 py-1" 
-                              : "bg-gray-100 text-gray-600 px-3 py-1"
-                            }
-                          >
-                            {hasActiveSubscription ? (
-                              <>
-                                <Crown className="h-3 w-3 mr-1" />
-                                Premium
-                              </>
-                            ) : 'Free Plan'}
-                          </Badge>
-                          {hasActiveSubscription ? (
-                            <Button 
-                              variant="outline" 
-                              size="sm"
-                              onClick={handleManageSubscription}
-                              data-testid="button-manage-subscription"
-                            >
-                              Manage Subscription
-                            </Button>
-                          ) : (
-                            <Link href="/pricing">
-                              <Button 
-                                size="sm"
-                                className="bg-primary hover:bg-primary/90"
-                                data-testid="button-upgrade"
-                              >
-                                <Crown className="h-3 w-3 mr-1" />
-                                Upgrade to Premium
-                              </Button>
-                            </Link>
-                          )}
-                        </>
-                      ) : (
-                        <Link href="/auth">
-                          <Button 
-                            size="sm"
-                            className="bg-primary hover:bg-primary/90"
-                            data-testid="button-signin-dashboard"
-                          >
-                            Sign In
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </SortableWidget>
-        );
+  // Prepare bar chart data
+  const barData = (dashboardData?.conferenceStats || [])
+    .filter(c => c.conference)
+    .slice(0, 6)
+    .map(c => ({
+      name: c.conference || 'Unknown',
+      value: c.count,
+    }));
 
-      case "stats":
-        return (
-          <SortableWidget key="stats" id="stats" isEditMode={isEditMode} className="col-span-full relative">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatsCard 
-                title="Total Coaches" 
-                value={stats?.totalCoaches || 0} 
-                icon={Users} 
-                trend="+12 this week" 
-                delay={0}
-              />
-              <StatsCard 
-                title="High Priority" 
-                value={stats?.highPriority || 0} 
-                icon={Star} 
-                trend="Active Hiring" 
-                delay={0.1}
-              />
-              <StatsCard 
-                title="Direct Emails" 
-                value={stats?.withEmail || 0} 
-                icon={Mail} 
-                trend={`${Math.round(((stats?.withEmail || 0) / (stats?.totalCoaches || 1)) * 100)}% Coverage`}
-                delay={0.2}
-              />
-              <StatsCard 
-                title="Premium Contacts" 
-                value={stats?.withPhone || 0} 
-                icon={Phone} 
-                trend="Mobile Available" 
-                delay={0.3}
-              />
-            </div>
-          </SortableWidget>
-        );
+  const maxBarValue = Math.max(...barData.map(d => d.value), 1);
 
-      case "transfer-window":
-        return (
-          <SortableWidget key="transfer-window" id="transfer-window" isEditMode={isEditMode} className="relative">
-            <motion.div variants={item}>
-              <Card className="h-full shadow-luxury border-border hover:border-primary/30 transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <span>Transfer Window</span>
-                    <span className="text-sm text-muted-foreground">Portal opens January 2nd 2026</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center justify-center py-6">
-                  <div className="relative h-48 w-48 flex items-center justify-center">
-                    <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100">
-                      <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--muted))" strokeWidth="8" />
-                      <circle 
-                        cx="50" cy="50" r="45" 
-                        fill="none" 
-                        stroke="hsl(var(--primary))" 
-                        strokeWidth="8" 
-                        strokeDasharray="283"
-                        strokeDashoffset="70"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                      <span className="text-3xl font-heading font-bold text-foreground">11</span>
-                      <span className="text-xs uppercase tracking-wider text-muted-foreground">Days Left</span>
-                    </div>
-                  </div>
-                  <div className="mt-6 text-center space-y-1">
-                    <p className="font-medium text-foreground">Winter Window</p>
-                    <p className="text-sm text-muted-foreground">Jan 2 - Jan 16, 2026</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </SortableWidget>
-        );
-
-      case "market-composition":
-        return (
-          <SortableWidget key="market-composition" id="market-composition" isEditMode={isEditMode} className="lg:col-span-2 relative">
-            <motion.div variants={item}>
-              <Card className="h-full shadow-luxury border-border">
-                <CardHeader>
-                  <CardTitle>Market Composition</CardTitle>
-                </CardHeader>
-                <CardContent className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={barData} layout="vertical" margin={{ left: 0 }}>
-                      <XAxis type="number" hide />
-                      <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))' }} width={60} />
-                      <Tooltip 
-                        cursor={{ fill: 'transparent' }}
-                        contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                      />
-                      <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={32}>
-                        {barData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={index % 2 === 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground))'} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </SortableWidget>
-        );
-
-      case "coaching-carousel":
-        return (
-          <SortableWidget key="coaching-carousel" id="coaching-carousel" isEditMode={isEditMode} className="lg:col-span-1 relative">
-            <motion.div variants={item}>
-              <CoachingChangesWidget />
-            </motion.div>
-          </SortableWidget>
-        );
-
-      case "latest-intel":
-        return (
-          <SortableWidget key="latest-intel" id="latest-intel" isEditMode={isEditMode} className="col-span-full relative">
-            <motion.div variants={item}>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-heading font-bold">Latest Intel</h2>
-                <Button variant="link" className="text-primary hover:text-primary/80">View All Updates <ArrowUpRight className="ml-1 h-4 w-4" /></Button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {coachingChanges.slice(0, 3).map((change) => (
-                  <Card key={change.id} className="shadow-sm border-l-4 border-l-primary hover:shadow-md transition-all">
-                    <CardContent className="pt-6">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h3 className="font-bold text-lg">{change.school}</h3>
-                          <p className="text-sm text-muted-foreground">{change.status}</p>
-                        </div>
-                        <Badge variant="secondary">{new Date(change.fireDate).toLocaleDateString()}</Badge>
-                      </div>
-                      <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-                        <Timer className="h-4 w-4" />
-                        <span>30-Day Window Active</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </motion.div>
-          </SortableWidget>
-        );
-
-      default:
-        return null;
-    }
-  };
+  if (authLoading || dashboardLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-[60vh]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
+      {/* Profile Setup Modal */}
+      <Dialog open={showProfileModal} onOpenChange={setShowProfileModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl">
+              <span>Set Up Your Profile</span>
+            </DialogTitle>
+            <DialogDescription>
+              Tell us about yourself so we can show you relevant opportunities
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 pt-2">
+            <div>
+              <Label>Your Position</Label>
+              <Select value={position} onValueChange={setPosition}>
+                <SelectTrigger data-testid="select-position">
+                  <SelectValue placeholder="Select your position" />
+                </SelectTrigger>
+                <SelectContent>
+                  {POSITIONS.map(pos => (
+                    <SelectItem key={pos.value} value={pos.value}>{pos.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <Label>Current School (Optional)</Label>
+              <Input 
+                value={currentSchool} 
+                onChange={(e) => setCurrentSchool(e.target.value)}
+                placeholder="e.g., Ohio State"
+                data-testid="input-current-school"
+              />
+            </div>
+            
+            <div>
+              <Label>Eligibility</Label>
+              <Select value={eligibility} onValueChange={setEligibility}>
+                <SelectTrigger data-testid="select-eligibility">
+                  <SelectValue placeholder="Select your eligibility" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ELIGIBILITY.map(e => (
+                    <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <Label>Preferred Division(s)</Label>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {DIVISIONS.map(div => (
+                  <Badge
+                    key={div}
+                    variant={selectedDivisions.includes(div) ? 'default' : 'outline'}
+                    className={`cursor-pointer transition-colors ${
+                      selectedDivisions.includes(div) 
+                        ? 'bg-primary text-white hover:bg-primary/90' 
+                        : 'hover:bg-gray-100'
+                    }`}
+                    onClick={() => toggleDivision(div)}
+                    data-testid={`badge-division-${div}`}
+                  >
+                    {div}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            
+            <Button 
+              onClick={handleSaveProfile} 
+              className="w-full bg-primary text-white hover:bg-primary/90"
+              disabled={!position || saveProfileMutation.isPending}
+              data-testid="button-save-profile"
+            >
+              {saveProfileMutation.isPending ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+              ) : (
+                'Save & View Opportunities'
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <motion.div 
-        variants={container}
-        initial="hidden"
-        animate="show"
-        className="space-y-8"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="space-y-6"
       >
+        {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-heading font-bold text-foreground">Executive Summary</h1>
-            <p className="text-muted-foreground mt-1">Real-time intelligence for the 2025-2026 Cycle</p>
+            <h1 className="text-4xl font-heading font-bold text-foreground">Your Portal Command Center</h1>
+            <p className="text-muted-foreground mt-1">
+              {userProfile?.position 
+                ? `Personalized opportunities for ${userProfile.position}s` 
+                : 'Real-time intelligence for the 2025-2026 Cycle'}
+            </p>
           </div>
           <div className="flex gap-2">
-            {isEditMode ? (
-              <>
-                <Button variant="outline" onClick={handleResetLayout} data-testid="button-reset-layout">
-                  <RotateCcw className="mr-2 h-4 w-4" /> Reset
-                </Button>
-                <Button 
-                  className="bg-primary text-primary-foreground hover:bg-primary/90" 
-                  onClick={handleSaveLayout}
-                  disabled={saveLayoutMutation.isPending}
-                  data-testid="button-save-layout"
-                >
-                  <Check className="mr-2 h-4 w-4" /> Save Layout
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button variant="outline" className="border-gold-hover" onClick={() => setIsEditMode(true)} data-testid="button-edit-layout">
-                  <Settings2 className="mr-2 h-4 w-4" /> Customize
-                </Button>
-                <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold">
-                  <TrendingUp className="mr-2 h-4 w-4" /> Market Analysis
-                </Button>
-              </>
+            <Button 
+              variant="outline" 
+              onClick={() => setShowProfileModal(true)}
+              data-testid="button-edit-profile"
+            >
+              <Settings className="mr-2 h-4 w-4" /> Edit Profile
+            </Button>
+            {user && (
+              hasActiveSubscription ? (
+                <Badge className="bg-primary text-white px-3 py-1 flex items-center">
+                  <Crown className="h-3 w-3 mr-1" /> Premium
+                </Badge>
+              ) : (
+                <Link href="/pricing">
+                  <Button size="sm" className="bg-primary hover:bg-primary/90" data-testid="button-upgrade">
+                    <Crown className="h-3 w-3 mr-1" /> Upgrade
+                  </Button>
+                </Link>
+              )
             )}
           </div>
         </div>
 
-        {isEditMode && (
-          <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 text-sm text-primary">
-            Drag widgets to rearrange your dashboard. Click "Save Layout" when done.
-          </div>
-        )}
+        {/* Top Stats Row */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {/* Transfer Window Countdown */}
+          <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
+            <CardContent className="p-4 text-center">
+              <Calendar className="h-6 w-6 mx-auto mb-2 text-yellow-600" />
+              <p className="text-3xl font-bold text-yellow-700" data-testid="text-days-until-portal">
+                {dashboardData?.stats.daysUntilPortal || 0}
+              </p>
+              <p className="text-sm text-yellow-600">Days Until Portal Opens</p>
+              <p className="text-xs text-muted-foreground">Jan 2 - Jan 16, 2026</p>
+            </CardContent>
+          </Card>
+          
+          {/* Opportunities at Your Position */}
+          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+            <CardContent className="p-4 text-center">
+              <Target className="h-6 w-6 mx-auto mb-2 text-green-600" />
+              <p className="text-3xl font-bold text-green-700" data-testid="text-position-opportunities">
+                {dashboardData?.stats.positionOpportunitiesCount || 0}
+              </p>
+              <p className="text-sm text-green-600">{userPosition} Opportunities</p>
+              <p className="text-xs text-muted-foreground">Schools lost {userPosition}s recently</p>
+            </CardContent>
+          </Card>
+          
+          {/* Recent Coaching Changes */}
+          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+            <CardContent className="p-4 text-center">
+              <Users className="h-6 w-6 mx-auto mb-2 text-blue-600" />
+              <p className="text-3xl font-bold text-blue-700" data-testid="text-coaching-changes">
+                {dashboardData?.stats.coachingChangesCount || 0}
+              </p>
+              <p className="text-sm text-blue-600">Coaching Changes</p>
+              <p className="text-xs text-muted-foreground">Last 7 days</p>
+            </CardContent>
+          </Card>
+          
+          {/* Your Watchlist */}
+          <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+            <CardContent className="p-4 text-center">
+              <Star className="h-6 w-6 mx-auto mb-2 text-purple-600" />
+              <p className="text-3xl font-bold text-purple-700" data-testid="text-watchlist-count">
+                {watchlist.length}
+              </p>
+              <p className="text-sm text-purple-600">Schools Watching</p>
+              <p className="text-xs text-muted-foreground">
+                <Link href="/schools" className="underline hover:text-purple-600">Browse Schools</Link>
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext items={widgetOrder} strategy={rectSortingStrategy}>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {widgetOrder.map((widgetId) => renderWidget(widgetId))}
+        {/* Hot Opportunities Section */}
+        <Card className="border-orange-200 bg-gradient-to-r from-orange-50 to-yellow-50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Flame className="h-5 w-5 text-orange-500" />
+              Hot Opportunities for {userPosition}s
+            </CardTitle>
+            <CardDescription>
+              Schools that recently lost players at your position or hired new coaches
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {(dashboardData?.hotOpportunities?.length || 0) === 0 ? (
+              <p className="text-muted-foreground text-center py-4">
+                No hot opportunities right now. Check back soon!
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {dashboardData?.hotOpportunities.slice(0, 5).map((opp: any) => (
+                  <div
+                    key={opp.id}
+                    className="flex items-center justify-between p-3 bg-white rounded-lg border shadow-sm hover:shadow-md transition-shadow"
+                    data-testid={`card-opportunity-${opp.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
+                        <School className="h-5 w-5 text-orange-600" />
+                      </div>
+                      <div>
+                        <h4 className="font-semibold">{opp.schoolName}</h4>
+                        <p className="text-sm text-muted-foreground">{opp.reason}</p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">{opp.conference}</Badge>
+                      <Badge className="bg-orange-100 text-orange-800">{opp.opportunityType}</Badge>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => navigate('/schools')}
+                        data-testid={`button-view-opportunity-${opp.id}`}
+                      >
+                        View
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            <div className="mt-4 text-center">
+              <Button variant="link" onClick={() => navigate('/portal-tracker')} data-testid="link-view-portal-tracker">
+                View All Portal Activity
+              </Button>
             </div>
-          </SortableContext>
-        </DndContext>
+          </CardContent>
+        </Card>
 
+        {/* Two Column Layout - Coaching Carousel & Latest Portal Intel */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Coaching Carousel */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <RefreshCw className="h-5 w-5" />
+                  Coaching Carousel
+                </span>
+                <Button variant="ghost" size="sm" onClick={() => refetchDashboard()} data-testid="button-refresh-coaching">
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </CardTitle>
+              <CardDescription>Recent coaching changes = new opportunities</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {(dashboardData?.coachingChanges?.length || 0) === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <RefreshCw className="h-8 w-8 mx-auto mb-2" />
+                  <p>No recent coaching changes</p>
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-64 overflow-y-auto">
+                  {dashboardData?.coachingChanges.map((change: any) => (
+                    <div key={change.id} className="p-3 border rounded-lg" data-testid={`card-coaching-change-${change.id}`}>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <p className="font-semibold">{change.coachName || 'Unknown Coach'}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {change.fromSchool || '?'} → {change.toSchool || '?'}
+                          </p>
+                          <Badge variant="outline" className="mt-1">
+                            {change.position || change.extractionType}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {change.createdAt && formatDistanceToNow(new Date(change.createdAt), { addSuffix: true })}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              <Button variant="link" className="w-full mt-2" onClick={() => navigate('/intel')} data-testid="link-view-coaching-news">
+                View All Coaching News
+              </Button>
+            </CardContent>
+          </Card>
+          
+          {/* Latest Portal Intel */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <TrendingDown className="h-5 w-5" />
+                  Latest Portal Intel
+                </span>
+                <Button variant="ghost" size="sm" onClick={() => refetchDashboard()} data-testid="button-refresh-portal">
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </CardTitle>
+              <CardDescription>Recent players entering the portal</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {(dashboardData?.portalEntries?.length || 0) === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Users className="h-8 w-8 mx-auto mb-2" />
+                  <p>No recent portal entries</p>
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-64 overflow-y-auto">
+                  {dashboardData?.portalEntries.map((entry: any) => (
+                    <div key={entry.id} className="p-3 border rounded-lg" data-testid={`card-portal-entry-${entry.id}`}>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <p className="font-semibold">{entry.playerName}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {entry.fromSchool} → {entry.toSchool || 'Portal'}
+                          </p>
+                          <Badge className={positionColors[entry.position] || 'bg-gray-100 text-gray-800'}>
+                            {entry.position || 'Unknown'}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {entry.createdAt && formatDistanceToNow(new Date(entry.createdAt), { addSuffix: true })}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              <Button variant="link" className="w-full mt-2" onClick={() => navigate('/portal-tracker')} data-testid="link-view-portal">
+                View Portal Tracker
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Market Composition & Watchlist Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Market Composition */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Market Composition</CardTitle>
+              <CardDescription>Coaches in database by division</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {barData.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-4">No data available</p>
+                ) : (
+                  barData.map((conf) => (
+                    <div key={conf.name} className="flex items-center gap-3">
+                      <span className="w-16 text-sm font-medium truncate">{conf.name}</span>
+                      <div className="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+                        <div
+                          className="bg-primary h-full rounded-full transition-all"
+                          style={{ width: `${(conf.value / maxBarValue) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-sm text-muted-foreground w-12 text-right">
+                        {conf.value}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+          
+          {/* Your Watchlist */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Star className="h-5 w-5 text-yellow-500" />
+                  Your Watchlist
+                </span>
+                <Button variant="outline" size="sm" onClick={() => navigate('/schools')} data-testid="button-manage-watchlist">
+                  Manage
+                </Button>
+              </CardTitle>
+              <CardDescription>Schools you're tracking</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {watchlist.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Star className="h-8 w-8 mx-auto mb-2" />
+                  <p>No schools in watchlist yet</p>
+                  <Button variant="link" onClick={() => navigate('/schools')} data-testid="link-browse-schools">
+                    Browse Schools
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {watchlist.slice(0, 5).map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between p-2 border rounded-lg"
+                      data-testid={`card-watchlist-${item.id}`}
+                    >
+                      <div>
+                        <p className="font-medium">{item.school?.name || 'Unknown School'}</p>
+                        <p className="text-xs text-muted-foreground">{item.school?.conference || 'No conference'}</p>
+                      </div>
+                      <Button size="sm" variant="ghost" onClick={() => navigate('/schools')} data-testid={`button-view-school-${item.id}`}>
+                        View
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </motion.div>
       <ChatWidget />
     </Layout>
   );
-}
-
-function StatsCard({ title, value, icon: Icon, trend, delay }: any) {
-  return (
-    <motion.div
-      variants={{
-        hidden: { y: 20, opacity: 0 },
-        show: { y: 0, opacity: 1 }
-      }}
-      transition={{ delay }}
-    >
-      <Card className="shadow-luxury border-border hover:-translate-y-1 transition-transform duration-300">
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-              <Icon className="h-5 w-5 text-primary" />
-            </div>
-          </div>
-          <div className="mt-2">
-            <h3 className="text-3xl font-heading font-bold text-foreground">{value}</h3>
-            <p className="text-xs text-muted-foreground mt-1 font-medium">{trend}</p>
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
-  )
 }
