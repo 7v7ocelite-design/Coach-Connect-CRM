@@ -539,3 +539,58 @@ export const insertUserWatchlistSchema = createInsertSchema(userWatchlist).omit(
 });
 export type InsertUserWatchlist = z.infer<typeof insertUserWatchlistSchema>;
 export type UserWatchlist = typeof userWatchlist.$inferSelect;
+
+// Portal Knowledge Base - stores research and insights
+export const portalKnowledge = pgTable("portal_knowledge", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  category: text("category"),
+  content: text("content").notNull(),
+  sourceUrl: text("source_url"),
+  tags: text("tags"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPortalKnowledgeSchema = createInsertSchema(portalKnowledge).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertPortalKnowledge = z.infer<typeof insertPortalKnowledgeSchema>;
+export type PortalKnowledge = typeof portalKnowledge.$inferSelect;
+
+// Chat sessions for AI bot conversations
+export const chatSessions = pgTable("chat_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id"),
+  botType: text("bot_type").default("portal_advisor"),
+  title: text("title"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertChatSessionSchema = createInsertSchema(chatSessions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertChatSession = z.infer<typeof insertChatSessionSchema>;
+export type ChatSession = typeof chatSessions.$inferSelect;
+
+// Chat messages within sessions
+export const chatMessages = pgTable("chat_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: varchar("session_id").notNull(),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+export type ChatMessage = typeof chatMessages.$inferSelect;

@@ -27,6 +27,7 @@ import RegisterPage from "@/pages/RegisterPage";
 import SubscriptionSuccess from "@/pages/SubscriptionSuccess";
 import SubscriptionCancel from "@/pages/SubscriptionCancel";
 import SavedCoachesPage from "@/pages/SavedCoachesPage";
+import PortalAdvisor from "@/pages/PortalAdvisor";
 
 function Router() {
   return (
@@ -40,6 +41,7 @@ function Router() {
       <Route path="/intel" component={Intel} />
       <Route path="/find-fit" component={PositionMatcher} />
       <Route path="/portal-tracker" component={PortalTracker} />
+      <Route path="/portal-advisor" component={PortalAdvisor} />
       <Route path="/admin" component={Admin} />
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/users" component={AdminUsers} />

@@ -552,6 +552,78 @@ export async function registerRoutes(
     }
   });
 
+  // ===== TRANSFER PORTAL BOT ROUTES =====
+  
+  // Create a new chat session
+  app.post('/api/chat/sessions', async (req, res) => {
+    try {
+      const { createChatSession } = await import('./services/transfer-portal-bot');
+      const userId = req.session?.userId || null;
+      const sessionId = await createChatSession(userId);
+      res.json({ success: true, sessionId });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get user's chat sessions
+  app.get('/api/chat/sessions', async (req, res) => {
+    try {
+      const userId = req.session?.userId;
+      if (!userId) {
+        return res.json({ sessions: [] });
+      }
+      const { getUserSessions } = await import('./services/transfer-portal-bot');
+      const sessions = await getUserSessions(userId);
+      res.json({ sessions });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get chat history for a session
+  app.get('/api/chat/sessions/:sessionId/messages', async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const { getChatHistory } = await import('./services/transfer-portal-bot');
+      const messages = await getChatHistory(sessionId);
+      res.json({ messages });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Send a message to the bot
+  app.post('/api/chat/sessions/:sessionId/messages', async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const { message } = req.body;
+      
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ error: 'Message is required' });
+      }
+      
+      const { sendMessage } = await import('./services/transfer-portal-bot');
+      const userId = req.session?.userId;
+      const response = await sendMessage(sessionId, message, userId);
+      res.json(response);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Delete a chat session
+  app.delete('/api/chat/sessions/:sessionId', async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const { deleteSession } = await import('./services/transfer-portal-bot');
+      const deleted = await deleteSession(sessionId);
+      res.json({ success: deleted });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ===== INTEL SCHEDULER ROUTES =====
 
   // Get scheduler status
