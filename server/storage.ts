@@ -144,15 +144,21 @@ export class DatabaseStorage implements IStorage {
     this.db = drizzle(pool);
   }
 
-  async getCoaches(filters?: { division?: string; search?: string; state?: string; position?: string }): Promise<Coach[]> {
-    let query = this.db.select().from(coaches);
+  async getCoaches(filters?: { division?: string; search?: string; state?: string; position?: string }): Promise<any[]> {
+    const conditions: any[] = [];
     
     if (filters?.division) {
-      query = query.where(eq(coaches.divisionLevel, filters.division)) as any;
+      conditions.push(
+        or(
+          eq(coaches.divisionLevel, filters.division),
+          ilike(schools.division, `%${filters.division}%`),
+          ilike(schools.levelOfPlay, `%${filters.division}%`)
+        )
+      );
     }
     
     if (filters?.search) {
-      query = query.where(
+      conditions.push(
         or(
           ilike(coaches.firstName, `%${filters.search}%`),
           ilike(coaches.lastName, `%${filters.search}%`),
@@ -160,18 +166,59 @@ export class DatabaseStorage implements IStorage {
           ilike(coaches.positionTitle, `%${filters.search}%`),
           ilike(coaches.state, `%${filters.search}%`)
         )
-      ) as any;
+      );
     }
     
     if (filters?.state) {
-      query = query.where(eq(coaches.state, filters.state)) as any;
+      conditions.push(eq(coaches.state, filters.state));
     }
 
     if (filters?.position) {
-      query = query.where(ilike(coaches.positionTitle, `%${filters.position}%`)) as any;
+      conditions.push(ilike(coaches.positionTitle, `%${filters.position}%`));
     }
     
-    const result = await query.orderBy(desc(coaches.createdAt));
+    const query = this.db
+      .select({
+        id: coaches.id,
+        firstName: coaches.firstName,
+        lastName: coaches.lastName,
+        email: coaches.email,
+        phone: coaches.phone,
+        schoolName: coaches.schoolName,
+        positionTitle: coaches.positionTitle,
+        yearsExperience: coaches.yearsExperience,
+        sport: coaches.sport,
+        divisionLevel: coaches.divisionLevel,
+        state: coaches.state,
+        bio: coaches.bio,
+        isVerified: coaches.isVerified,
+        socialMedia: coaches.socialMedia,
+        twitter: coaches.twitter,
+        userId: coaches.userId,
+        isGM: coaches.isGM,
+        gmVerified: coaches.gmVerified,
+        gmPriority: coaches.gmPriority,
+        gmNotes: coaches.gmNotes,
+        featuredContact: coaches.featuredContact,
+        createdAt: coaches.createdAt,
+        updatedAt: coaches.updatedAt,
+        schoolDivision: schools.division,
+        schoolConference: schools.conference,
+        schoolNickname: schools.nickname,
+        schoolLevelOfPlay: schools.levelOfPlay,
+        schoolColors: schools.colors,
+        schoolWebsite: schools.website,
+        schoolTwitter: schools.twitter,
+        schoolState: schools.state,
+      })
+      .from(coaches)
+      .leftJoin(schools, ilike(schools.name, coaches.schoolName));
+    
+    let finalQuery = conditions.length > 0 
+      ? query.where(and(...conditions))
+      : query;
+    
+    const result = await finalQuery.orderBy(desc(coaches.createdAt));
     return result;
   }
 

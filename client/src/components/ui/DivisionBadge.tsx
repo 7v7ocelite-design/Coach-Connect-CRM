@@ -1,40 +1,54 @@
 import { cn } from "@/lib/utils";
 
 interface DivisionBadgeProps {
-  division: "FBS" | "FCS" | "D2" | "D3" | "all";
+  division: string;
   size?: "sm" | "md" | "lg";
   showLabel?: boolean;
   className?: string;
 }
 
-const divisionConfig = {
+const divisionConfig: Record<string, { label: string; bgColor: string; textColor: string; borderColor: string; icon?: string; logoSrc?: string }> = {
   FBS: {
     label: "FBS",
-    bgColor: "bg-blue-100",
-    textColor: "text-blue-700",
-    borderColor: "border-blue-200",
+    bgColor: "bg-amber-100",
+    textColor: "text-amber-800",
+    borderColor: "border-amber-300",
     icon: "🏈",
   },
   FCS: {
     label: "FCS",
-    bgColor: "bg-green-100",
-    textColor: "text-green-700",
-    borderColor: "border-green-200",
+    bgColor: "bg-blue-100",
+    textColor: "text-blue-700",
+    borderColor: "border-blue-200",
     logoSrc: "/attached_assets/fcs_logo_1766196374748.png",
   },
   D2: {
-    label: "Division II",
-    bgColor: "bg-purple-100",
-    textColor: "text-purple-700",
-    borderColor: "border-purple-200",
+    label: "D2",
+    bgColor: "bg-green-100",
+    textColor: "text-green-700",
+    borderColor: "border-green-200",
     logoSrc: "/attached_assets/d2_1766196740571.png",
   },
   D3: {
-    label: "Division III",
-    bgColor: "bg-orange-100",
-    textColor: "text-orange-700",
-    borderColor: "border-orange-200",
+    label: "D3",
+    bgColor: "bg-purple-100",
+    textColor: "text-purple-700",
+    borderColor: "border-purple-200",
     logoSrc: "/attached_assets/d3_1766196740572.png",
+  },
+  NAIA: {
+    label: "NAIA",
+    bgColor: "bg-red-100",
+    textColor: "text-red-700",
+    borderColor: "border-red-200",
+    icon: "🎓",
+  },
+  JUCO: {
+    label: "JUCO",
+    bgColor: "bg-cyan-100",
+    textColor: "text-cyan-700",
+    borderColor: "border-cyan-200",
+    icon: "📚",
   },
   all: {
     label: "All",
@@ -63,13 +77,25 @@ const paddingClasses = {
   lg: "px-3 py-1.5",
 };
 
+function normalizeDivision(division: string): string {
+  const upper = division?.toUpperCase() || '';
+  if (upper.includes('FBS') || upper === 'NCAA I-A' || upper === 'DIVISION I-A') return 'FBS';
+  if (upper.includes('FCS') || upper === 'NCAA I-AA' || upper === 'DIVISION I-AA') return 'FCS';
+  if (upper.includes('II') || upper.includes('D2') || upper === 'NCAA II') return 'D2';
+  if (upper.includes('III') || upper.includes('D3') || upper === 'NCAA III') return 'D3';
+  if (upper.includes('NAIA')) return 'NAIA';
+  if (upper.includes('JUCO') || upper.includes('JUNIOR') || upper.includes('NJCAA')) return 'JUCO';
+  return upper;
+}
+
 export function DivisionBadge({
   division,
   size = "md",
   showLabel = true,
   className,
 }: DivisionBadgeProps) {
-  const config = divisionConfig[division];
+  const normalizedDivision = normalizeDivision(division);
+  const config = divisionConfig[normalizedDivision] || divisionConfig.all;
 
   return (
     <span

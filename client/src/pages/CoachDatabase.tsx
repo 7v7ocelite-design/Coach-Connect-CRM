@@ -573,15 +573,32 @@ export default function CoachDatabase() {
   );
 }
 
+function normalizeDivision(division: string | null): string {
+  const upper = division?.toUpperCase() || '';
+  if (upper.includes('FBS') || upper === 'NCAA I-A' || upper === 'DIVISION I-A') return 'FBS';
+  if (upper.includes('FCS') || upper === 'NCAA I-AA' || upper === 'DIVISION I-AA') return 'FCS';
+  if (upper.includes('II') || upper.includes('D2') || upper === 'NCAA II') return 'D2';
+  if (upper.includes('III') || upper.includes('D3') || upper === 'NCAA III') return 'D3';
+  if (upper.includes('NAIA')) return 'NAIA';
+  if (upper.includes('JUCO') || upper.includes('JUNIOR') || upper.includes('NJCAA')) return 'JUCO';
+  return upper || '';
+}
+
 function getDivisionBadgeColor(division: string | null) {
-  switch (division?.toUpperCase()) {
-    case 'FBS': return 'bg-blue-500 text-white';
-    case 'FCS': return 'bg-green-500 text-white';
-    case 'D2': return 'bg-orange-500 text-white';
+  const normalized = normalizeDivision(division);
+  switch (normalized) {
+    case 'FBS': return 'bg-amber-500 text-white';
+    case 'FCS': return 'bg-blue-500 text-white';
+    case 'D2': return 'bg-green-500 text-white';
     case 'D3': return 'bg-purple-500 text-white';
-    case 'NAIA': return 'bg-rose-500 text-white';
+    case 'NAIA': return 'bg-red-500 text-white';
+    case 'JUCO': return 'bg-cyan-500 text-white';
     default: return 'bg-gray-500 text-white';
   }
+}
+
+function getEffectiveDivision(coach: any): string | null {
+  return coach.schoolLevelOfPlay || coach.schoolDivision || coach.divisionLevel || null;
 }
 
 function CoachCard({
@@ -666,7 +683,7 @@ function CoachCard({
                 {coach.firstName} {coach.lastName}
               </h3>
               
-              {/* School + Division Badge */}
+              {/* School + Division + Conference Badges */}
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <span 
                   className="text-sm font-medium text-primary hover:underline cursor-pointer truncate"
@@ -680,9 +697,17 @@ function CoachCard({
                 >
                   {cleanSchoolName(coach.schoolName) || "Unknown School"}
                 </span>
-                {coach.divisionLevel && (
-                  <Badge className={`text-xs font-semibold px-2 py-0.5 ${getDivisionBadgeColor(coach.divisionLevel)}`}>
-                    {coach.divisionLevel}
+                {coach.schoolNickname && (
+                  <span className="text-xs text-gray-500">({coach.schoolNickname})</span>
+                )}
+                {getEffectiveDivision(coach) && (
+                  <Badge className={`text-xs font-semibold px-2 py-0.5 ${getDivisionBadgeColor(getEffectiveDivision(coach))}`}>
+                    {normalizeDivision(getEffectiveDivision(coach))}
+                  </Badge>
+                )}
+                {coach.schoolConference && (
+                  <Badge variant="outline" className="text-xs px-2 py-0.5 border-gray-300 text-gray-600">
+                    {coach.schoolConference}
                   </Badge>
                 )}
               </div>
@@ -879,6 +904,39 @@ function CoachCard({
                   )}
                   {!coach.email && !coach.phone && !coach.socialMedia && !coach.twitter && (
                     <p className="text-sm text-gray-400 italic">No contact information available</p>
+                  )}
+                  
+                  {/* School Links Section */}
+                  {(coach.schoolWebsite || coach.schoolTwitter) && (
+                    <div className="mt-3 pt-3 border-t border-gray-100">
+                      <p className="text-xs text-muted-foreground mb-2">School Links</p>
+                      <div className="flex flex-wrap gap-2">
+                        {coach.schoolWebsite && (
+                          <a
+                            href={coach.schoolWebsite.startsWith('http') ? coach.schoolWebsite : `https://${coach.schoolWebsite}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline bg-blue-50 px-2 py-1 rounded"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            Athletics Website
+                          </a>
+                        )}
+                        {coach.schoolTwitter && (
+                          <a
+                            href={`https://twitter.com/${coach.schoolTwitter.replace('@', '')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-sky-600 hover:underline bg-sky-50 px-2 py-1 rounded"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <Twitter className="h-3 w-3" />
+                            @{coach.schoolTwitter.replace('@', '')}
+                          </a>
+                        )}
+                      </div>
+                    </div>
                   )}
                 </>
               ) : (
