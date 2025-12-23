@@ -27,6 +27,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ChatWidget from "@/components/ChatWidget";
 import FeaturedGMs from "@/components/FeaturedGMs";
+import GmailConnect from "@/components/GmailConnect";
 import {
   Dialog,
   DialogContent,
@@ -605,6 +606,13 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Connections Section */}
+        {user && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <GmailConnect />
+          </div>
+        )}
 
         {/* Market Composition & Watchlist Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
