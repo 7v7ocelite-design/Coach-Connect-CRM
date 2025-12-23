@@ -522,12 +522,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertCoach(coach: InsertCoach): Promise<{ status: 'added' | 'updated' | 'unchanged'; coach: Coach }> {
-    const existing = await this.getCoachByEmail(coach.email);
+    // If coach has email, try to find existing by email
+    const existing = coach.email ? await this.getCoachByEmail(coach.email) : undefined;
     
     if (!existing) {
       const result = await this.db.insert(coaches).values({
         ...coach,
-        email: coach.email.toLowerCase()
+        email: coach.email?.toLowerCase() || null
       }).returning();
       return { status: 'added', coach: result[0] };
     }
@@ -547,7 +548,7 @@ export class DatabaseStorage implements IStorage {
         .update(coaches)
         .set({
           ...coach,
-          email: coach.email.toLowerCase(),
+          email: coach.email?.toLowerCase() || null,
           updatedAt: new Date()
         })
         .where(eq(coaches.id, existing.id))
@@ -854,10 +855,45 @@ export class DatabaseStorage implements IStorage {
     const staffList = await this.getStaffContacts(schoolName);
     const results = { added: 0, updated: 0, movements: 0 };
 
-    for (const staff of staffList) {
-      if (!staff.email) continue;
+    // Look up school's division from the schools table
+    // Try multiple matching strategies: cleaned name, original name, and fuzzy match
+    let schoolDivision = division || 'Unknown';
+    try {
+      // First try exact match with cleaned name
+      let [schoolRecord] = await this.db
+        .select()
+        .from(schools)
+        .where(eq(schools.name, cleanedSchoolName))
+        .limit(1);
       
-      const existingCoach = await this.getCoachByEmail(staff.email);
+      // If not found, try original name
+      if (!schoolRecord) {
+        [schoolRecord] = await this.db
+          .select()
+          .from(schools)
+          .where(eq(schools.name, schoolName))
+          .limit(1);
+      }
+      
+      // If still not found, try case-insensitive partial match
+      if (!schoolRecord) {
+        [schoolRecord] = await this.db
+          .select()
+          .from(schools)
+          .where(sql`LOWER(${schools.name}) LIKE LOWER(${'%' + cleanedSchoolName + '%'})`)
+          .limit(1);
+      }
+      
+      if (schoolRecord?.division) {
+        schoolDivision = schoolRecord.division;
+        console.log(`[Sync] Found school ${schoolRecord.name} with division: ${schoolDivision}`);
+      }
+    } catch (err) {
+      console.log('[Sync] Could not look up school division, using default');
+    }
+
+    for (const staff of staffList) {
+      // Allow coaches without email - use name + school to find existing
       const nameParts = staff.name.split(' ');
       const firstName = nameParts[0] || '';
       const lastName = nameParts.slice(1).join(' ') || '';
@@ -865,6 +901,45 @@ export class DatabaseStorage implements IStorage {
       const positionTitle = staff.assignments 
         ? `${staff.title || 'Staff'} - ${staff.assignments}`
         : (staff.title || 'Staff');
+      
+      // Try to find existing coach by email first, then by name+school+title
+      let existingCoach = null;
+      if (staff.email) {
+        existingCoach = await this.getCoachByEmail(staff.email);
+      }
+      if (!existingCoach && firstName && lastName) {
+        // Try to find by name, school, and position title for more accurate matching
+        // Use case-insensitive matching for all fields
+        const [byNameAndTitle] = await this.db
+          .select()
+          .from(coaches)
+          .where(
+            and(
+              sql`LOWER(TRIM(${coaches.firstName})) = LOWER(TRIM(${firstName}))`,
+              sql`LOWER(TRIM(${coaches.lastName})) = LOWER(TRIM(${lastName}))`,
+              eq(coaches.schoolName, cleanedSchoolName),
+              sql`LOWER(TRIM(${coaches.positionTitle})) = LOWER(TRIM(${positionTitle}))`
+            )
+          )
+          .limit(1);
+        if (byNameAndTitle) {
+          existingCoach = byNameAndTitle;
+        } else {
+          // Fallback: just name + school (less strict)
+          const [byName] = await this.db
+            .select()
+            .from(coaches)
+            .where(
+              and(
+                sql`LOWER(TRIM(${coaches.firstName})) = LOWER(TRIM(${firstName}))`,
+                sql`LOWER(TRIM(${coaches.lastName})) = LOWER(TRIM(${lastName}))`,
+                eq(coaches.schoolName, cleanedSchoolName)
+              )
+            )
+            .limit(1);
+          existingCoach = byName || null;
+        }
+      }
       
       if (existingCoach) {
         const existingCleanSchool = this.cleanSchoolName(existingCoach.schoolName);
@@ -891,20 +966,22 @@ export class DatabaseStorage implements IStorage {
           lastName,
           schoolName: cleanedSchoolName,
           positionTitle,
+          divisionLevel: schoolDivision,
           phone: staff.phone || staff.cell || existingCoach.phone,
           socialMedia: staff.twitter || existingCoach.socialMedia,
         });
         results.updated++;
       } else {
+        // Create new coach - email and phone are now optional
         await this.createCoach({
           firstName,
           lastName,
-          email: staff.email,
-          phone: staff.phone || staff.cell || '',
+          email: staff.email || null,
+          phone: staff.phone || staff.cell || null,
           schoolName: cleanedSchoolName,
           positionTitle,
-          divisionLevel: division || 'FBS',
-          socialMedia: staff.twitter,
+          divisionLevel: schoolDivision,
+          socialMedia: staff.twitter || null,
         });
         results.added++;
       }
