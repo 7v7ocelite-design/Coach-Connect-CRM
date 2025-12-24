@@ -951,9 +951,9 @@ function CoachCard({
             </Button>
           </div>
 
-          {/* Position / Assignments */}
+          {/* Position Title */}
           <p className="text-sm text-gray-500 mb-2">
-            {coach.assignments || coach.positionTitle || "Staff"}
+            {coach.positionTitle || "Staff"}
           </p>
 
           {/* State */}
