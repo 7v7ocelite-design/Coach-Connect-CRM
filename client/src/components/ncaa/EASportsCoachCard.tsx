@@ -8,11 +8,30 @@ import {
   Edit, 
   Trash2,
   ExternalLink,
-  Twitter
+  Newspaper,
+  Loader2
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
+
+interface Tweet {
+  id: string;
+  text: string;
+  created_at?: string;
+  public_metrics?: {
+    retweet_count: number;
+    like_count: number;
+  };
+}
+
+interface NewsItem {
+  title: string;
+  url: string;
+  snippet: string;
+  source: string;
+  date?: string;
+}
 
 interface EASportsCoachCardProps {
   id: string;
@@ -171,7 +190,34 @@ export function EASportsCoachCard({
   className
 }: EASportsCoachCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState<'info' | 'tweets' | 'news'>('info');
   const contactScore = calculateContactScore({ email, phone, twitter });
+  
+  // Fetch tweets when expanded and coach has Twitter
+  const { data: tweetsData, isLoading: tweetsLoading } = useQuery({
+    queryKey: ['coach-tweets', twitter],
+    queryFn: async () => {
+      if (!twitter) return { tweets: [] };
+      const res = await fetch(`/api/coaches/tweets/${twitter.replace('@', '')}`);
+      return res.json();
+    },
+    enabled: expanded && !!twitter,
+    staleTime: 60 * 60 * 1000, // 1 hour
+  });
+  
+  // Fetch news when expanded
+  const { data: newsData, isLoading: newsLoading } = useQuery({
+    queryKey: ['coach-news', firstName, lastName, schoolName],
+    queryFn: async () => {
+      const res = await fetch(`/api/coaches/news?coach=${encodeURIComponent(`${firstName} ${lastName}`)}&school=${encodeURIComponent(schoolName)}`);
+      return res.json();
+    },
+    enabled: expanded,
+    staleTime: 6 * 60 * 60 * 1000, // 6 hours
+  });
+  
+  const tweets: Tweet[] = tweetsData?.tweets || [];
+  const news: NewsItem[] = newsData?.news || [];
   
   return (
     <div 
@@ -313,32 +359,153 @@ export function EASportsCoachCard({
       </div>
       
       {expanded && (
-        <div className="px-4 pb-4 pt-2 border-t border-[#2D353F] bg-[#0F1419]/50">
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            {email && (
-              <div>
-                <span className="text-gray-500 text-xs uppercase">Email</span>
-                <p className="text-white truncate">{email}</p>
-              </div>
-            )}
-            {phone && (
-              <div>
-                <span className="text-gray-500 text-xs uppercase">Phone</span>
-                <p className="text-white">{phone}</p>
-              </div>
-            )}
+        <div className="border-t border-[#2D353F] bg-[#0F1419]/50">
+          {/* Tabs */}
+          <div className="flex border-b border-[#2D353F]">
+            <button 
+              onClick={() => setActiveTab('info')}
+              data-testid={`tab-info-${id}`}
+              className={cn(
+                "flex-1 py-2 text-xs font-medium uppercase tracking-wide transition-colors",
+                activeTab === 'info' 
+                  ? 'text-[#D4A843] border-b-2 border-[#D4A843]' 
+                  : 'text-gray-500 hover:text-gray-300'
+              )}
+            >
+              Contact Info
+            </button>
             {twitter && (
-              <div>
-                <span className="text-gray-500 text-xs uppercase">Twitter</span>
-                <a 
-                  href={`https://twitter.com/${twitter.replace('@', '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-400 hover:underline flex items-center gap-1"
-                >
-                  @{twitter.replace('@', '')}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+              <button 
+                onClick={() => setActiveTab('tweets')}
+                data-testid={`tab-tweets-${id}`}
+                className={cn(
+                  "flex-1 py-2 text-xs font-medium uppercase tracking-wide transition-colors flex items-center justify-center gap-1",
+                  activeTab === 'tweets' 
+                    ? 'text-[#D4A843] border-b-2 border-[#D4A843]' 
+                    : 'text-gray-500 hover:text-gray-300'
+                )}
+              >
+                <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                </svg>
+                Posts
+              </button>
+            )}
+            <button 
+              onClick={() => setActiveTab('news')}
+              data-testid={`tab-news-${id}`}
+              className={cn(
+                "flex-1 py-2 text-xs font-medium uppercase tracking-wide transition-colors flex items-center justify-center gap-1",
+                activeTab === 'news' 
+                  ? 'text-[#D4A843] border-b-2 border-[#D4A843]' 
+                  : 'text-gray-500 hover:text-gray-300'
+              )}
+            >
+              <Newspaper className="h-3 w-3" />
+              News
+            </button>
+          </div>
+          
+          <div className="p-4">
+            {/* Contact Info Tab */}
+            {activeTab === 'info' && (
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {email && (
+                  <div>
+                    <span className="text-gray-500 text-xs uppercase">Email</span>
+                    <p className="text-white truncate">{email}</p>
+                  </div>
+                )}
+                {phone && (
+                  <div>
+                    <span className="text-gray-500 text-xs uppercase">Phone</span>
+                    <p className="text-white">{phone}</p>
+                  </div>
+                )}
+                {twitter && (
+                  <div>
+                    <span className="text-gray-500 text-xs uppercase">Twitter</span>
+                    <a 
+                      href={`https://twitter.com/${twitter.replace('@', '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sky-400 hover:underline flex items-center gap-1"
+                    >
+                      @{twitter.replace('@', '')}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+            
+            {/* Tweets Tab */}
+            {activeTab === 'tweets' && (
+              <div className="space-y-3">
+                {tweetsLoading ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+                  </div>
+                ) : tweets.length === 0 ? (
+                  <p className="text-gray-500 text-sm text-center py-4">No recent posts found</p>
+                ) : (
+                  tweets.slice(0, 3).map((tweet) => (
+                    <div key={tweet.id} className="bg-[#1A1F26] rounded-lg p-3 border border-[#2D353F]">
+                      <p className="text-white text-sm leading-relaxed">{tweet.text}</p>
+                      <div className="flex items-center justify-between mt-2 text-xs text-gray-500">
+                        {tweet.created_at && (
+                          <span>{formatDistanceToNow(new Date(tweet.created_at), { addSuffix: true })}</span>
+                        )}
+                        {tweet.public_metrics && (
+                          <div className="flex items-center gap-3">
+                            <span>{tweet.public_metrics.retweet_count} reposts</span>
+                            <span>{tweet.public_metrics.like_count} likes</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+                {twitter && (
+                  <a 
+                    href={`https://twitter.com/${twitter.replace('@', '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-center text-sky-400 text-xs hover:underline mt-2"
+                  >
+                    View all on X →
+                  </a>
+                )}
+              </div>
+            )}
+            
+            {/* News Tab */}
+            {activeTab === 'news' && (
+              <div className="space-y-3">
+                {newsLoading ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+                  </div>
+                ) : news.length === 0 ? (
+                  <p className="text-gray-500 text-sm text-center py-4">No recent news found</p>
+                ) : (
+                  news.slice(0, 3).map((item, idx) => (
+                    <a 
+                      key={idx}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block bg-[#1A1F26] rounded-lg p-3 border border-[#2D353F] hover:border-[#D4A843] transition-colors"
+                    >
+                      <h4 className="text-white text-sm font-medium line-clamp-2">{item.title}</h4>
+                      <p className="text-gray-400 text-xs mt-1 line-clamp-2">{item.snippet}</p>
+                      <div className="flex items-center justify-between mt-2 text-xs text-gray-500">
+                        <span className="text-[#D4A843]">{item.source}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </div>
+                    </a>
+                  ))
+                )}
               </div>
             )}
           </div>
