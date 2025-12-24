@@ -57,8 +57,6 @@ import {
   CoachCard,
   PositionBadge,
   DivisionBadge,
-  OvrBadge,
-  StarRating,
 } from "@/components/ncaa";
 
 const POSITIONS = [
@@ -237,7 +235,6 @@ export default function Dashboard() {
     );
   };
 
-  const recruitingPoints = Math.floor((dashboardData?.stats?.totalCoaches || 0) / 10) + (watchlist.length * 50);
 
   if (authLoading || dashboardLoading) {
     return (
@@ -360,14 +357,6 @@ export default function Dashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary/50 border border-border">
-              <Trophy className="h-4 w-4 text-yellow-400" />
-              <span className="text-xs text-muted-foreground">Recruiting Points</span>
-              <span className="text-xl font-heading font-bold text-yellow-400" data-testid="recruiting-points">
-                {recruitingPoints.toLocaleString()}
-              </span>
-            </div>
-
             <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary/50 border border-border">
               <Calendar className="h-4 w-4 text-muted-foreground" />
               <span className="text-xs text-muted-foreground">Season</span>
@@ -529,11 +518,9 @@ export default function Dashboard() {
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="text-lg font-heading font-bold text-foreground">{opp.schoolName}</h3>
-                        <StarRating rating={4} size="sm" />
                       </div>
                       <p className="text-sm text-muted-foreground">{opp.reason}</p>
                     </div>
-                    <OvrBadge rating={80 + Math.floor(Math.random() * 15)} size="md" />
                   </div>
                   <div className="game-card-body space-y-3">
                     <div className="flex gap-2">

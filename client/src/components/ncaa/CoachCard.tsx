@@ -1,12 +1,9 @@
 import { cn } from "@/lib/utils";
 import { Mail, Phone, ExternalLink, Heart, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OvrBadge } from "./OvrBadge";
-import { StarRating } from "./StarRating";
 import { StatPills } from "./StatPills";
 import { PositionBadge } from "./PositionBadge";
 import { DivisionBadge } from "./DivisionBadge";
-import { InterestBar } from "./InterestBar";
 
 interface CoachCardProps {
   id: string;
@@ -18,33 +15,12 @@ interface CoachCardProps {
   email?: string;
   phone?: string;
   twitter?: string;
-  ovrRating?: number;
-  starRating?: number;
-  interestLevel?: number;
   stats?: { label: string; value: string | number }[];
   isSaved?: boolean;
   onSave?: () => void;
   onViewProfile?: () => void;
   onRecruit?: () => void;
   className?: string;
-}
-
-function calculateOvr(coach: Partial<CoachCardProps>): number {
-  let base = 70;
-  if (coach.email) base += 8;
-  if (coach.phone) base += 5;
-  if (coach.twitter) base += 4;
-  if (coach.conference) base += 3;
-  if (coach.division === "FBS") base += 5;
-  else if (coach.division === "FCS") base += 3;
-  return Math.min(99, base);
-}
-
-function calculateStars(division?: string): number {
-  if (division === "FBS") return 5;
-  if (division === "FCS") return 4;
-  if (division === "D2") return 3;
-  return 3;
 }
 
 export function CoachCard({
@@ -57,9 +33,6 @@ export function CoachCard({
   email,
   phone,
   twitter,
-  ovrRating,
-  starRating,
-  interestLevel = 75,
   stats,
   isSaved = false,
   onSave,
@@ -67,9 +40,6 @@ export function CoachCard({
   onRecruit,
   className
 }: CoachCardProps) {
-  const computedOvr = ovrRating ?? calculateOvr({ email, phone, twitter, conference, division });
-  const computedStars = starRating ?? calculateStars(division);
-  
   const defaultStats = [
     { label: "EXP", value: "-" },
     { label: "NET", value: email ? "+" : "-" },
@@ -80,10 +50,7 @@ export function CoachCard({
     <div className={cn("game-card", className)} data-testid={`coach-card-${id}`}>
       <div className="game-card-header flex items-start justify-between">
         <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-lg font-heading font-bold text-foreground tracking-wide">{name}</h3>
-            <StarRating rating={computedStars} size="sm" />
-          </div>
+          <h3 className="text-lg font-heading font-bold text-foreground tracking-wide mb-1">{name}</h3>
           <div className="flex items-center gap-2 text-sm">
             <span className="text-primary font-medium">{school}</span>
             {conference && (
@@ -98,14 +65,10 @@ export function CoachCard({
             {position && <PositionBadge position={position} />}
           </div>
         </div>
-        
-        <OvrBadge rating={computedOvr} size="md" />
       </div>
 
       <div className="game-card-body space-y-4">
         <StatPills stats={stats || defaultStats} />
-        
-        <InterestBar percentage={interestLevel} />
 
         <div className="flex gap-2">
           <Button
