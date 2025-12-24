@@ -865,6 +865,71 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ===== AI NEWS INGESTION ROUTES =====
+
+  // Get AI-processed news from database
+  app.get('/api/news/ai', async (req, res) => {
+    const { division, limit } = req.query;
+    
+    try {
+      const { newsIngestionService } = await import('./services/news-ingestion');
+      const news = await newsIngestionService.getLatestNews(
+        division as string,
+        limit ? parseInt(limit as string) : 50
+      );
+      
+      res.json({ success: true, news, count: news.length });
+    } catch (error: any) {
+      console.error('[AINews] Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Trigger full AI news ingestion (admin only)
+  app.post('/api/news/ai/ingest', requireAdmin, async (req, res) => {
+    try {
+      const { newsIngestionService } = await import('./services/news-ingestion');
+      const results = await newsIngestionService.ingestAll();
+      
+      res.json({ 
+        success: true, 
+        message: 'News ingestion completed',
+        ...results 
+      });
+    } catch (error: any) {
+      console.error('[AINews] Ingest error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Ingest FCS-specific news (admin only)
+  app.post('/api/news/ai/ingest-fcs', requireAdmin, async (req, res) => {
+    try {
+      const { newsIngestionService } = await import('./services/news-ingestion');
+      const results = await newsIngestionService.ingestFCS();
+      
+      res.json({ 
+        success: true, 
+        message: 'FCS news ingestion completed',
+        ...results 
+      });
+    } catch (error: any) {
+      console.error('[AINews] FCS ingest error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Clear news cache
+  app.post('/api/news/ai/clear-cache', requireAdmin, async (req, res) => {
+    try {
+      const { newsIngestionService } = await import('./services/news-ingestion');
+      newsIngestionService.clearCache();
+      res.json({ success: true, message: 'Cache cleared' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // ===== ADMIN AUTH ROUTES =====
   
