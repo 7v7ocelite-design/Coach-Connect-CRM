@@ -30,6 +30,7 @@ import SavedCoachesPage from "@/pages/SavedCoachesPage";
 import PortalAdvisor from "@/pages/PortalAdvisor";
 import LiveNews from "@/pages/LiveNews";
 import MapView from "@/pages/MapView";
+import EligibilityCalculator from "@/pages/EligibilityCalculator";
 
 function Router() {
   return (
@@ -45,6 +46,7 @@ function Router() {
       <Route path="/live-news" component={LiveNews} />
       <Route path="/map" component={MapView} />
       <Route path="/find-fit" component={PositionMatcher} />
+      <Route path="/eligibility" component={EligibilityCalculator} />
       <Route path="/portal-tracker" component={PortalTracker} />
       <Route path="/portal-advisor" component={PortalAdvisor} />
       <Route path="/admin" component={Admin} />

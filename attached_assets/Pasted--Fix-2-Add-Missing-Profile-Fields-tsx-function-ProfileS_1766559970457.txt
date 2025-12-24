@@ -1,0 +1,216 @@
+### Fix 2: Add Missing Profile Fields
+```tsx
+function ProfileSetupModal({ isOpen, onClose }) {
+  const [formData, setFormData] = useState({
+    position: '',
+    currentSchool: '',
+    eligibility: '',
+    preferredDivisions: [],
+    // NEW FIELDS:
+    gpa: '',
+    repCount: '',
+    stats: '',
+    filmLink: '',
+  });
+  
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Gamepad2 className="h-5 w-5" />
+            SET UP YOUR PROFILE
+          </DialogTitle>
+          <p className="text-gray-400 text-sm">
+            Tell us about yourself so we can show you relevant opportunities
+          </p>
+        </DialogHeader>
+        
+        <div className="space-y-4 py-4">
+          {/* Existing: Position */}
+          <div>
+            <Label>Your Position</Label>
+            <Select 
+              value={formData.position}
+              onValueChange={v => setFormData({...formData, position: v})}
+            >
+              <SelectTrigger className="bg-[#242B33] border-[#2D353F]">
+                <SelectValue placeholder="Select your position" />
+              </SelectTrigger>
+              <SelectContent>
+                {['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K', 'P', 'LS', 'ATH'].map(pos => (
+                  <SelectItem key={pos} value={pos}>{pos}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          {/* Existing: Current School */}
+          <div>
+            <Label>Current School (Optional)</Label>
+            <Input 
+              placeholder="e.g., Ohio State"
+              value={formData.currentSchool}
+              onChange={e => setFormData({...formData, currentSchool: e.target.value})}
+              className="bg-[#242B33] border-[#2D353F]"
+            />
+          </div>
+          
+          {/* Existing: Eligibility */}
+          <div>
+            <Label>Eligibility</Label>
+            <Select 
+              value={formData.eligibility}
+              onValueChange={v => setFormData({...formData, eligibility: v})}
+            >
+              <SelectTrigger className="bg-[#242B33] border-[#2D353F]">
+                <SelectValue placeholder="Select your eligibility" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="freshman">Freshman (4 years)</SelectItem>
+                <SelectItem value="sophomore">Sophomore (3 years)</SelectItem>
+                <SelectItem value="junior">Junior (2 years)</SelectItem>
+                <SelectItem value="senior">Senior (1 year)</SelectItem>
+                <SelectItem value="grad">Grad Transfer</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          
+          {/* NEW: GPA */}
+          <div>
+            <Label>GPA</Label>
+            <Input 
+              type="number"
+              step="0.01"
+              min="0"
+              max="4.0"
+              placeholder="e.g., 3.25"
+              value={formData.gpa}
+              onChange={e => setFormData({...formData, gpa: e.target.value})}
+              className="bg-[#242B33] border-[#2D353F]"
+            />
+          </div>
+          
+          {/* NEW: Rep Count / Snap Count */}
+          <div>
+            <Label>Career Snap Count (Optional)</Label>
+            <Input 
+              type="number"
+              placeholder="e.g., 850"
+              value={formData.repCount}
+              onChange={e => setFormData({...formData, repCount: e.target.value})}
+              className="bg-[#242B33] border-[#2D353F]"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Total snaps played in college career
+            </p>
+          </div>
+          
+          {/* NEW: Stats Summary */}
+          <div>
+            <Label>Key Stats (Optional)</Label>
+            <Textarea 
+              placeholder="e.g., 45 tackles, 3 INT, 2 FF (2024 season)"
+              value={formData.stats}
+              onChange={e => setFormData({...formData, stats: e.target.value})}
+              className="bg-[#242B33] border-[#2D353F] h-20"
+            />
+          </div>
+          
+          {/* NEW: Film Link */}
+          <div>
+            <Label>Link to Film / Highlights</Label>
+            <Input 
+              type="url"
+              placeholder="https://hudl.com/your-profile or YouTube link"
+              value={formData.filmLink}
+              onChange={e => setFormData({...formData, filmLink: e.target.value})}
+              className="bg-[#242B33] border-[#2D353F]"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Hudl, YouTube, or other film hosting link
+            </p>
+          </div>
+          
+          {/* Existing: Preferred Divisions */}
+          <div>
+            <Label>Preferred Division(s)</Label>
+            <div className="flex gap-2 mt-2">
+              {['FBS', 'FCS', 'D2', 'D3'].map(div => (
+                <button
+                  key={div}
+                  onClick={() => {
+                    const current = formData.preferredDivisions;
+                    const updated = current.includes(div)
+                      ? current.filter(d => d !== div)
+                      : [...current, div];
+                    setFormData({...formData, preferredDivisions: updated});
+                  }}
+                  className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                    formData.preferredDivisions.includes(div)
+                      ? 'bg-green-600 text-white'
+                      : 'bg-[#242B33] text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {div}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        
+        <Button 
+          onClick={() => {
+            saveProfile(formData);
+            onClose();
+          }}
+          className="w-full bg-green-600 hover:bg-green-700"
+        >
+          <Zap className="h-4 w-4 mr-2" />
+          Start Recruiting
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```
+
+### Update User Profile Schema
+```sql
+-- Add new columns to user_profiles table:
+ALTER TABLE user_profiles 
+ADD COLUMN IF NOT EXISTS gpa DECIMAL(3,2),
+ADD COLUMN IF NOT EXISTS rep_count INTEGER,
+ADD COLUMN IF NOT EXISTS stats TEXT,
+ADD COLUMN IF NOT EXISTS film_link TEXT;
+```
+
+---
+
+## ISSUE 5: Color Scheme Too Dark
+
+### Problem
+Database UI is too dark - can't see content clearly.
+
+### Fix: Increase Contrast
+```css
+/* BEFORE: Too dark */
+.coach-card {
+  background: #1A1F26;  /* Very dark */
+  border-color: #2D353F;  /* Dark border */
+}
+
+.text-content {
+  color: #6B7280;  /* Too muted */
+}
+
+/* AFTER: Better contrast */
+.coach-card {
+  background: #1E2530;  /* Slightly lighter */
+  border-color: #3D4550;  /* More visible border */
+}
+
+.text-content {
+  color: #9CA3AF;  /* More readable */
+}
+```

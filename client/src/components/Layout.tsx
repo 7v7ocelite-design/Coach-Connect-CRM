@@ -19,7 +19,8 @@ import {
   Radio,
   Trophy,
   Gamepad2,
-  MapPin
+  MapPin,
+  Calculator
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Live News", icon: Radio, href: "/live-news" },
     { label: "Coach Map", icon: MapPin, href: "/map" },
     { label: "Find Your Fit", icon: Target, href: "/find-fit" },
+    { label: "Eligibility Calculator", icon: Calculator, href: "/eligibility" },
     ...(isAdmin ? [{ label: "Admin & AI", icon: Settings, href: "/admin" }] : []),
   ];
 
