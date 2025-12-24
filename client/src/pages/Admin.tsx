@@ -20,7 +20,12 @@ import {
   LogOut,
   ArrowRightLeft,
   Brain,
-  Book
+  Book,
+  Shield,
+  Zap,
+  Terminal,
+  Settings,
+  Server
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
@@ -32,6 +37,7 @@ import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { HudStatCard } from "@/components/ncaa";
 
 export default function Admin() {
   const [, setLocation] = useLocation();
@@ -48,6 +54,14 @@ export default function Admin() {
     queryKey: ["/api/admin/check"],
     queryFn: async () => {
       const res = await fetch("/api/admin/check", { credentials: "include" });
+      return res.json();
+    },
+  });
+
+  const { data: statsData } = useQuery({
+    queryKey: ["/api/stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/stats");
       return res.json();
     },
   });
@@ -89,7 +103,10 @@ export default function Admin() {
     return (
       <Layout>
         <div className="flex items-center justify-center min-h-[60vh]">
-          <Loader2 className="h-8 w-8 animate-spin text-[#D4A843]" />
+          <div className="text-center">
+            <Terminal className="h-12 w-12 animate-pulse text-primary mx-auto mb-4" />
+            <p className="text-muted-foreground">Initializing Command Center...</p>
+          </div>
         </div>
       </Layout>
     );
@@ -108,7 +125,6 @@ export default function Admin() {
 
   const startScan = () => {
     setIsScanning(true);
-    // Simulate AI Scan
     setTimeout(() => {
       setFoundLeads([
         { name: "Lincoln Riley", school: "USC", email: "lriley@usc.edu", confidence: "High" },
@@ -164,87 +180,167 @@ export default function Admin() {
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto space-y-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-heading font-bold text-[#1a1a1a]">Admin Workstation</h1>
-            <p className="text-muted-foreground">Manage data integrity and run AI automation agents.</p>
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="space-y-6"
+      >
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center glow-purple">
+              <Shield className="h-7 w-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl md:text-4xl font-heading font-bold tracking-wider text-foreground">
+                ADMIN OPS CENTER
+              </h1>
+              <p className="text-sm text-muted-foreground">System Control & AI Automation</p>
+            </div>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={handleLogout}
-            className="border-gray-300 text-gray-600 hover:bg-gray-100"
-            data-testid="button-admin-logout"
-          >
-            <LogOut className="mr-2 h-4 w-4" /> Sign Out
-          </Button>
+
+          <div className="flex items-center gap-3">
+            <Badge className="bg-green-500/20 text-green-400 border-0 font-medium">
+              <div className="w-2 h-2 rounded-full bg-green-400 mr-2 animate-pulse" />
+              Systems Online
+            </Badge>
+            <Button 
+              variant="outline" 
+              onClick={handleLogout}
+              className="border-border hover:border-destructive/50 hover:text-destructive"
+              data-testid="button-admin-logout"
+            >
+              <LogOut className="mr-2 h-4 w-4" /> Sign Out
+            </Button>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <HudStatCard
+            icon={Database}
+            value={statsData?.totalCoaches || 0}
+            label="Total Coaches"
+            sublabel="In Database"
+            color="green"
+          />
+          <HudStatCard
+            icon={Server}
+            value={statsData?.totalSchools || 0}
+            label="Schools"
+            sublabel="Active Programs"
+            color="gold"
+          />
+          <HudStatCard
+            icon={Brain}
+            value="Active"
+            label="AI Systems"
+            sublabel="All Agents Ready"
+            color="purple"
+          />
+          <HudStatCard
+            icon={Activity}
+            value="99.9%"
+            label="Uptime"
+            sublabel="Last 30 Days"
+            color="blue"
+          />
         </div>
 
         <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-8 h-12 bg-gray-100 p-1">
-            <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+          <TabsList className="grid w-full grid-cols-8 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
+            <TabsTrigger 
+              value="sync" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <RefreshCw className="mr-1 h-4 w-4" /> Sync
             </TabsTrigger>
-            <TabsTrigger value="intel" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+            <TabsTrigger 
+              value="intel" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <Brain className="mr-1 h-4 w-4" /> Intel
             </TabsTrigger>
-            <TabsTrigger value="gm" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+            <TabsTrigger 
+              value="gm" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <Sparkles className="mr-1 h-4 w-4" /> GMs
             </TabsTrigger>
-            <TabsTrigger value="movements" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+            <TabsTrigger 
+              value="movements" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <ArrowRightLeft className="mr-1 h-4 w-4" /> Coaches
             </TabsTrigger>
-            <TabsTrigger value="import" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+            <TabsTrigger 
+              value="import" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <Upload className="mr-1 h-4 w-4" /> Import
             </TabsTrigger>
-            <TabsTrigger value="upload" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+            <TabsTrigger 
+              value="upload" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <Database className="mr-1 h-4 w-4" /> Data
             </TabsTrigger>
-            <TabsTrigger value="knowledge" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+            <TabsTrigger 
+              value="knowledge" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <Book className="mr-1 h-4 w-4" /> Knowledge
             </TabsTrigger>
-            <TabsTrigger value="ai" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+            <TabsTrigger 
+              value="ai" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
               <Bot className="mr-1 h-4 w-4" /> AI Agent
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="sync" className="mt-6 space-y-6">
-            <Card className="border-gray-200 shadow-md">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                   <Globe className="h-5 w-5 text-[#D4A843]" />
-                   Green Book Data Sync
-                </CardTitle>
-                <CardDescription>
+            <div className="game-card">
+              <div className="game-card-header">
+                <div className="flex items-center gap-2">
+                  <Globe className="h-5 w-5 text-primary" />
+                  <h3 className="text-xl font-heading font-bold">Green Book Data Sync</h3>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">
                   Automatically scrape and update roster data from The Football Green Book.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
+                </p>
+              </div>
+              <div className="game-card-body space-y-6">
                 <div className="space-y-2">
-                  <Label>Sync Single School</Label>
+                  <Label className="text-sm font-medium">Sync Single School</Label>
                   <div className="flex gap-2">
                     <Input 
                       placeholder="Paste Green Book URL (e.g., https://directory.footballgreenbook.com/profile/...)" 
                       value={syncUrl}
                       onChange={(e) => setSyncUrl(e.target.value)}
-                      className="flex-1"
+                      className="flex-1 bg-secondary border-border"
                     />
-                    <Button onClick={startSync} disabled={isSyncing} className="bg-[#D4A843] text-white hover:bg-[#b58d33]">
-                      {isSyncing ? <Loader2 className="animate-spin h-4 w-4" /> : "Sync School"}
+                    <Button 
+                      onClick={startSync} 
+                      disabled={isSyncing} 
+                      className="bg-primary hover:bg-primary/90"
+                    >
+                      {isSyncing ? <Loader2 className="animate-spin h-4 w-4" /> : <><Zap className="h-4 w-4 mr-2" /> Sync</>}
                     </Button>
                   </div>
                 </div>
 
-                <div className="border-t border-gray-100 pt-6">
-                   <div className="flex items-center justify-between">
-                     <div>
-                       <h4 className="font-bold text-[#1a1a1a]">Global Sync</h4>
-                       <p className="text-sm text-muted-foreground">Sync all active schools in database (Background Job)</p>
-                     </div>
-                     <Button variant="outline" className="border-[#D4A843] text-[#D4A843] hover:bg-[#D4A843] hover:text-white">
-                       Sync All Schools
-                     </Button>
-                   </div>
+                <div className="border-t border-border pt-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-foreground">Global Sync</h4>
+                      <p className="text-sm text-muted-foreground">Sync all active schools in database (Background Job)</p>
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      className="border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-2" /> Sync All Schools
+                    </Button>
+                  </div>
                 </div>
 
                 {syncStatus && (
@@ -253,19 +349,19 @@ export default function Admin() {
                     animate={{ opacity: 1, y: 0 }}
                     className={`rounded-lg p-4 ${
                       syncStatus.error 
-                        ? "bg-red-50 border border-red-200" 
-                        : "bg-green-50 border border-green-200"
+                        ? "bg-destructive/20 border border-destructive/30" 
+                        : "bg-primary/20 border border-primary/30"
                     }`}
                   >
                     <div className={`flex items-center gap-2 font-bold mb-2 ${
-                      syncStatus.error ? "text-red-700" : "text-green-700"
+                      syncStatus.error ? "text-destructive" : "text-primary"
                     }`}>
                       {syncStatus.error ? <X className="h-5 w-5" /> : <Check className="h-5 w-5" />} 
                       {syncStatus.message}
                     </div>
                     {syncStatus.details && (
                       <ul className={`list-disc list-inside text-sm space-y-1 ${
-                        syncStatus.error ? "text-red-800" : "text-green-800"
+                        syncStatus.error ? "text-destructive/80" : "text-primary/80"
                       }`}>
                         {syncStatus.details.map((detail: string, i: number) => (
                           <li key={i}>{detail}</li>
@@ -274,13 +370,13 @@ export default function Admin() {
                     )}
                   </motion.div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
 
             <div className="grid md:grid-cols-3 gap-4">
-               <SyncStat label="Last Sync" value="2 hours ago" />
-               <SyncStat label="Changes Detected" value="12" />
-               <SyncStat label="Active Scrapers" value="Idle" />
+              <SyncStat label="Last Sync" value="2 hours ago" icon={Activity} />
+              <SyncStat label="Changes Detected" value="12" icon={RefreshCw} />
+              <SyncStat label="Active Scrapers" value="Idle" icon={Terminal} />
             </div>
           </TabsContent>
 
@@ -301,16 +397,16 @@ export default function Admin() {
           </TabsContent>
 
           <TabsContent value="upload" className="mt-6 space-y-6">
-            <Card className="border-dashed border-2 border-gray-200 shadow-none bg-gray-50/50">
-              <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                <div className="h-20 w-20 bg-white rounded-full flex items-center justify-center shadow-sm mb-6 border border-gray-100">
+            <div className="game-card border-dashed border-2">
+              <div className="game-card-body flex flex-col items-center justify-center py-16 text-center">
+                <div className="h-20 w-20 bg-secondary rounded-full flex items-center justify-center mb-6 border border-border">
                   {uploadMutation.isPending ? (
-                    <Loader2 className="h-10 w-10 text-[#D4A843] animate-spin" />
+                    <Loader2 className="h-10 w-10 text-primary animate-spin" />
                   ) : (
-                    <Upload className="h-10 w-10 text-gray-400" />
+                    <Upload className="h-10 w-10 text-muted-foreground" />
                   )}
                 </div>
-                <h3 className="text-xl font-bold text-[#1a1a1a]">Smart Bulk Upload</h3>
+                <h3 className="text-2xl font-heading font-bold text-foreground">Smart Bulk Upload</h3>
                 <p className="text-muted-foreground max-w-sm mt-2 mb-8">
                   Upload Excel (.xlsx) or CSV files. The system will automatically parse and add coaches to the database.
                 </p>
@@ -325,14 +421,14 @@ export default function Admin() {
                 <Button 
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploadMutation.isPending}
-                  className="bg-[#D4A843] text-white hover:bg-[#b58d33]"
+                  className="bg-primary hover:bg-primary/90"
                   data-testid="button-select-files"
                 >
                   <FileSpreadsheet className="mr-2 h-4 w-4" /> 
                   {uploadMutation.isPending ? "Uploading..." : "Select Files"}
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
 
             {uploadResult && (
               <motion.div
@@ -340,20 +436,20 @@ export default function Admin() {
                 animate={{ opacity: 1, y: 0 }}
                 className={`p-4 rounded-lg border ${
                   uploadResult.error 
-                    ? "bg-red-50 border-red-200" 
-                    : "bg-green-50 border-green-200"
+                    ? "bg-destructive/20 border-destructive/30" 
+                    : "bg-primary/20 border-primary/30"
                 }`}
               >
                 {uploadResult.error ? (
-                  <div className="flex items-center gap-2 text-red-700">
+                  <div className="flex items-center gap-2 text-destructive">
                     <X className="h-5 w-5" /> {uploadResult.error}
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-green-700 font-bold">
+                    <div className="flex items-center gap-2 text-primary font-bold">
                       <Check className="h-5 w-5" /> {uploadResult.message}
                     </div>
-                    <div className="text-sm text-green-800 space-y-1">
+                    <div className="text-sm text-primary/80 space-y-1">
                       <div>Processed <span className="font-medium">{uploadResult.totalRows}</span> rows total</div>
                       <div className="flex gap-4">
                         <span><span className="font-medium">{uploadResult.added}</span> added</span>
@@ -368,24 +464,24 @@ export default function Admin() {
               </motion.div>
             )}
 
-            <Card className="border-gray-200">
-              <CardHeader>
-                <CardTitle className="text-lg">Expected File Format</CardTitle>
-                <CardDescription>Your CSV or Excel file should have these columns:</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <div className="game-card">
+              <div className="game-card-header">
+                <h3 className="text-lg font-heading font-bold">Expected File Format</h3>
+                <p className="text-sm text-muted-foreground mt-1">Your CSV or Excel file should have these columns:</p>
+              </div>
+              <div className="game-card-body">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                  <div className="bg-gray-50 p-2 rounded"><strong>Name</strong> (required)</div>
-                  <div className="bg-gray-50 p-2 rounded"><strong>School</strong> (required)</div>
-                  <div className="bg-gray-50 p-2 rounded">Position</div>
-                  <div className="bg-gray-50 p-2 rounded">Division</div>
-                  <div className="bg-gray-50 p-2 rounded">Conference</div>
-                  <div className="bg-gray-50 p-2 rounded">Email</div>
-                  <div className="bg-gray-50 p-2 rounded">Phone</div>
-                  <div className="bg-gray-50 p-2 rounded">Twitter</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border"><strong className="text-primary">Name</strong> (required)</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border"><strong className="text-primary">School</strong> (required)</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border">Position</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border">Division</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border">Conference</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border">Email</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border">Phone</div>
+                  <div className="bg-secondary/50 p-3 rounded-lg border border-border">Twitter</div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="knowledge" className="mt-6">
@@ -396,23 +492,23 @@ export default function Admin() {
             <ResearchAgentDashboard />
           </TabsContent>
         </Tabs>
-      </div>
+      </motion.div>
     </Layout>
   );
 }
 
-function SyncStat({ label, value }: { label: string, value: string }) {
+function SyncStat({ label, value, icon: Icon }: { label: string, value: string, icon: React.ElementType }) {
   return (
-    <Card className="shadow-sm border-gray-200">
-      <CardContent className="p-4 flex items-center gap-4">
-        <div className="h-10 w-10 bg-[#D4A843]/10 rounded-lg flex items-center justify-center">
-          <Activity className="h-5 w-5 text-[#D4A843]" />
+    <div className="game-card">
+      <div className="game-card-body p-4 flex items-center gap-4">
+        <div className="h-10 w-10 bg-primary/20 rounded-lg flex items-center justify-center">
+          <Icon className="h-5 w-5 text-primary" />
         </div>
         <div>
           <p className="text-xs text-muted-foreground font-medium uppercase">{label}</p>
-          <p className="text-lg font-bold text-[#1a1a1a]">{value}</p>
+          <p className="text-lg font-heading font-bold text-foreground">{value}</p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

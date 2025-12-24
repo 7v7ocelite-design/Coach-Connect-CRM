@@ -16,7 +16,9 @@ import {
   LogIn,
   Crown,
   Heart,
-  Radio
+  Radio,
+  Trophy,
+  Gamepad2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -75,8 +77,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <div className="h-full flex flex-col">
           {/* Logo */}
           <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
-            <div className="font-heading text-2xl font-bold tracking-wider text-primary flex items-center gap-2">
-              <span className="text-foreground">CFB</span>PIPELINE
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-green-500 to-green-700 flex items-center justify-center">
+                <Trophy className="h-5 w-5 text-white" />
+              </div>
+              <div className="font-heading text-xl font-bold tracking-wider">
+                <span className="text-foreground">CFB</span>
+                <span className="text-primary">PIPELINE</span>
+              </div>
             </div>
             <Button 
               variant="ghost" 
@@ -116,7 +124,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <Avatar className="h-9 w-9 border border-border">
-                    <AvatarFallback className={hasActiveSubscription ? "bg-primary text-white" : "bg-gray-200"}>
+                    <AvatarFallback className={hasActiveSubscription ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}>
                       {getUserInitials()}
                     </AvatarFallback>
                   </Avatar>
@@ -125,8 +133,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
                       {hasActiveSubscription ? (
                         <>
-                          <Crown className="h-3 w-3 text-primary" />
-                          Premium
+                          <Crown className="h-3 w-3 text-yellow-400" />
+                          <span className="text-yellow-400">Premium</span>
                         </>
                       ) : 'Free Plan'}
                     </p>
@@ -135,7 +143,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Button 
                   variant="ghost" 
                   size="sm" 
-                  className="w-full justify-start text-muted-foreground hover:text-foreground"
+                  className="w-full justify-start text-muted-foreground hover:text-foreground hover:bg-secondary"
                   onClick={handleSignOut}
                   data-testid="button-signout"
                 >
@@ -148,7 +156,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Button 
                   variant="outline" 
                   size="sm" 
-                  className="w-full justify-start"
+                  className="w-full justify-start border-border hover:bg-secondary"
                   data-testid="button-sidebar-signin"
                 >
                   <LogIn className="h-4 w-4 mr-2" />
