@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db';
-import { chatSessions, chatMessages, portalKnowledge } from '@shared/schema';
-import { eq, desc } from 'drizzle-orm';
+import { chatSessions, chatMessages, portalKnowledge, userProfiles, opportunityMatches, schoolPositionNeeds } from '@shared/schema';
+import { eq, desc, and } from 'drizzle-orm';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -123,6 +123,70 @@ export async function getUserSessions(userId: string) {
     .orderBy(desc(chatSessions.updatedAt));
 }
 
+async function getAthleteContext(userId: string): Promise<string> {
+  const profile = await db.select().from(userProfiles)
+    .where(eq(userProfiles.userId, userId))
+    .limit(1);
+  
+  if (!profile[0]) return '';
+  
+  const athlete = profile[0];
+  
+  const matches = await db.select({
+    schoolName: opportunityMatches.schoolName,
+    division: opportunityMatches.division,
+    fitScore: opportunityMatches.fitScore,
+    matchReasons: opportunityMatches.matchReasons,
+  })
+  .from(opportunityMatches)
+  .where(eq(opportunityMatches.userId, userId))
+  .orderBy(desc(opportunityMatches.fitScore))
+  .limit(5);
+  
+  const positionNeeds = athlete.position ? await db.select({
+    schoolName: schoolPositionNeeds.schoolName,
+    needLevel: schoolPositionNeeds.needLevel,
+    reason: schoolPositionNeeds.reason,
+    division: schoolPositionNeeds.division,
+  })
+  .from(schoolPositionNeeds)
+  .where(and(
+    eq(schoolPositionNeeds.position, athlete.position),
+    eq(schoolPositionNeeds.isActive, true)
+  ))
+  .orderBy(desc(schoolPositionNeeds.confidenceScore))
+  .limit(10) : [];
+  
+  const matchesContext = matches.length > 0
+    ? matches.map(m => `- ${m.schoolName} (${m.division}): ${m.fitScore}% fit`).join('\n')
+    : 'No matches generated yet';
+  
+  const needsContext = positionNeeds.length > 0
+    ? positionNeeds.map(n => `- ${n.schoolName} (${n.division}): ${n.needLevel} need - ${n.reason}`).join('\n')
+    : 'Position needs data being updated';
+  
+  return `
+
+## CURRENT ATHLETE PROFILE (Personalize your advice)
+Name: ${athlete.firstName || ''} ${athlete.lastName || ''}
+Position: ${athlete.position || 'Not specified'}
+Current School: ${athlete.currentSchool || 'Not specified'} (${athlete.currentDivision || 'Division unknown'})
+GPA: ${athlete.gpa || 'Not specified'}
+Eligibility Years Remaining: ${athlete.eligibilityYears || 'Unknown'}
+Stats Summary: ${athlete.statsSummary || 'Not provided'}
+Film Link: ${athlete.filmLink || 'Not provided'}
+Preferred Regions: ${athlete.preferredRegions?.join(', ') || 'No preference'}
+
+## THEIR TOP MATCHED OPPORTUNITIES
+${matchesContext}
+
+## SCHOOLS ACTIVELY SEEKING THEIR POSITION (${athlete.position || 'Unknown'})
+${needsContext}
+
+When responding, reference their specific situation when relevant. Mention their matched schools by name. Be direct about their realistic options.
+`;
+}
+
 export async function sendMessage(
   sessionId: string, 
   userMessage: string,
@@ -144,11 +208,20 @@ export async function sendMessage(
     content: msg.content,
   }));
   
+  // Get personalized context if user is logged in
+  let personalizedPrompt = SYSTEM_PROMPT;
+  if (userId) {
+    const athleteContext = await getAthleteContext(userId);
+    if (athleteContext) {
+      personalizedPrompt = SYSTEM_PROMPT + athleteContext;
+    }
+  }
+  
   try {
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-20250514',
       max_tokens: 1000,
-      system: SYSTEM_PROMPT,
+      system: personalizedPrompt,
       messages,
     });
     
