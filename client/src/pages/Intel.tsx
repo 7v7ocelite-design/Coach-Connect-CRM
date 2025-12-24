@@ -122,7 +122,7 @@ export default function Intel() {
           />
         </div>
 
-        {/* Active Coaching Changes */}
+        {/* HIDDEN FOR LAUNCH: Active Roster Events - re-enable when we have real data
         <div className="space-y-4">
           <h2 className="text-2xl font-heading font-bold">Active Roster Events</h2>
           <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
@@ -148,6 +148,7 @@ export default function Intel() {
             ))}
           </div>
         </div>
+        */}
 
         {/* Live Portal News Section */}
         <section className="space-y-6">
@@ -226,6 +227,7 @@ export default function Intel() {
                 limit={10}
               />
 
+{/* HIDDEN FOR LAUNCH: FCS Portal Updates - re-enable when populated
               <TwitterFeed 
                 title="FCS PORTAL UPDATES"
                 bgColor="bg-green-600"
@@ -233,6 +235,7 @@ export default function Intel() {
                 icon={<span className="text-lg">🏟️</span>}
                 limit={10}
               />
+              */}
 
               <TwitterFeed 
                 title="D2/D3 UPDATES"
@@ -245,10 +248,11 @@ export default function Intel() {
           </div>
         </section>
 
-        {/* COACHING CAROUSEL SECTION */}
+{/* HIDDEN FOR LAUNCH: Coaching Carousel - re-enable when we have real coaching changes data
         <section className="mt-10">
           <CoachingCarousel limit={15} />
         </section>
+        */}
 
       </div>
       <ChatWidget />

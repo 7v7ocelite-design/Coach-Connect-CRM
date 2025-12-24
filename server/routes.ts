@@ -4666,21 +4666,31 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return isRelevantArticle(article.title, article.snippet);
       });
 
-      // Sort: prioritize lower divisions, then by date
-      allArticles.sort((a, b) => {
-        // Priority sort first (FCS/D2/D3 before FBS)
-        if (a.priority !== b.priority) return b.priority - a.priority;
-        // Then by date
+      // Filter to only show recent articles for freshness/credibility
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const freshArticles = allArticles.filter(article => {
+        const pubDate = new Date(article.pubDate);
+        return pubDate >= twentyFourHoursAgo;
+      });
+      
+      // If we have very few fresh articles, fall back to last 72 hours
+      const seventyTwoHoursAgo = new Date(Date.now() - 72 * 60 * 60 * 1000);
+      const articlesToUse = freshArticles.length >= 5 
+        ? freshArticles 
+        : allArticles.filter(article => new Date(article.pubDate) >= seventyTwoHoursAgo);
+
+      // Sort by date (most recent first)
+      articlesToUse.sort((a, b) => {
         return new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime();
       });
 
       const result = {
-        articles: allArticles.slice(0, 40),
+        articles: articlesToUse.slice(0, 40),
         byDivision: {
-          fbs: allArticles.filter(a => a.division === 'FBS').slice(0, 10),
-          fcs: allArticles.filter(a => a.division === 'FCS').slice(0, 15),
-          d2: allArticles.filter(a => a.division === 'D2').slice(0, 15),
-          d3: allArticles.filter(a => a.division === 'D3').slice(0, 15),
+          fbs: articlesToUse.filter(a => a.division === 'FBS').slice(0, 10),
+          fcs: articlesToUse.filter(a => a.division === 'FCS').slice(0, 15),
+          d2: articlesToUse.filter(a => a.division === 'D2').slice(0, 15),
+          d3: articlesToUse.filter(a => a.division === 'D3').slice(0, 15),
         },
         lastUpdated: new Date().toISOString(),
         totalFound: allArticles.length,
