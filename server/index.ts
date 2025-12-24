@@ -308,6 +308,12 @@ async function initStripe() {
       try {
         await initStripe();
         await seedCoachesIfEmpty();
+        
+        // Start the Intel Scheduler for background jobs (Twitter, News, AI processing)
+        const { startScheduler } = await import('./services/intel-scheduler');
+        startScheduler();
+        console.log('[startup] Intel Scheduler started (every 15 minutes)');
+        
         console.log(`[startup] Initialization complete`);
       } catch (error) {
         console.error('[startup] Initialization error:', error);

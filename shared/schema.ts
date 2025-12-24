@@ -758,3 +758,106 @@ export const insertOpportunityMatchSchema = createInsertSchema(opportunityMatche
 });
 export type InsertOpportunityMatch = z.infer<typeof insertOpportunityMatchSchema>;
 export type OpportunityMatch = typeof opportunityMatches.$inferSelect;
+
+// School Rosters - player data from SportsData.io
+export const schoolRosters = pgTable("school_rosters", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id"),
+  schoolName: text("school_name").notNull(),
+  playerName: text("player_name").notNull(),
+  position: text("position"),
+  jerseyNumber: text("jersey_number"),
+  classYear: text("class_year"), // FR, SO, JR, SR, GR
+  height: text("height"),
+  weight: text("weight"),
+  hometown: text("hometown"),
+  highSchool: text("high_school"),
+  isStarter: boolean("is_starter").default(false),
+  isInjured: boolean("is_injured").default(false),
+  injuryStatus: text("injury_status"),
+  depthChartPosition: integer("depth_chart_position"),
+  sportsDataId: text("sportsdata_id"),
+  source: text("source").default("manual"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSchoolRosterSchema = createInsertSchema(schoolRosters).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertSchoolRoster = z.infer<typeof insertSchoolRosterSchema>;
+export type SchoolRoster = typeof schoolRosters.$inferSelect;
+
+// AI Agent Sessions - tracks AI agent conversations and decisions
+export const aiAgentSessions = pgTable("ai_agent_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  agentType: text("agent_type").notNull(), // portal_advisor, admin_copilot, intel_processor
+  userId: varchar("user_id"),
+  status: text("status").default("active"), // active, completed, error
+  context: jsonb("context"),
+  summary: text("summary"),
+  actionsPerformed: integer("actions_performed").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertAIAgentSessionSchema = createInsertSchema(aiAgentSessions).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAIAgentSession = z.infer<typeof insertAIAgentSessionSchema>;
+export type AIAgentSession = typeof aiAgentSessions.$inferSelect;
+
+// Outreach Templates - email/message templates for contacting coaches
+export const outreachTemplates = pgTable("outreach_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  subject: text("subject"),
+  body: text("body").notNull(),
+  category: text("category").default("introduction"), // introduction, follow_up, thank_you
+  variables: text("variables").array(), // ['{name}', '{school}', '{position}']
+  isDefault: boolean("is_default").default(false),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOutreachTemplateSchema = createInsertSchema(outreachTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertOutreachTemplate = z.infer<typeof insertOutreachTemplateSchema>;
+export type OutreachTemplate = typeof outreachTemplates.$inferSelect;
+
+// Player Profile Stats - detailed athletic stats for matching
+export const playerProfileStats = pgTable("player_profile_stats", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  fortyYardDash: decimal("forty_yard_dash", { precision: 4, scale: 2 }),
+  verticalJump: decimal("vertical_jump", { precision: 4, scale: 1 }),
+  benchPress: integer("bench_press"),
+  shuttle: decimal("shuttle", { precision: 4, scale: 2 }),
+  broadJump: decimal("broad_jump", { precision: 5, scale: 1 }),
+  threeConeDrill: decimal("three_cone_drill", { precision: 4, scale: 2 }),
+  heightInches: integer("height_inches"),
+  weight: integer("weight"),
+  wingspan: decimal("wingspan", { precision: 4, scale: 1 }),
+  handSize: decimal("hand_size", { precision: 4, scale: 2 }),
+  verified: boolean("verified").default(false),
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: varchar("verified_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPlayerProfileStatsSchema = createInsertSchema(playerProfileStats).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertPlayerProfileStats = z.infer<typeof insertPlayerProfileStatsSchema>;
+export type PlayerProfileStats = typeof playerProfileStats.$inferSelect;
