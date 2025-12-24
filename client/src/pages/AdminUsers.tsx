@@ -46,6 +46,20 @@ type User = {
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
   isAdmin: boolean | null;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
+  profileEmail: string | null;
+  position: string | null;
+  currentSchool: string | null;
+  graduationYear: number | null;
+  height: string | null;
+  weight: number | null;
+  gpa: string | null;
+  twitterHandle: string | null;
+  filmLink: string | null;
+  hudlLink: string | null;
+  bio: string | null;
 };
 
 function formatDate(dateStr: string | null) {
@@ -121,16 +135,22 @@ export default function AdminUsers() {
   };
 
   const handleExportCSV = () => {
-    const headers = ["Name", "Email", "Status", "Signup Date"];
+    const headers = ["Name", "Email", "Phone", "Position", "School", "GPA", "Film Link", "Twitter", "Status", "Signup Date"];
     const rows = users.map(u => [
-      u.name || "",
-      u.email,
+      u.firstName || u.lastName ? `${u.firstName || ""} ${u.lastName || ""}`.trim() : (u.name || ""),
+      u.profileEmail || u.email || "",
+      u.phone || "",
+      u.position || "",
+      u.currentSchool || "",
+      u.gpa || "",
+      u.filmLink || u.hudlLink || "",
+      u.twitterHandle || "",
       u.subscriptionStatus === "active" ? "Premium" : "Free",
       formatDate(u.createdAt),
     ]);
     
     const csvContent = [headers, ...rows]
-      .map(row => row.map(cell => `"${cell}"`).join(","))
+      .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
       .join("\n");
     
     const blob = new Blob([csvContent], { type: "text/csv" });
@@ -258,9 +278,12 @@ export default function AdminUsers() {
                     <thead>
                       <tr className="text-left text-sm text-gray-500 border-b">
                         <th className="pb-3 font-medium">Name</th>
-                        <th className="pb-3 font-medium">Email</th>
+                        <th className="pb-3 font-medium">Position</th>
+                        <th className="pb-3 font-medium">School</th>
+                        <th className="pb-3 font-medium text-center">GPA</th>
+                        <th className="pb-3 font-medium text-center">Film</th>
+                        <th className="pb-3 font-medium text-center">Phone</th>
                         <th className="pb-3 font-medium">Status</th>
-                        <th className="pb-3 font-medium">Signup Date</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -271,8 +294,34 @@ export default function AdminUsers() {
                           onClick={() => setSelectedUser(user)}
                           data-testid={`row-user-${user.id}`}
                         >
-                          <td className="py-4 font-medium text-gray-900">{user.name || "—"}</td>
-                          <td className="py-4 text-gray-600">{user.email}</td>
+                          <td className="py-4 font-medium text-gray-900">
+                            {user.firstName || user.lastName 
+                              ? `${user.firstName || ""} ${user.lastName || ""}`.trim() 
+                              : (user.name || "—")}
+                          </td>
+                          <td className="py-4">
+                            {user.position ? (
+                              <Badge variant="outline" className="border-[#D4A843]/50 text-[#D4A843]">{user.position}</Badge>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-4 text-gray-600">{user.currentSchool || "—"}</td>
+                          <td className="py-4 text-center text-gray-600">{user.gpa || "—"}</td>
+                          <td className="py-4 text-center">
+                            {user.filmLink || user.hudlLink ? (
+                              <span className="text-green-600">✓</span>
+                            ) : (
+                              <span className="text-gray-300">✗</span>
+                            )}
+                          </td>
+                          <td className="py-4 text-center">
+                            {user.phone ? (
+                              <span className="text-green-600">✓</span>
+                            ) : (
+                              <span className="text-gray-300">✗</span>
+                            )}
+                          </td>
                           <td className="py-4">
                             {user.subscriptionStatus === "active" ? (
                               <Badge className="bg-[#D4A843] text-white">Premium</Badge>
@@ -282,7 +331,6 @@ export default function AdminUsers() {
                               <Badge variant="secondary">Free</Badge>
                             )}
                           </td>
-                          <td className="py-4 text-gray-500">{formatDate(user.createdAt)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -308,15 +356,27 @@ export default function AdminUsers() {
           </DialogHeader>
           
           {selectedUser && (
-            <div className="space-y-4">
+            <div className="space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="space-y-2">
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-500">Name</span>
-                  <span className="text-sm font-medium">{selectedUser.name || "—"}</span>
+                  <span className="text-sm font-medium">
+                    {selectedUser.firstName || selectedUser.lastName 
+                      ? `${selectedUser.firstName || ""} ${selectedUser.lastName || ""}`.trim() 
+                      : (selectedUser.name || "—")}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-500">Email</span>
-                  <span className="text-sm font-medium">{selectedUser.email}</span>
+                  <span className="text-sm font-medium">{selectedUser.profileEmail || selectedUser.email}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-500">Phone</span>
+                  <span className="text-sm font-medium">{selectedUser.phone || "—"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-500">Twitter</span>
+                  <span className="text-sm font-medium">{selectedUser.twitterHandle || "—"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-500">Status</span>
@@ -328,15 +388,65 @@ export default function AdminUsers() {
                     )}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-sm text-gray-500">Signup Date</span>
-                  <span className="text-sm">{formatDate(selectedUser.createdAt)}</span>
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-medium text-gray-900 mb-3">Athlete Profile</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Position</span>
+                    <span className="font-medium">{selectedUser.position || "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">School</span>
+                    <span>{selectedUser.currentSchool || "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Graduation</span>
+                    <span>{selectedUser.graduationYear || "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">GPA</span>
+                    <span>{selectedUser.gpa || "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Height</span>
+                    <span>{selectedUser.height || "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Weight</span>
+                    <span>{selectedUser.weight ? `${selectedUser.weight} lbs` : "—"}</span>
+                  </div>
+                  {(selectedUser.filmLink || selectedUser.hudlLink) && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-500">Film Link</span>
+                      <a 
+                        href={selectedUser.filmLink || selectedUser.hudlLink || ""}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#D4A843] hover:underline text-xs"
+                      >
+                        View Film →
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {selectedUser.bio && (
+                <div className="border-t pt-4">
+                  <h4 className="text-sm font-medium text-gray-900 mb-2">Bio</h4>
+                  <p className="text-sm text-gray-600">{selectedUser.bio}</p>
+                </div>
+              )}
 
               <div className="border-t pt-4">
                 <h4 className="text-sm font-medium text-gray-900 mb-3">Subscription Info</h4>
                 <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Signup Date</span>
+                    <span>{formatDate(selectedUser.createdAt)}</span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">Stripe Customer ID</span>
                     <span className="font-mono text-xs">{selectedUser.stripeCustomerId || "—"}</span>

@@ -1632,23 +1632,48 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Admin access required" });
       }
       
+      // Audit log: track admin access to user data
+      console.log(`[AUDIT] Admin user list accessed by admin session at ${new Date().toISOString()}, filters: status=${req.query.status || 'all'}, search=${req.query.search || 'none'}`);
+      
       const { status, search } = req.query;
       const users = await storage.getAllUsers({
         status: status as string | undefined,
         search: search as string | undefined,
       });
       
-      const safeUsers = users.map(u => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        createdAt: u.createdAt,
-        subscriptionStatus: u.subscriptionStatus,
-        subscriptionCurrentPeriodEnd: u.subscriptionCurrentPeriodEnd,
-        stripeCustomerId: u.stripeCustomerId,
-        stripeSubscriptionId: u.stripeSubscriptionId,
-        isAdmin: u.isAdmin,
-      }));
+      // Get all user profiles to join with users
+      const allProfiles = await db.select().from(userProfiles);
+      const profileMap = new Map(allProfiles.map(p => [p.userId, p]));
+      
+      const safeUsers = users.map(u => {
+        const profile = profileMap.get(u.id);
+        return {
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          createdAt: u.createdAt,
+          subscriptionStatus: u.subscriptionStatus,
+          subscriptionCurrentPeriodEnd: u.subscriptionCurrentPeriodEnd,
+          stripeCustomerId: u.stripeCustomerId,
+          stripeSubscriptionId: u.stripeSubscriptionId,
+          isAdmin: u.isAdmin,
+          // Profile fields
+          firstName: profile?.firstName || null,
+          lastName: profile?.lastName || null,
+          phone: profile?.phone || null,
+          profileEmail: profile?.email || null,
+          position: profile?.position || null,
+          currentSchool: profile?.currentSchool || null,
+          graduationYear: profile?.graduationYear || null,
+          height: profile?.height || null,
+          weight: profile?.weight || null,
+          gpa: profile?.gpa || null,
+          twitterHandle: profile?.twitterHandle || null,
+          filmLink: profile?.filmLink || null,
+          hudlLink: profile?.hudlLink || null,
+          bio: profile?.bio || null,
+        };
+      });
       
       res.json(safeUsers);
     } catch (error) {
@@ -3729,6 +3754,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const { 
         firstName,
         lastName,
+        phone,
+        email,
         position, 
         currentSchool, 
         graduationYear,
@@ -3747,8 +3774,44 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         preferredStates,
         bio,
         twitterHandle,
-        hudlLink
+        filmLink
       } = req.body;
+
+      // Validation helpers
+      const sanitizeString = (val: any, maxLength: number = 500): string | null => {
+        if (!val || typeof val !== 'string') return null;
+        return val.slice(0, maxLength).replace(/<[^>]*>/g, '').trim() || null;
+      };
+
+      const validatePhone = (val: any): string | null => {
+        if (!val || typeof val !== 'string') return null;
+        const cleaned = val.replace(/[^\d\s()+-]/g, '').slice(0, 20);
+        return cleaned || null;
+      };
+
+      const validateEmail = (val: any): string | null => {
+        if (!val || typeof val !== 'string') return null;
+        const trimmed = val.slice(0, 254).trim().toLowerCase();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return emailRegex.test(trimmed) ? trimmed : null;
+      };
+
+      const validateUrl = (val: any): string | null => {
+        if (!val || typeof val !== 'string') return null;
+        const trimmed = val.slice(0, 500).trim();
+        try {
+          const url = new URL(trimmed);
+          const allowedHosts = ['hudl.com', 'www.hudl.com', 'youtube.com', 'www.youtube.com', 'youtu.be', 'vimeo.com', 'www.vimeo.com', 'drive.google.com', 'docs.google.com'];
+          if (url.protocol === 'https:' || url.protocol === 'http:') {
+            if (allowedHosts.some(host => url.hostname === host || url.hostname.endsWith('.' + host))) {
+              return trimmed;
+            }
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      };
 
       // Upsert the profile
       const [existing] = await db.select()
@@ -3764,27 +3827,29 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       };
 
       const profileData = {
-        firstName: firstName || null,
-        lastName: lastName || null,
-        position: position || null,
-        currentSchool: currentSchool || null,
+        firstName: sanitizeString(firstName, 100),
+        lastName: sanitizeString(lastName, 100),
+        phone: validatePhone(phone),
+        email: validateEmail(email),
+        position: sanitizeString(position, 50),
+        currentSchool: sanitizeString(currentSchool, 200),
         graduationYear: safeInt(graduationYear),
-        height: height || null,
+        height: sanitizeString(height, 20),
         weight: safeInt(weight),
-        gpa: gpa || null,
-        eligibility: eligibility || null,
+        gpa: sanitizeString(gpa, 10),
+        eligibility: sanitizeString(eligibility, 50),
         yearsPlayed: safeInt(yearsPlayed),
         hasRedshirt: hasRedshirt === true,
         transferCount: safeInt(transferCount) ?? 0,
         snapCount2024: safeInt(snapCount2024),
         snapCountTotal: safeInt(snapCountTotal),
-        snapCountSource: snapCountSource || null,
+        snapCountSource: sanitizeString(snapCountSource, 100),
         preferredDivisions: Array.isArray(preferredDivisions) ? JSON.stringify(preferredDivisions) : null,
         preferredConferences: Array.isArray(preferredConferences) ? JSON.stringify(preferredConferences) : null,
         preferredStates: Array.isArray(preferredStates) ? JSON.stringify(preferredStates) : null,
-        bio: bio || null,
-        twitterHandle: twitterHandle || null,
-        hudlLink: hudlLink || null,
+        bio: sanitizeString(bio, 2000),
+        twitterHandle: sanitizeString(twitterHandle, 50),
+        filmLink: validateUrl(filmLink),
         updatedAt: new Date(),
       };
 

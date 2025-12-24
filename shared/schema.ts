@@ -513,6 +513,8 @@ export const userProfiles = pgTable("user_profiles", {
   userId: varchar("user_id").notNull().unique(),
   firstName: text("first_name"),
   lastName: text("last_name"),
+  phone: text("phone"),
+  email: text("email"),
   position: text("position"),
   currentSchool: text("current_school"),
   currentDivision: text("current_division"),

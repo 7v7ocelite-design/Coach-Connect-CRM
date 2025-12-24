@@ -1,0 +1,127 @@
+Please fix these issues on the Player Profile page before launch:
+1. ADD CONTACT FIELDS (Critical for coaches to reach athletes)
+Add these fields to Basic Information section:
+
+Phone Number (text input, format: (555) 555-5555)
+Email (text input, pre-fill from auth if available)
+Twitter/X Handle (text input, placeholder: @username)
+
+2. FIX YEAR LABEL
+
+Change "YOUR 2024 SEASON SNAP COUNT" → "YOUR 2025 SEASON SNAP COUNT"
+Change "2024 Snap Count" → "2025 Snap Count"
+
+3. FIX FILM LINK SECTION
+
+Rename "Hudl Profile Link" → "Film Link"
+Change placeholder to: "Paste your Hudl, YouTube, or Google Drive link"
+Make it accept ANY video URL (not just Hudl)
+Store in database as film_link
+
+4. ADD ADMIN USER TAB
+Create new admin page: /admin/users that shows:
+
+Table of all users with columns:
+
+Name | Email | Phone | Position | School | GPA | Film Link | Created Date
+
+
+Click row to see full profile
+Export to CSV button
+Search/filter by position, school
+
+This lets admin assist users and verify profiles."
+
+
+📊 DATABASE FIELDS NEEDED
+FieldTypeAdd TophoneVARCHARuser_profilesemailVARCHARuser_profiles (may exist from auth)twitter_handleVARCHARuser_profilesfilm_linkTEXTuser_profiles (rename from hudl_link if exists)
+
+🎨 UPDATED PROFILE LAYOUT
+┌─────────────────────────────────────────────────────────────┐
+│  👤 PLAYER PROFILE                                          │
+│  Complete your profile to help coaches find you             │
+├─────────────────────────────────────────────────────────────┤
+│  BASIC INFORMATION                                          │
+│  ┌─────────────────┐  ┌─────────────────┐                  │
+│  │ First Name      │  │ Last Name       │                  │
+│  └─────────────────┘  └─────────────────┘                  │
+│  ┌─────────────────┐  ┌─────────────────┐                  │
+│  │ Current School  │  │ Graduation Year │                  │
+│  └─────────────────┘  └─────────────────┘                  │
+│  ┌─────────────────┐  ┌─────────────────┐                  │
+│  │ Position ▼      │  │ GPA             │                  │
+│  └─────────────────┘  └─────────────────┘                  │
+│  ┌─────────────────┐  ┌─────────────────┐                  │
+│  │ Height          │  │ Weight (lbs)    │                  │
+│  └─────────────────┘  └─────────────────┘                  │
+├─────────────────────────────────────────────────────────────┤
+│  📞 CONTACT INFORMATION  ← NEW SECTION                      │
+│  ┌─────────────────┐  ┌─────────────────┐                  │
+│  │ Phone Number    │  │ Email           │                  │
+│  │ (555) 555-5555  │  │ athlete@email   │                  │
+│  └─────────────────┘  └─────────────────┘                  │
+│  ┌─────────────────────────────────────────┐               │
+│  │ Twitter/X Handle                        │               │
+│  │ @username                               │               │
+│  └─────────────────────────────────────────┘               │
+├─────────────────────────────────────────────────────────────┤
+│  🎬 PLAYING EXPERIENCE                                      │
+│  ┌─────────────────┐  ┌─────────────────┐  ☐ Used Redshirt │
+│  │ Years Played ▼  │  │ Transfer Count▼ │                  │
+│  └─────────────────┘  └─────────────────┘                  │
+│                                                             │
+│  YOUR 2025 SEASON SNAP COUNT  ← FIXED YEAR                 │
+│  ┌─────────────────┐  ┌─────────────────┐                  │
+│  │ 2025 Snap Count │  │ Career Total    │                  │
+│  └─────────────────┘  └─────────────────┘                  │
+│  ┌─────────────────────────────────────────┐               │
+│  │ Source of Snap Count                    │               │
+│  └─────────────────────────────────────────┘               │
+├─────────────────────────────────────────────────────────────┤
+│  🎥 FILM LINK  ← RENAMED FROM HUDL                         │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ Paste your Hudl, YouTube, or Google Drive link      │   │
+│  │ https://www.hudl.com/profile/...                    │   │
+│  └─────────────────────────────────────────────────────┘   │
+│  Accepted: Hudl, YouTube, Vimeo, Google Drive              │
+└─────────────────────────────────────────────────────────────┘
+
+👨‍💼 ADMIN USERS TAB
+┌─────────────────────────────────────────────────────────────┐
+│  ADMIN > USERS                          [Export CSV] [🔍]  │
+├─────────────────────────────────────────────────────────────┤
+│  Filter: [All Positions ▼] [All Schools ▼] [Search...]     │
+├─────────────────────────────────────────────────────────────┤
+│  Name         │ Position │ School    │ GPA │ Film │ Phone  │
+│  ─────────────┼──────────┼───────────┼─────┼──────┼─────── │
+│  John Smith   │ WR       │ Memphis   │ 3.2 │ ✅   │ ✅     │
+│  Mike Jones   │ CB       │ UCF       │ 2.8 │ ❌   │ ✅     │
+│  Chris Davis  │ QB       │ Liberty   │ 3.5 │ ✅   │ ❌     │
+│  ...                                                        │
+├─────────────────────────────────────────────────────────────┤
+│  Showing 1-25 of 150 users              [< Prev] [Next >]  │
+└─────────────────────────────────────────────────────────────┘
+
+✅ PRIORITY ORDER
+FixPriorityWhyAdd Contact Fields🔴 HIGHCoaches need to reach athletesFix 2024 → 2025🔴 HIGHLooks outdated/brokenRename Hudl → Film Link🟡 MEDIUMMore flexibleAdmin Users Tab🟡 MEDIUMHelps you assist users
+
+💬 COPY/PASTE FOR REPLIT
+PLAYER PROFILE FIXES:
+
+1. ADD to Basic Information section:
+   - Phone Number (text input)
+   - Email (text input)  
+   - Twitter/X Handle (text input, placeholder: @username)
+
+2. CHANGE "2024 Season Snap Count" → "2025 Season Snap Count"
+   - Also change "2024 Snap Count" → "2025 Snap Count"
+
+3. CHANGE "Hudl Profile Link" → "Film Link"
+   - Placeholder: "Paste your Hudl, YouTube, or Google Drive link"
+   - Accept any URL
+
+4. CREATE Admin Users page (/admin/users):
+   - Table showing all user profiles
+   - Columns: Name, Email, Phone, Position, School, GPA, Film Link
+   - Search/filter functionality
+   - Export to CSV

@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { User, Save, Info, Activity, Target, Link as LinkIcon, Twitter } from "lucide-react";
+import { User, Save, Info, Activity, Target, Link as LinkIcon, Twitter, Phone, Mail, Video } from "lucide-react";
 
 const POSITIONS = [
   "Quarterback", "Running Back", "Wide Receiver", "Tight End",
@@ -32,6 +32,8 @@ export default function PlayerProfile() {
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
+    phone: "",
+    email: "",
     position: "",
     currentSchool: "",
     graduationYear: "",
@@ -48,7 +50,7 @@ export default function PlayerProfile() {
     preferredDivisions: [] as string[],
     bio: "",
     twitterHandle: "",
-    hudlLink: "",
+    filmLink: "",
   });
 
   useEffect(() => {
@@ -57,6 +59,8 @@ export default function PlayerProfile() {
       setFormData({
         firstName: p.firstName || "",
         lastName: p.lastName || "",
+        phone: p.phone || "",
+        email: p.email || "",
         position: p.position || "",
         currentSchool: p.currentSchool || "",
         graduationYear: p.graduationYear?.toString() || "",
@@ -73,7 +77,7 @@ export default function PlayerProfile() {
         preferredDivisions: p.preferredDivisions ? JSON.parse(p.preferredDivisions) : [],
         bio: p.bio || "",
         twitterHandle: p.twitterHandle || "",
-        hudlLink: p.hudlLink || "",
+        filmLink: p.filmLink || p.hudlLink || "",
       });
     }
   }, [profileData]);
@@ -243,6 +247,58 @@ export default function PlayerProfile() {
           <Card className="bg-gray-800 border-gray-600">
             <CardHeader>
               <CardTitle className="text-white flex items-center gap-2">
+                <Phone className="h-5 w-5 text-[#D4A843]" />
+                Contact Information
+              </CardTitle>
+              <CardDescription className="text-gray-400">
+                How coaches can reach you directly
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 gap-4">
+              <div>
+                <Label className="text-gray-300 flex items-center gap-2">
+                  <Phone className="h-4 w-4" /> Phone Number
+                </Label>
+                <Input
+                  type="tel"
+                  value={formData.phone}
+                  onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                  className="bg-gray-700 border-gray-600 text-white"
+                  placeholder="(555) 555-5555"
+                  data-testid="input-phone"
+                />
+              </div>
+              <div>
+                <Label className="text-gray-300 flex items-center gap-2">
+                  <Mail className="h-4 w-4" /> Email
+                </Label>
+                <Input
+                  type="email"
+                  value={formData.email}
+                  onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                  className="bg-gray-700 border-gray-600 text-white"
+                  placeholder="you@email.com"
+                  data-testid="input-email"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <Label className="text-gray-300 flex items-center gap-2">
+                  <Twitter className="h-4 w-4" /> Twitter/X Handle
+                </Label>
+                <Input
+                  value={formData.twitterHandle}
+                  onChange={e => setFormData(prev => ({ ...prev, twitterHandle: e.target.value }))}
+                  className="bg-gray-700 border-gray-600 text-white"
+                  placeholder="@username"
+                  data-testid="input-twitter"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gray-800 border-gray-600">
+            <CardHeader>
+              <CardTitle className="text-white flex items-center gap-2">
                 <Activity className="h-5 w-5 text-[#D4A843]" />
                 Playing Experience
               </CardTitle>
@@ -295,11 +351,11 @@ export default function PlayerProfile() {
               <div className="mt-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
                 <h4 className="font-bold text-blue-400 mb-3 flex items-center gap-2">
                   <Info className="h-4 w-4" />
-                  Your 2024 Season Snap Count
+                  Your 2025 Season Snap Count
                 </h4>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-gray-300">2024 Snap Count</Label>
+                    <Label className="text-gray-300">2025 Snap Count</Label>
                     <Input
                       type="number"
                       value={formData.snapCount2024}
@@ -379,34 +435,24 @@ export default function PlayerProfile() {
           <Card className="bg-gray-800 border-gray-600">
             <CardHeader>
               <CardTitle className="text-white flex items-center gap-2">
-                <LinkIcon className="h-5 w-5 text-[#D4A843]" />
-                Links & Social
+                <Video className="h-5 w-5 text-[#D4A843]" />
+                Film Link
               </CardTitle>
+              <CardDescription className="text-gray-400">
+                Share your game film so coaches can evaluate your skills
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-gray-300 flex items-center gap-2">
-                    <Twitter className="h-4 w-4" /> Twitter Handle
-                  </Label>
-                  <Input
-                    value={formData.twitterHandle}
-                    onChange={e => setFormData(prev => ({ ...prev, twitterHandle: e.target.value }))}
-                    className="bg-gray-700 border-gray-600 text-white"
-                    placeholder="@yourhandle"
-                    data-testid="input-twitter"
-                  />
-                </div>
-                <div>
-                  <Label className="text-gray-300">Hudl Profile Link</Label>
-                  <Input
-                    value={formData.hudlLink}
-                    onChange={e => setFormData(prev => ({ ...prev, hudlLink: e.target.value }))}
-                    className="bg-gray-700 border-gray-600 text-white"
-                    placeholder="https://www.hudl.com/profile/..."
-                    data-testid="input-hudl"
-                  />
-                </div>
+              <div>
+                <Label className="text-gray-300">Film Link</Label>
+                <Input
+                  value={formData.filmLink}
+                  onChange={e => setFormData(prev => ({ ...prev, filmLink: e.target.value }))}
+                  className="bg-gray-700 border-gray-600 text-white"
+                  placeholder="Paste your Hudl, YouTube, or Google Drive link"
+                  data-testid="input-film-link"
+                />
+                <p className="text-xs text-gray-500 mt-1">Accepted: Hudl, YouTube, Vimeo, Google Drive</p>
               </div>
               <div>
                 <Label className="text-gray-300">Bio / About You</Label>
