@@ -2720,6 +2720,54 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ===== PORTAL ADVISOR CHATBOT =====
+
+  app.post('/api/ai/advisor', async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: 'Please log in to use the Portal Advisor' });
+      }
+      
+      const { message, conversationHistory = [] } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: 'Message is required' });
+      }
+      
+      const { getAdvisorResponse } = await import('./lib/portal-advisor');
+      const result = await getAdvisorResponse(session.userId, message, conversationHistory);
+      
+      res.json(result);
+    } catch (error: any) {
+      console.error('[Portal Advisor] Error:', error);
+      res.status(500).json({ error: 'Failed to get advisor response' });
+    }
+  });
+
+  app.get('/api/ai/advisor/suggested-questions', async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.json({ 
+          questions: [
+            "How do I create a strong transfer portal profile?",
+            "What do coaches look for in portal players?",
+            "When should I enter the transfer portal?",
+            "How does the one-time transfer exception work?",
+          ]
+        });
+      }
+      
+      const { getSuggestedQuestions } = await import('./lib/portal-advisor');
+      const questions = await getSuggestedQuestions(session.userId);
+      
+      res.json({ questions });
+    } catch (error: any) {
+      console.error('[Portal Advisor] Suggested questions error:', error);
+      res.status(500).json({ error: 'Failed to get suggested questions' });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {
