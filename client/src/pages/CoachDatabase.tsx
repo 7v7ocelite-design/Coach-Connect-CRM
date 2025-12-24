@@ -650,6 +650,65 @@ function normalizeDivision(division: string | null): string {
   return upper || '';
 }
 
+// News Feed Section Component
+function NewsFeedSection({ coachName, schoolName }: { coachName: string; schoolName: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['coach-news', coachName, schoolName],
+    queryFn: async () => {
+      const res = await fetch(`/api/coaches/news?coach=${encodeURIComponent(coachName)}&school=${encodeURIComponent(schoolName)}`);
+      return res.json();
+    },
+    staleTime: 6 * 60 * 60 * 1000, // 6 hours
+  });
+
+  const news = data?.news || [];
+
+  if (isLoading) {
+    return (
+      <div className="mt-3 pt-3 border-t border-gray-100">
+        <p className="text-xs text-muted-foreground mb-2">Recent News</p>
+        <div className="flex items-center justify-center py-4">
+          <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
+  if (news.length === 0) {
+    return (
+      <div className="mt-3 pt-3 border-t border-gray-100">
+        <p className="text-xs text-muted-foreground mb-2">Recent News</p>
+        <p className="text-sm text-gray-400 italic">No recent news found</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t border-gray-100">
+      <p className="text-xs text-muted-foreground mb-2">Recent News</p>
+      <div className="space-y-2">
+        {news.slice(0, 3).map((item: any, idx: number) => (
+          <a
+            key={idx}
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors"
+            onClick={e => e.stopPropagation()}
+          >
+            <p className="text-sm font-medium text-gray-800 line-clamp-2">{item.title}</p>
+            <p className="text-xs text-gray-500 mt-1 line-clamp-2">{item.snippet}</p>
+            <div className="flex items-center justify-between mt-2 text-xs text-gray-400">
+              <span className="text-primary font-medium">{item.source}</span>
+              <ExternalLink className="h-3 w-3" />
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Twitter Feed Section Component
 function TwitterFeedSection({ handle }: { handle: string }) {
   const cleanHandle = handle.replace('@', '');
@@ -1056,6 +1115,12 @@ function CoachCard({
                   {(coach.socialMedia || coach.twitter) && (
                     <TwitterFeedSection handle={coach.socialMedia || coach.twitter} />
                   )}
+
+                  {/* News Feed Section */}
+                  <NewsFeedSection 
+                    coachName={`${coach.firstName} ${coach.lastName}`}
+                    schoolName={cleanSchoolName(coach.schoolName) || 'Unknown'}
+                  />
                   
                   {/* School Links Section */}
                   {(coach.schoolWebsite || coach.schoolTwitter) && (
