@@ -34,6 +34,7 @@ import { motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ChatWidget from "@/components/ChatWidget";
 import FeaturedGMs from "@/components/FeaturedGMs";
+import ResearchInsightsPanel from "@/components/ResearchInsightsPanel";
 import {
   Dialog,
   DialogContent,
@@ -554,7 +555,10 @@ export default function Dashboard() {
           )}
         </div>
 
-        <FeaturedGMs />
+        <div className="grid lg:grid-cols-2 gap-6">
+          <FeaturedGMs />
+          <ResearchInsightsPanel />
+        </div>
 
         <div className="grid lg:grid-cols-2 gap-6">
           <div className="game-card">
