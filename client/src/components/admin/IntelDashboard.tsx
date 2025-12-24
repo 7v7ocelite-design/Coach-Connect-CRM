@@ -187,6 +187,48 @@ export default function IntelDashboard() {
     },
   });
 
+  const aiNewsIngestMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/news/ai/ingest', { 
+        method: 'POST', 
+        credentials: 'include' 
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ 
+        title: 'AI News Ingestion Complete', 
+        description: `Processed ${data.tweetsProcessed || 0} tweets, ${data.articlesProcessed || 0} articles. Saved ${data.newsSaved || 0} new items.` 
+      });
+      queryClient.invalidateQueries({ queryKey: ['intel-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['news-ai'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to run AI news ingestion', variant: 'destructive' });
+    },
+  });
+
+  const fcsNewsIngestMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/news/ai/ingest-fcs', { 
+        method: 'POST', 
+        credentials: 'include' 
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ 
+        title: 'FCS News Ingestion Complete', 
+        description: `Processed ${data.articlesProcessed || 0} articles. Saved ${data.newsSaved || 0} new FCS items.` 
+      });
+      queryClient.invalidateQueries({ queryKey: ['intel-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['news-ai'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to run FCS news ingestion', variant: 'destructive' });
+    },
+  });
+
   const processAiMutation = useMutation({
     mutationFn: async () => {
       const res = await fetch('/api/intel/process', { 
@@ -404,6 +446,33 @@ export default function IntelDashboard() {
               <Brain className="mr-2 h-4 w-4" />
             )}
             Process with AI
+          </Button>
+          <Button 
+            onClick={() => aiNewsIngestMutation.mutate()}
+            disabled={aiNewsIngestMutation.isPending}
+            className="bg-green-600 hover:bg-green-700"
+            data-testid="btn-ai-news-ingest"
+          >
+            {aiNewsIngestMutation.isPending ? (
+              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Zap className="mr-2 h-4 w-4" />
+            )}
+            AI News Ingest
+          </Button>
+          <Button 
+            onClick={() => fcsNewsIngestMutation.mutate()}
+            disabled={fcsNewsIngestMutation.isPending}
+            variant="outline"
+            className="border-green-600 text-green-600 hover:bg-green-600/10"
+            data-testid="btn-fcs-ingest"
+          >
+            {fcsNewsIngestMutation.isPending ? (
+              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <School className="mr-2 h-4 w-4" />
+            )}
+            FCS News
           </Button>
         </div>
       </div>

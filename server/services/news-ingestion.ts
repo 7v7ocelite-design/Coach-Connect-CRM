@@ -10,10 +10,13 @@ const newsCache = new NodeCache({ stdTTL: 300 }); // 5 min cache
 // Twitter accounts to monitor for portal news
 const TWITTER_ACCOUNTS = [
   { username: "PeteThamel", name: "Pete Thamel", division: "FBS" },
-  { username: "Matt_& Hayes", name: "Matt Hayes", division: "FBS" },
+  { username: "MattHayesCFB", name: "Matt Hayes", division: "FBS" },
   { username: "BruceFeldmanCFB", name: "Bruce Feldman", division: "FBS" },
   { username: "RossDellenger", name: "Ross Dellenger", division: "FBS" },
   { username: "NicoleAuerbach", name: "Nicole Auerbach", division: "FBS" },
+  { username: "On3Transfers", name: "On3 Portal", division: "FBS" },
+  { username: "RivalsPortal", name: "Rivals Portal", division: "FBS" },
+  { username: "FCS_Football", name: "FCS Football", division: "FCS" },
 ];
 
 // Google search queries for different divisions
