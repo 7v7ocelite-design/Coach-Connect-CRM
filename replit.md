@@ -58,6 +58,20 @@ The Knowledge Base provides AI-powered research document management:
 - **Admin Routes**: All /api/knowledge/* routes require admin authentication
 - **Public AI Access**: /api/ai/ask, /api/ai/portal-advice, /api/ai/school-fit are public
 
+### Opportunity Matching System
+AI-powered matching connects athletes with schools that need their position:
+- **School Position Needs**: Tracks which positions each school needs to fill (from admin imports or manual entry)
+- **Athlete Profiles**: Extended user profiles with athletic stats (40 time, vertical, bench, shuttle, height, eligibility years, film link)
+- **5-Component Fit Score**: 
+  - 35% Position Need Match (critical/high/medium urgency)
+  - 25% Level Fit (FBS/FCS/D2/D3/NAIA alignment)
+  - 15% Academic Fit (GPA vs min requirements)
+  - 15% Geographic Preference (state/region matching)
+  - 10% Athletic Stats (compared to preferred requirements)
+- **Match Management**: Athletes can mark matches as viewed/contacted/dismissed
+- **Security**: Ownership verification on all match updates to prevent unauthorized access
+- **Routes**: GET /api/my-matches, PATCH /api/my-matches/:id, POST /api/my-matches/generate
+
 ### Project Structure
 ```
 ├── client/src/          # React frontend
