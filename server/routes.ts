@@ -1722,6 +1722,137 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ===== KNOWLEDGE BASE ROUTES (Admin protected) =====
+  const { knowledgeBase } = await import('./services/knowledge-base');
+  const { aiAssistant } = await import('./services/ai-assistant');
+
+  app.get('/api/knowledge/documents', requireAdmin, async (req, res) => {
+    try {
+      const documents = await knowledgeBase.listDocuments();
+      res.json({ success: true, documents });
+    } catch (error: any) {
+      console.error('[Knowledge] List error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/knowledge/stats', requireAdmin, async (req, res) => {
+    try {
+      const stats = await knowledgeBase.getStats();
+      res.json({ success: true, stats });
+    } catch (error: any) {
+      console.error('[Knowledge] Stats error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/knowledge/documents/:id', requireAdmin, async (req, res) => {
+    try {
+      const doc = await knowledgeBase.getDocument(req.params.id);
+      if (!doc) {
+        return res.status(404).json({ error: 'Document not found' });
+      }
+      res.json({ success: true, document: doc });
+    } catch (error: any) {
+      console.error('[Knowledge] Get document error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/knowledge/documents', requireAdmin, async (req, res) => {
+    try {
+      const { title, content, type, uploadedBy } = req.body;
+      if (!title || !content) {
+        return res.status(400).json({ error: 'Title and content are required' });
+      }
+      const result = await knowledgeBase.addDocument({ title, content, type, uploadedBy });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('[Knowledge] Add document error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/knowledge/documents/:id', requireAdmin, async (req, res) => {
+    try {
+      const { title, content, docType } = req.body;
+      const doc = await knowledgeBase.updateDocument(req.params.id, { title, content, docType });
+      if (!doc) {
+        return res.status(404).json({ error: 'Document not found' });
+      }
+      res.json({ success: true, document: doc });
+    } catch (error: any) {
+      console.error('[Knowledge] Update document error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/knowledge/documents/:id', requireAdmin, async (req, res) => {
+    try {
+      const deleted = await knowledgeBase.deleteDocument(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Document not found' });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('[Knowledge] Delete document error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/ai/ask', async (req, res) => {
+    try {
+      const { question, position, division } = req.body;
+      if (!question) {
+        return res.status(400).json({ error: 'Question is required' });
+      }
+      const result = await aiAssistant.answerQuestion(question, {
+        playerPosition: position,
+        userDivision: division,
+      });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('[AI] Ask error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/ai/portal-advice', async (req, res) => {
+    try {
+      const { currentSchool, currentDivision, position, yearsRemaining, goals } = req.body;
+      const result = await aiAssistant.getPortalAdvice({
+        currentSchool,
+        currentDivision,
+        position,
+        yearsRemaining,
+        goals,
+      });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('[AI] Portal advice error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/ai/school-fit', async (req, res) => {
+    try {
+      const { playerPosition, playerDivision, targetSchool, targetDivision } = req.body;
+      if (!playerPosition || !playerDivision || !targetSchool) {
+        return res.status(400).json({ error: 'playerPosition, playerDivision, and targetSchool are required' });
+      }
+      const result = await aiAssistant.analyzeSchoolFit({
+        playerPosition,
+        playerDivision,
+        targetSchool,
+        targetDivision,
+      });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('[AI] School fit error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {

@@ -19,12 +19,14 @@ import {
   Activity,
   LogOut,
   ArrowRightLeft,
-  Brain
+  Brain,
+  Book
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
 import CoachImporter from "@/components/admin/CoachImporter";
 import ResearchAgentDashboard from "@/components/admin/ResearchAgentDashboard";
+import KnowledgeBaseAdmin from "@/components/admin/KnowledgeBaseAdmin";
 import GMDiscoveryDashboard from "@/components/GMDiscoveryDashboard";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
@@ -179,7 +181,7 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-7 h-12 bg-gray-100 p-1">
+          <TabsList className="grid w-full grid-cols-8 h-12 bg-gray-100 p-1">
             <TabsTrigger value="sync" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <RefreshCw className="mr-1 h-4 w-4" /> Sync
             </TabsTrigger>
@@ -197,6 +199,9 @@ export default function Admin() {
             </TabsTrigger>
             <TabsTrigger value="upload" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <Database className="mr-1 h-4 w-4" /> Data
+            </TabsTrigger>
+            <TabsTrigger value="knowledge" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
+              <Book className="mr-1 h-4 w-4" /> Knowledge
             </TabsTrigger>
             <TabsTrigger value="ai" className="data-[state=active]:bg-white data-[state=active]:text-[#D4A843] data-[state=active]:shadow-sm text-xs">
               <Bot className="mr-1 h-4 w-4" /> AI Agent
@@ -381,6 +386,10 @@ export default function Admin() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="knowledge" className="mt-6">
+            <KnowledgeBaseAdmin />
           </TabsContent>
 
           <TabsContent value="ai" className="mt-6">
