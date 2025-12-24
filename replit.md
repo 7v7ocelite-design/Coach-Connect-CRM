@@ -47,6 +47,17 @@ The GM Discovery System identifies and tracks General Managers and Directors of 
 - **Featured GMs**: Priority 1 GMs are shown on the dashboard
 - **Admin Dashboard**: Review and approve pending discoveries in the GMs tab
 
+### Knowledge Base System
+The Knowledge Base provides AI-powered research document management:
+- **Document Storage**: Admins upload research documents (articles, reports, guides)
+- **AI Topic Extraction**: Claude AI automatically extracts 5-10 key topics from each document
+- **Intelligent Context Retrieval**: AI queries find up to 3 most relevant documents (8000 char limit)
+- **Research-Backed Answers**: AI responses include confidence scores (0.85 with context, 0.65 without)
+- **Source Citations**: Answers reference which documents were used
+- **Usage Tracking**: Documents track timesReferenced and lastReferencedAt
+- **Admin Routes**: All /api/knowledge/* routes require admin authentication
+- **Public AI Access**: /api/ai/ask, /api/ai/portal-advice, /api/ai/school-fit are public
+
 ### Project Structure
 ```
 ├── client/src/          # React frontend
