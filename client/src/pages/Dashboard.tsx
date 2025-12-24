@@ -321,7 +321,12 @@ export default function Dashboard() {
             </div>
             
             <Button 
-              onClick={handleSaveProfile} 
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleSaveProfile();
+              }} 
               className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
               disabled={!position || saveProfileMutation.isPending}
               data-testid="button-save-profile"
