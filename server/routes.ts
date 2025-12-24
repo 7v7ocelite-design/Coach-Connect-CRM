@@ -3160,7 +3160,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         .where(eq(userProfiles.userId, userId))
         .limit(1);
 
-      res.json({ profile: profile || null });
+      if (!profile) {
+        return res.json({ profile: null });
+      }
+
+      // Return profile as-is - the frontend handles JSON parsing
+      res.json({ profile });
     } catch (error) {
       console.error("Error fetching user profile:", error);
       res.status(500).json({ error: "Failed to fetch profile" });
@@ -3204,28 +3209,35 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         .where(eq(userProfiles.userId, userId))
         .limit(1);
 
+      // Helper to safely parse integers, returning null for invalid values
+      const safeInt = (val: any): number | null => {
+        if (val === null || val === undefined || val === '') return null;
+        const parsed = parseInt(String(val), 10);
+        return isNaN(parsed) ? null : parsed;
+      };
+
       const profileData = {
-        firstName,
-        lastName,
-        position,
-        currentSchool,
-        graduationYear: graduationYear ? parseInt(graduationYear) : null,
-        height,
-        weight: weight ? parseInt(weight) : null,
+        firstName: firstName || null,
+        lastName: lastName || null,
+        position: position || null,
+        currentSchool: currentSchool || null,
+        graduationYear: safeInt(graduationYear),
+        height: height || null,
+        weight: safeInt(weight),
         gpa: gpa || null,
-        eligibility,
-        yearsPlayed: yearsPlayed ? parseInt(yearsPlayed) : null,
-        hasRedshirt: hasRedshirt || false,
-        transferCount: transferCount ? parseInt(transferCount) : 0,
-        snapCount2024: snapCount2024 ? parseInt(snapCount2024) : null,
-        snapCountTotal: snapCountTotal ? parseInt(snapCountTotal) : null,
-        snapCountSource,
-        preferredDivisions: preferredDivisions ? JSON.stringify(preferredDivisions) : null,
-        preferredConferences: preferredConferences ? JSON.stringify(preferredConferences) : null,
-        preferredStates: preferredStates ? JSON.stringify(preferredStates) : null,
-        bio,
-        twitterHandle,
-        hudlLink,
+        eligibility: eligibility || null,
+        yearsPlayed: safeInt(yearsPlayed),
+        hasRedshirt: hasRedshirt === true,
+        transferCount: safeInt(transferCount) ?? 0,
+        snapCount2024: safeInt(snapCount2024),
+        snapCountTotal: safeInt(snapCountTotal),
+        snapCountSource: snapCountSource || null,
+        preferredDivisions: Array.isArray(preferredDivisions) ? JSON.stringify(preferredDivisions) : null,
+        preferredConferences: Array.isArray(preferredConferences) ? JSON.stringify(preferredConferences) : null,
+        preferredStates: Array.isArray(preferredStates) ? JSON.stringify(preferredStates) : null,
+        bio: bio || null,
+        twitterHandle: twitterHandle || null,
+        hudlLink: hudlLink || null,
         updatedAt: new Date(),
       };
 
