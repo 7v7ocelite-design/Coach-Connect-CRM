@@ -154,6 +154,10 @@ export default function CoachDatabase() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
+      toast({
+        title: "Coach saved",
+        description: "Added to your saved coaches list",
+      });
       // Update activity stats for saved count
       fetch('/api/user/update-saved-count', {
         method: 'POST',
@@ -185,6 +189,10 @@ export default function CoachDatabase() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
+      toast({
+        title: "Coach removed",
+        description: "Removed from your saved coaches list",
+      });
       // Update activity stats for unsaved count
       fetch('/api/user/update-saved-count', {
         method: 'POST',
