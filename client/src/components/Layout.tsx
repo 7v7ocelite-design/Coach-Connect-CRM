@@ -20,7 +20,8 @@ import {
   Trophy,
   Gamepad2,
   MapPin,
-  Calculator
+  Calculator,
+  UserCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Coach Map", icon: MapPin, href: "/map" },
     { label: "Find Your Fit", icon: Target, href: "/find-fit" },
     { label: "Eligibility Calculator", icon: Calculator, href: "/eligibility" },
+    { label: "My Profile", icon: UserCircle, href: "/profile" },
     ...(isAdmin ? [{ label: "Admin & AI", icon: Settings, href: "/admin" }] : []),
   ];
 
