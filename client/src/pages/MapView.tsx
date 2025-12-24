@@ -123,9 +123,9 @@ export default function MapView() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-heading font-bold" data-testid="text-map-title">Coach Map</h1>
+            <h1 className="text-4xl font-heading font-bold" data-testid="text-map-title">School Map</h1>
             <p className="text-muted-foreground">
-              {totalCoaches.toLocaleString()} coaches across the United States
+              {totalCoaches.toLocaleString()} schools across the United States
             </p>
           </div>
         </div>
@@ -134,6 +134,15 @@ export default function MapView() {
           <div className="lg:col-span-2 bg-white rounded-xl border p-6 shadow-sm">
             <div className="relative">
               <svg viewBox="0 0 800 500" className="w-full h-auto">
+                {/* US Continental Outline for better recognition */}
+                <path
+                  d="M 100 80 L 130 70 L 180 90 L 230 85 L 280 95 L 330 90 L 380 95 L 430 90 L 480 95 L 530 85 L 580 90 L 630 95 L 680 100 L 720 110 L 750 120 L 755 140 L 745 160 L 730 180 L 720 200 L 705 220 L 700 240 L 690 260 L 680 280 L 670 300 L 660 320 L 650 340 L 660 360 L 650 380 L 640 400 L 620 420 L 580 430 L 540 420 L 500 410 L 480 400 L 460 380 L 420 400 L 380 420 L 340 400 L 300 380 L 260 360 L 220 340 L 180 320 L 140 300 L 100 280 L 80 260 L 70 230 L 80 200 L 90 170 L 85 140 L 90 110 Z"
+                  fill="none"
+                  stroke="#E5E7EB"
+                  strokeWidth="2"
+                  strokeDasharray="4,4"
+                  opacity="0.6"
+                />
                 {Object.entries(STATE_COORDS).map(([state, coords]) => {
                   const count = stateCounts[state] || stateCounts[coords.abbr] || 0;
                   const isHovered = hoveredState === state;
@@ -185,7 +194,7 @@ export default function MapView() {
                 <div className="absolute top-4 right-4 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-lg">
                   <p className="font-bold">{hoveredState}</p>
                   <p className="text-sm text-gray-300">
-                    {stateCounts[hoveredState] || stateCounts[STATE_COORDS[hoveredState]?.abbr] || 0} coaches
+                    {stateCounts[hoveredState] || stateCounts[STATE_COORDS[hoveredState]?.abbr] || 0} schools
                   </p>
                   <p className="text-xs text-gray-400 mt-1">Click to view details</p>
                 </div>
@@ -193,7 +202,7 @@ export default function MapView() {
             </div>
 
             <div className="mt-6 flex items-center justify-center gap-4 flex-wrap">
-              <span className="text-sm text-gray-500">Coach Count:</span>
+              <span className="text-sm text-gray-500">School Count:</span>
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded" style={{ backgroundColor: "#E5E7EB" }} />
                 <span className="text-xs">0</span>
@@ -292,7 +301,7 @@ export default function MapView() {
                 <MapPin className="h-12 w-12 text-gray-300 mb-4" />
                 <h3 className="font-medium text-gray-700">Select a State</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Click on any state to view coaches in that area
+                  Click on any state to view schools in that area
                 </p>
               </div>
             )}

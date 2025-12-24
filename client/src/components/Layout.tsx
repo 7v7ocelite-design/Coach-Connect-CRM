@@ -65,7 +65,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Opportunities", icon: Flame, href: "/opportunities" },
     { label: "Portal Intel", icon: Zap, href: "/intel" },
     { label: "Live News", icon: Radio, href: "/live-news" },
-    { label: "Coach Map", icon: MapPin, href: "/map" },
+    { label: "School Map", icon: MapPin, href: "/map" },
     { label: "Find Your Fit", icon: Search, href: "/find-fit" },
     { label: "Eligibility Calculator", icon: Calculator, href: "/eligibility" },
     { label: "My Profile", icon: UserCircle, href: "/profile" },
