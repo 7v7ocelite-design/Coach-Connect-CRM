@@ -308,9 +308,9 @@ export default function CoachDatabase() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-heading font-bold">Coach Database</h1>
-            <p className="text-muted-foreground">
-              Access premium contact information for FBS/FCS Staff
+            <h1 className="text-4xl font-heading font-bold text-gray-900">Coach Database</h1>
+            <p className="text-gray-600">
+              Access premium contact information for <span className="text-[#8B6914] font-semibold">FBS/FCS Staff</span>
             </p>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
@@ -451,7 +451,7 @@ export default function CoachDatabase() {
         </div>
 
         {/* Search Bar */}
-        <div className="flex gap-4 items-center bg-card p-4 rounded-xl shadow-luxury border border-border sticky top-20 z-10">
+        <div className="flex gap-4 items-center bg-white p-4 rounded-xl shadow-lg border-2 border-[#D4A843]/30 sticky top-20 z-10">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
             <Input
@@ -897,7 +897,7 @@ function CoachCard({
       data-testid={`card-coach-${coach.id}`}
     >
       <Card 
-        className="bg-white shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer border-0 overflow-hidden"
+        className="bg-white shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer border border-gray-200 hover:border-[#D4A843] overflow-hidden group"
         onClick={handleExpand}
       >
         <CardContent className="p-5">
@@ -905,14 +905,14 @@ function CoachCard({
           <div className="flex items-start justify-between mb-3">
             <div className="flex-1 min-w-0">
               {/* Coach Name */}
-              <h3 className="font-bold text-xl text-gray-900 truncate" data-testid={`text-coach-name-${coach.id}`}>
+              <h3 className="font-bold text-xl text-gray-900 group-hover:text-[#8B6914] transition-colors truncate" data-testid={`text-coach-name-${coach.id}`}>
                 {coach.firstName} {coach.lastName}
               </h3>
               
               {/* School + Division + Conference Badges */}
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <span 
-                  className="text-sm font-medium text-primary hover:underline cursor-pointer truncate"
+                  className="text-sm font-medium text-[#8B6914] hover:underline cursor-pointer truncate"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (coach.schoolName && onSelectSchool) {

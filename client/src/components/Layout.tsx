@@ -84,12 +84,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {/* Logo */}
           <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-green-500 to-green-700 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#D4A843] to-[#b58d33] flex items-center justify-center shadow-md">
                 <Trophy className="h-5 w-5 text-white" />
               </div>
               <div className="font-heading text-xl font-bold tracking-wider">
-                <span className="text-foreground">CFB</span>
-                <span className="text-primary">PIPELINE</span>
+                <span className="text-gray-900">CFB</span>
+                <span className="text-[#8B6914]">PIPELINE</span>
               </div>
             </div>
             <Button 
@@ -112,11 +112,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     className={cn(
                       "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors cursor-pointer group",
                       isActive 
-                        ? "bg-sidebar-primary/10 text-sidebar-primary" 
-                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                        ? "bg-[#D4A843]/15 text-[#8B6914] border-l-4 border-[#D4A843]" 
+                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                     )}
                   >
-                    <item.icon className={cn("h-5 w-5", isActive ? "text-sidebar-primary" : "text-muted-foreground group-hover:text-foreground")} />
+                    <item.icon className={cn("h-5 w-5", isActive ? "text-[#8B6914]" : "text-gray-400 group-hover:text-gray-700")} />
                     {item.label}
                   </div>
                 </Link>
@@ -130,7 +130,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <Avatar className="h-9 w-9 border border-border">
-                    <AvatarFallback className={hasActiveSubscription ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}>
+                    <AvatarFallback className={hasActiveSubscription ? "bg-[#D4A843] text-white" : "bg-gray-200 text-gray-600"}>
                       {getUserInitials()}
                     </AvatarFallback>
                   </Avatar>
@@ -177,7 +177,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="h-16 border-b border-border bg-background/80 backdrop-blur-md sticky top-0 z-40 px-6 flex items-center justify-between">
+        <header className="h-16 border-b border-gray-200 bg-white/90 backdrop-blur-md sticky top-0 z-40 px-6 flex items-center justify-between shadow-sm">
           <Button 
             variant="ghost" 
             size="icon" 
@@ -202,13 +202,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             
             {user ? (
               hasActiveSubscription ? (
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-primary/10 to-primary/5 rounded-full border border-primary/20">
-                  <Crown className="h-4 w-4 text-primary" />
-                  <span className="text-sm font-medium text-primary" data-testid="badge-premium">Premium</span>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-[#D4A843]/20 to-[#D4A843]/5 rounded-full border border-[#D4A843]/30">
+                  <Crown className="h-4 w-4 text-[#8B6914]" />
+                  <span className="text-sm font-medium text-[#8B6914]" data-testid="badge-premium">Premium</span>
                 </div>
               ) : (
                 <Link href="/pricing">
-                  <Button size="sm" className="bg-primary hover:bg-primary/90" data-testid="button-upgrade-header">
+                  <Button size="sm" className="bg-[#D4A843] hover:bg-[#b58d33] text-white shadow-md" data-testid="button-upgrade-header">
                     <Crown className="h-3.5 w-3.5 mr-1.5" />
                     Upgrade
                   </Button>

@@ -59,53 +59,54 @@
 }
 
 :root {
-  --background: 220 20% 7%;
-  --foreground: 0 0% 95%;
+  /* Light theme - White, Gold (#D4A843), Gray */
+  --background: 0 0% 100%;
+  --foreground: 0 0% 10%;
 
-  --card: 220 18% 10%;
-  --card-foreground: 0 0% 95%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 10%;
 
-  --popover: 220 18% 12%;
-  --popover-foreground: 0 0% 95%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 10%;
 
-  --primary: 142 71% 45%;
+  --primary: 43 65% 55%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 220 16% 16%;
-  --secondary-foreground: 0 0% 85%;
+  --secondary: 220 14% 96%;
+  --secondary-foreground: 0 0% 20%;
 
-  --muted: 220 14% 18%;
-  --muted-foreground: 220 10% 55%;
+  --muted: 220 14% 96%;
+  --muted-foreground: 220 10% 45%;
 
-  --accent: 45 93% 47%;
-  --accent-foreground: 0 0% 5%;
+  --accent: 43 65% 55%;
+  --accent-foreground: 0 0% 100%;
 
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 220 14% 18%;
-  --input: 220 14% 20%;
-  --ring: 142 71% 45%;
+  --border: 220 14% 90%;
+  --input: 220 14% 94%;
+  --ring: 43 65% 55%;
 
   --radius: 0.625rem;
 
-  --sidebar: 220 20% 8%;
-  --sidebar-foreground: 0 0% 95%;
-  --sidebar-primary: 142 71% 45%;
+  --sidebar: 0 0% 98%;
+  --sidebar-foreground: 0 0% 15%;
+  --sidebar-primary: 43 65% 55%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 220 16% 14%;
-  --sidebar-accent-foreground: 0 0% 95%;
-  --sidebar-border: 220 14% 16%;
-  --sidebar-ring: 142 71% 45%;
+  --sidebar-accent: 220 14% 94%;
+  --sidebar-accent-foreground: 0 0% 15%;
+  --sidebar-border: 220 14% 90%;
+  --sidebar-ring: 43 65% 55%;
   
-  --chart-1: 142 71% 45%;
-  --chart-2: 45 93% 47%;
+  --chart-1: 43 65% 55%;
+  --chart-2: 142 71% 45%;
   --chart-3: 280 65% 60%;
   --chart-4: 199 89% 48%;
   --chart-5: 0 72% 51%;
   
   --ncaa-green: 142 71% 45%;
-  --ncaa-gold: 45 93% 47%;
+  --ncaa-gold: 43 65% 55%;
   --ncaa-purple: 280 65% 60%;
   --ncaa-blue: 199 89% 48%;
   --ncaa-red: 0 72% 51%;
