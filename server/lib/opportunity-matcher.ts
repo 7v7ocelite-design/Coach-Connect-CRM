@@ -6,6 +6,37 @@ interface MatchScores {
   schemeFit: number;
 }
 
+interface SchoolPositionNeed {
+  id: number;
+  schoolId?: number | null;
+  schoolName?: string | null;
+  division?: string | null;
+  conference?: string | null;
+  state?: string | null;
+  position: string | null;
+  needLevel: string | null;
+  spotsAvailable?: number | null;
+  minGpa?: string | null;
+  scholarshipAvailable?: boolean | null;
+  preferredYears?: string[] | null;
+  notes?: string | null;
+  reason?: string | null;
+  expiresAt?: Date | null;
+}
+
+interface UserProfile {
+  id: number;
+  userId: string;
+  position?: string | null;
+  currentDivision?: string | null;
+  gpa?: string | null;
+  preferredRegions?: string[] | null;
+  preferredStates?: string | null;
+  statsSummary?: string | null;
+  heightInches?: number | null;
+  eligibilityYears?: number | null;
+}
+
 export function calculateFitScore(scores: MatchScores): number {
   const weights = {
     positionNeed: 0.35,
@@ -113,10 +144,11 @@ export function scoreAcademicFit(
 }
 
 export function scoreGeographicFit(
-  preferredRegions: string[],
-  schoolState: string
+  preferredRegions: string[] | null,
+  schoolState: string | null
 ): number {
   if (!preferredRegions || preferredRegions.length === 0) return 70;
+  if (!schoolState) return 50;
   
   const regionStates: Record<string, string[]> = {
     'Northeast': ['CT', 'DE', 'MA', 'MD', 'ME', 'NH', 'NJ', 'NY', 'PA', 'RI', 'VT'],
@@ -127,7 +159,7 @@ export function scoreGeographicFit(
   };
   
   for (const region of preferredRegions) {
-    if (regionStates[region]?.includes(schoolState)) {
+    if (regionStates[region]?.includes(schoolState.toUpperCase())) {
       return 100;
     }
   }
@@ -136,14 +168,14 @@ export function scoreGeographicFit(
 }
 
 export function scoreSchemeFit(
-  athletePosition: string,
-  athleteStats: string,
-  schoolScheme: string
+  athletePosition: string | null,
+  athleteStats: string | null,
+  schoolScheme: string | null
 ): number {
   return 70;
 }
 
-function isRelatedPosition(athletePos: string | null, schoolPos: string | null): boolean {
+export function isRelatedPosition(athletePos: string | null, schoolPos: string | null): boolean {
   if (!athletePos || !schoolPos) return false;
   
   const positionGroups = [
@@ -173,4 +205,109 @@ function isRelatedPosition(athletePos: string | null, schoolPos: string | null):
   return false;
 }
 
-export { isRelatedPosition };
+export function generateMatchReasons(
+  profile: UserProfile,
+  need: SchoolPositionNeed,
+  scores: MatchScores
+): string[] {
+  const reasons: string[] = [];
+  
+  if (need.needLevel === 'critical') {
+    reasons.push(`CRITICAL NEED: ${need.schoolName || 'School'} urgently needs a ${profile.position}`);
+  } else if (need.needLevel === 'high') {
+    reasons.push(`HIGH NEED: ${need.spotsAvailable || 1} ${profile.position} spot${(need.spotsAvailable || 1) > 1 ? 's' : ''} available`);
+  }
+  
+  if (scores.levelFit >= 90) {
+    reasons.push(`Same division level: ${need.division}`);
+  } else if (scores.levelFit >= 70) {
+    reasons.push(`Competitive level transition to ${need.division}`);
+  }
+  
+  if (scores.academicFit >= 85) {
+    reasons.push(`Meets academic requirements (${need.minGpa} GPA)`);
+  }
+  
+  if (scores.geographicFit >= 100) {
+    reasons.push(`In your preferred region: ${need.state}`);
+  }
+  
+  if (need.scholarshipAvailable) {
+    reasons.push('Scholarship available');
+  }
+  
+  if (need.spotsAvailable && need.spotsAvailable > 1) {
+    reasons.push(`${need.spotsAvailable} spots available`);
+  }
+  
+  return reasons;
+}
+
+export async function generateMatchesForAthlete(
+  userId: string,
+  storage: any
+): Promise<any[]> {
+  const profile = await storage.getUserProfile(userId);
+  
+  if (!profile || !profile.position) {
+    throw new Error('Athlete profile incomplete - position required');
+  }
+  
+  const needs = await storage.getSchoolPositionNeeds({});
+  
+  const matches: any[] = [];
+  
+  for (const need of needs) {
+    const positionResult = scorePositionNeed(need.needLevel, profile.position, need.position);
+    
+    if (!positionResult.isMatch && !positionResult.isRelated) {
+      continue;
+    }
+    
+    const scores: MatchScores = {
+      positionNeed: positionResult.score,
+      levelFit: scoreLevelFit(profile.currentDivision, need.division),
+      academicFit: scoreAcademicFit(profile.gpa, need.minGpa),
+      geographicFit: scoreGeographicFit(profile.preferredRegions, need.state),
+      schemeFit: scoreSchemeFit(profile.position, profile.statsSummary, need.notes),
+    };
+    
+    const fitScore = calculateFitScore(scores);
+    
+    if (fitScore >= 50) {
+      const reasons = generateMatchReasons(profile, need, scores);
+      
+      matches.push({
+        userProfileId: profile.id,
+        userId: userId,
+        schoolPositionNeedId: need.id,
+        schoolName: need.schoolName,
+        division: need.division,
+        conference: need.conference,
+        position: profile.position,
+        fitScore,
+        positionNeedScore: scores.positionNeed,
+        levelFitScore: scores.levelFit,
+        academicFitScore: scores.academicFit,
+        geographicFitScore: scores.geographicFit,
+        schemeFitScore: scores.schemeFit,
+        matchReasons: reasons,
+        spotsAvailable: need.spotsAvailable,
+        scholarshipAvailable: need.scholarshipAvailable,
+        status: 'new',
+      });
+    }
+  }
+  
+  matches.sort((a, b) => b.fitScore - a.fitScore);
+  
+  await storage.deleteOpportunityMatchesForUser(userId);
+  
+  const savedMatches = [];
+  for (const match of matches.slice(0, 50)) {
+    const saved = await storage.createOpportunityMatch(match);
+    savedMatches.push(saved);
+  }
+  
+  return savedMatches;
+}

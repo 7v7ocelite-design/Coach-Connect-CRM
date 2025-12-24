@@ -1,0 +1,89 @@
+## API ROUTES
+
+```typescript
+// server/routes/opportunities.ts
+
+import { Router } from 'express';
+import { requireAuth } from '../middleware/auth';
+import { generateMatchesForAthlete } from '../lib/opportunity-matcher';
+import { db } from '../db';
+import { opportunityMatches, schools } from '@shared/schema';
+import { eq, desc, and } from 'drizzle-orm';
+
+const router = Router();
+
+// GET /api/opportunities - Get user's matched opportunities
+router.get('/api/opportunities', requireAuth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // Get user's profile ID
+    const profile = await db.query.userProfiles.findFirst({
+      where: eq(userProfiles.userId, userId),
+    });
+    
+    if (!profile) {
+      return res.status(400).json({ error: 'Profile not found' });
+    }
+    
+    // Get matches with school data
+    const matches = await db.select({
+      match: opportunityMatches,
+      school: schools,
+    })
+    .from(opportunityMatches)
+    .innerJoin(schools, eq(opportunityMatches.schoolId, schools.id))
+    .where(eq(opportunityMatches.userProfileId, profile.id))
+    .orderBy(desc(opportunityMatches.fitScore));
+    
+    res.json({
+      opportunities: matches.map(({ match, school }) => ({
+        id: match.id,
+        school: {
+          id: school.id,
+          name: school.name,
+          mascot: school.mascot,
+          division: school.division,
+          conference: school.conference,
+          state: school.state,
+          city: school.city,
+        },
+        position: match.position,
+        fitScore: match.fitScore,
+        scores: {
+          positionNeed: match.positionNeedScore,
+          levelFit: match.levelFitScore,
+          academicFit: match.academicFitScore,
+          geographicFit: match.geographicFitScore,
+          schemeFit: match.schemeFitScore,
+        },
+        reasons: match.matchReasons,
+        status: match.status,
+        createdAt: match.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error('Error fetching opportunities:', error);
+    res.status(500).json({ error: 'Failed to fetch opportunities' });
+  }
+});
+
+// POST /api/opportunities/refresh - Regenerate matches
+router.post('/api/opportunities/refresh', requireAuth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const matches = await generateMatchesForAthlete(userId);
+    
+    res.json({
+      success: true,
+      matchCount: matches.length,
+      topMatches: matches.slice(0, 5).map(m => ({
+        schoolId: m.schoolId,
+        fitScore: m.fitScore,
+      })),
+    });
+  } catch (error) {
+    console.error('Error refreshing matches:', error);
+    res.status(500).json({ error: 'Failed to refresh matches' });
+  }
+});

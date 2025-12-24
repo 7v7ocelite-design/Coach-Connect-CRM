@@ -1,0 +1,238 @@
+## REACT COMPONENTS
+
+### Opportunities Page
+
+```tsx
+// client/src/pages/Opportunities.tsx
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { 
+  Target, 
+  MapPin, 
+  GraduationCap, 
+  TrendingUp,
+  RefreshCw,
+  X,
+  ChevronRight,
+  Zap,
+  Trophy
+} from 'lucide-react';
+
+export default function OpportunitiesPage() {
+  const queryClient = useQueryClient();
+  const [filter, setFilter] = useState<'all' | 'new' | 'contacted'>('all');
+  
+  // Fetch opportunities
+  const { data, isLoading } = useQuery({
+    queryKey: ['opportunities'],
+    queryFn: async () => {
+      const res = await fetch('/api/opportunities');
+      return res.json();
+    },
+  });
+  
+  // Refresh mutation
+  const refreshMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/opportunities/refresh', { method: 'POST' });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['opportunities'] });
+    },
+  });
+  
+  // Dismiss mutation
+  const dismissMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await fetch(`/api/opportunities/${id}/dismiss`, { method: 'POST' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['opportunities'] });
+    },
+  });
+  
+  const opportunities = data?.opportunities || [];
+  
+  // Filter opportunities
+  const filteredOpps = opportunities.filter(opp => {
+    if (filter === 'all') return opp.status !== 'dismissed';
+    if (filter === 'new') return opp.status === 'new';
+    if (filter === 'contacted') return opp.status === 'contacted';
+    return true;
+  });
+  
+  return (
+    <div className="min-h-screen bg-gray-50 p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <Target className="h-6 w-6 text-[#D4A843]" />
+            Your Opportunities
+          </h1>
+          <p className="text-gray-600 text-sm mt-1">
+            Schools that need your position, ranked by fit
+          </p>
+        </div>
+        
+        <button
+          onClick={() => refreshMutation.mutate()}
+          disabled={refreshMutation.isPending}
+          className="flex items-center gap-2 px-4 py-2 bg-[#D4A843] text-white rounded-lg hover:bg-[#B8942F] transition-colors disabled:opacity-50"
+        >
+          <RefreshCw className={`h-4 w-4 ${refreshMutation.isPending ? 'animate-spin' : ''}`} />
+          Refresh Matches
+        </button>
+      </div>
+      
+      {/* Filter Tabs */}
+      <div className="flex gap-2 mb-6">
+        {[
+          { key: 'all', label: 'All Opportunities' },
+          { key: 'new', label: 'New' },
+          { key: 'contacted', label: 'Contacted' },
+        ].map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => setFilter(tab.key as any)}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+              filter === tab.key
+                ? 'bg-[#D4A843] text-white'
+                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+            }`}
+          >
+            {tab.label}
+            {tab.key === 'new' && (
+              <span className="ml-2 bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">
+                {opportunities.filter(o => o.status === 'new').length}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      
+      {/* Stats Cards */}
+      <div className="grid grid-cols-4 gap-4 mb-6">
+        <StatCard
+          icon={<Target className="h-5 w-5" />}
+          label="Total Matches"
+          value={opportunities.length}
+          color="gold"
+        />
+        <StatCard
+          icon={<Zap className="h-5 w-5" />}
+          label="High Fit (80+)"
+          value={opportunities.filter(o => o.fitScore >= 80).length}
+          color="green"
+        />
+        <StatCard
+          icon={<Trophy className="h-5 w-5" />}
+          label="Critical Need"
+          value={opportunities.filter(o => o.scores.positionNeed === 100).length}
+          color="red"
+        />
+        <StatCard
+          icon={<TrendingUp className="h-5 w-5" />}
+          label="Contacted"
+          value={opportunities.filter(o => o.status === 'contacted').length}
+          color="blue"
+        />
+      </div>
+      
+      {/* Opportunities List */}
+      {isLoading ? (
+        <div className="space-y-4">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="bg-white rounded-xl h-32 animate-pulse" />
+          ))}
+        </div>
+      ) : filteredOpps.length === 0 ? (
+        <EmptyState onRefresh={() => refreshMutation.mutate()} />
+      ) : (
+        <div className="space-y-4">
+          {filteredOpps.map((opp, index) => (
+            <OpportunityCard
+              key={opp.id}
+              opportunity={opp}
+              rank={index + 1}
+              onDismiss={() => dismissMutation.mutate(opp.id)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatCard({ icon, label, value, color }) {
+  const colors = {
+    gold: 'bg-amber-50 text-amber-600 border-amber-200',
+    green: 'bg-green-50 text-green-600 border-green-200',
+    red: 'bg-red-50 text-red-600 border-red-200',
+    blue: 'bg-blue-50 text-blue-600 border-blue-200',
+  };
+  
+  return (
+    <div className={`p-4 rounded-xl border ${colors[color]}`}>
+      <div className="flex items-center gap-2 mb-2">
+        {icon}
+        <span className="text-sm font-medium">{label}</span>
+      </div>
+      <div className="text-2xl font-bold">{value}</div>
+    </div>
+  );
+}
+
+function OpportunityCard({ opportunity, rank, onDismiss }) {
+  const { school, fitScore, scores, reasons, status } = opportunity;
+  
+  // Fit score color
+  const scoreColor = fitScore >= 85 ? 'text-green-600 bg-green-50' 
+    : fitScore >= 70 ? 'text-amber-600 bg-amber-50'
+    : 'text-gray-600 bg-gray-100';
+  
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:border-[#D4A843] hover:shadow-lg transition-all">
+      <div className="p-4">
+        <div className="flex items-start justify-between">
+          {/* Left: School Info */}
+          <div className="flex items-start gap-4">
+            {/* Rank Badge */}
+            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-[#D4A843] text-white flex items-center justify-center font-bold">
+              {rank}
+            </div>
+            
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-lg text-gray-900">
+                  {school.name}
+                </h3>
+                {status === 'new' && (
+                  <span className="px-2 py-0.5 bg-red-100 text-red-600 text-xs font-medium rounded-full">
+                    NEW
+                  </span>
+                )}
+              </div>
+              
+              <div className="flex items-center gap-3 mt-1 text-sm text-gray-600">
+                <span className="flex items-center gap-1">
+                  <GraduationCap className="h-4 w-4" />
+                  {school.division}
+                </span>
+                <span>{school.conference}</span>
+                <span className="flex items-center gap-1">
+                  <MapPin className="h-4 w-4" />
+                  {school.city}, {school.state}
+                </span>
+              </div>
+              
+              {/* Match Reasons */}
+              <div className="mt-3 space-y-1">
+                {reasons.slice(0, 3).map((reason, i) => (
+                  <p key={i} className="text-sm text-gray-700">{reason}</p>
+                ))}
+              </div>
+            </div>
+          </div>

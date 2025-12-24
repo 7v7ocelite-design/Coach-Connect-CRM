@@ -1,0 +1,88 @@
+/* Right: Fit Score + Actions */}
+          <div className="flex flex-col items-end gap-3">
+            <div className={`px-4 py-2 rounded-xl ${scoreColor}`}>
+              <div className="text-2xl font-bold">{fitScore}%</div>
+              <div className="text-xs uppercase tracking-wide">Fit Score</div>
+            </div>
+            
+            <div className="flex gap-2">
+              <button
+                onClick={onDismiss}
+                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                title="Dismiss"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <button
+                className="flex items-center gap-1 px-3 py-2 bg-[#D4A843] text-white rounded-lg hover:bg-[#B8942F] transition-colors"
+              >
+                View Details
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        {/* Score Breakdown Bar */}
+        <div className="mt-4 pt-4 border-t border-gray-100">
+          <div className="flex items-center gap-4">
+            <ScoreBar label="Position Need" score={scores.positionNeed} />
+            <ScoreBar label="Level Fit" score={scores.levelFit} />
+            <ScoreBar label="Academics" score={scores.academicFit} />
+            <ScoreBar label="Location" score={scores.geographicFit} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ScoreBar({ label, score }) {
+  const barColor = score >= 80 ? 'bg-green-500' 
+    : score >= 60 ? 'bg-amber-500' 
+    : 'bg-gray-400';
+  
+  return (
+    <div className="flex-1">
+      <div className="flex items-center justify-between text-xs mb-1">
+        <span className="text-gray-500">{label}</span>
+        <span className="font-medium">{score}</span>
+      </div>
+      <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+        <div 
+          className={`h-full rounded-full transition-all ${barColor}`}
+          style={{ width: `${score}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ onRefresh }) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
+      <Target className="h-16 w-16 mx-auto text-gray-300 mb-4" />
+      <h3 className="text-xl font-bold text-gray-900 mb-2">
+        No Opportunities Found
+      </h3>
+      <p className="text-gray-600 mb-6 max-w-md mx-auto">
+        Complete your profile with your position, stats, and preferences 
+        to see schools that match your skills.
+      </p>
+      <div className="flex gap-3 justify-center">
+        <button
+          onClick={onRefresh}
+          className="px-4 py-2 bg-[#D4A843] text-white rounded-lg hover:bg-[#B8942F] transition-colors"
+        >
+          Find Matches
+        </button>
+        <button className="px-4 py-2 border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
+          Complete Profile
+        </button>
+      </div>
+    </div>
+  );
+}
+```
+
+---
