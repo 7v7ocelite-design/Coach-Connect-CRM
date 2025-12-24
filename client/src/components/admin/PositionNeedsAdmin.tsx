@@ -26,12 +26,20 @@ import {
   Target,
   Plus,
   Trash2,
-  Edit,
   Loader2,
   School,
   AlertCircle,
   Check,
   Filter,
+  Twitter,
+  Newspaper,
+  Users,
+  CheckCircle,
+  XCircle,
+  Radar,
+  Bot,
+  RefreshCw,
+  Zap,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -49,7 +57,21 @@ type PositionNeed = {
   reason: string | null;
   notes: string | null;
   isActive: boolean | null;
+  source: string | null;
+  confidenceScore: number | null;
+  aiExtracted: boolean | null;
+  verified: boolean | null;
+  playerName: string | null;
+  detectedAt: string | null;
   createdAt: string | null;
+};
+
+type Stats = {
+  bySource: { source: string; count: number }[];
+  byLevel: { level: string; count: number }[];
+  total: number;
+  verified: number;
+  aiExtracted: number;
 };
 
 const POSITIONS = [
@@ -74,10 +96,19 @@ const REASONS = [
   { value: "depth", label: "Building Depth" },
 ];
 
+const SOURCE_CONFIG: Record<string, { icon: any; label: string; color: string }> = {
+  manual: { icon: Users, label: "Manual", color: "bg-gray-500" },
+  twitter: { icon: Twitter, label: "Twitter", color: "bg-blue-500" },
+  news: { icon: Newspaper, label: "News", color: "bg-purple-500" },
+  coaching_change: { icon: RefreshCw, label: "Coaching", color: "bg-teal-500" },
+};
+
 export default function PositionNeedsAdmin() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [filterPosition, setFilterPosition] = useState<string>("all");
   const [filterDivision, setFilterDivision] = useState<string>("all");
+  const [filterSource, setFilterSource] = useState<string>("all");
+  const [scanSchoolName, setScanSchoolName] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -86,6 +117,15 @@ export default function PositionNeedsAdmin() {
     queryFn: async () => {
       const res = await fetch("/api/admin/position-needs", { credentials: "include" });
       if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const { data: stats } = useQuery<Stats>({
+    queryKey: ["/api/admin/position-needs/stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/position-needs/stats", { credentials: "include" });
+      if (!res.ok) return { bySource: [], byLevel: [], total: 0, verified: 0, aiExtracted: 0 };
       return res.json();
     },
   });
@@ -101,13 +141,95 @@ export default function PositionNeedsAdmin() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
       toast({ title: "Position need deleted" });
+    },
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: async ({ id, verified }: { id: number; verified: boolean }) => {
+      const res = await fetch(`/api/admin/position-needs/${id}/verify`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ verified }),
+      });
+      if (!res.ok) throw new Error("Failed to verify");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
+      toast({ title: "Verification status updated" });
+    },
+  });
+
+  const twitterScanMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/scan/twitter", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to run Twitter scan");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
+      toast({ title: "Twitter Scan Complete", description: data.message });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Scan Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const newsScanMutation = useMutation({
+    mutationFn: async (schoolName: string) => {
+      const res = await fetch("/api/admin/scan/news/school", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ schoolName }),
+      });
+      if (!res.ok) throw new Error("Failed to scan school news");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
+      toast({ title: "News Scan Complete", description: data.message });
+      setScanSchoolName("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Scan Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const bulkNewsScanMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/scan/news/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ limit: 20 }),
+      });
+      if (!res.ok) throw new Error("Failed to run bulk news scan");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
+      toast({ title: "Bulk News Scan Complete", description: data.message });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Scan Failed", description: error.message, variant: "destructive" });
     },
   });
 
   const filteredNeeds = needs.filter((need) => {
     if (filterPosition !== "all" && need.position !== filterPosition) return false;
     if (filterDivision !== "all" && need.division !== filterDivision) return false;
+    if (filterSource !== "all" && (need.source || "manual") !== filterSource) return false;
     return true;
   });
 
@@ -115,6 +237,17 @@ export default function PositionNeedsAdmin() {
     const config = NEED_LEVELS.find((n) => n.value === level) || NEED_LEVELS[2];
     return (
       <Badge className={`${config.color} text-white`}>
+        {config.label}
+      </Badge>
+    );
+  };
+
+  const getSourceBadge = (source: string | null) => {
+    const config = SOURCE_CONFIG[source || "manual"] || SOURCE_CONFIG.manual;
+    const Icon = config.icon;
+    return (
+      <Badge className={`${config.color} text-white flex items-center gap-1`}>
+        <Icon className="h-3 w-3" />
         {config.label}
       </Badge>
     );
@@ -134,7 +267,7 @@ export default function PositionNeedsAdmin() {
         </div>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="bg-[#D4A843] hover:bg-[#b58d33] text-white">
+            <Button className="bg-[#D4A843] hover:bg-[#b58d33] text-white" data-testid="button-add-need">
               <Plus className="h-4 w-4 mr-2" />
               Add Position Need
             </Button>
@@ -149,12 +282,107 @@ export default function PositionNeedsAdmin() {
             <AddPositionNeedForm onSuccess={() => {
               setIsAddDialogOpen(false);
               queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
             }} />
           </DialogContent>
         </Dialog>
       </div>
 
-      <div className="flex gap-4">
+      {stats && (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <Card>
+            <CardContent className="p-4 text-center">
+              <div className="text-3xl font-bold text-[#D4A843]">{stats.total}</div>
+              <div className="text-sm text-gray-600">Total Needs</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <div className="text-3xl font-bold text-blue-600">{stats.aiExtracted}</div>
+              <div className="text-sm text-gray-600 flex items-center justify-center gap-1">
+                <Bot className="h-3 w-3" /> AI Detected
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <div className="text-3xl font-bold text-green-600">{stats.verified}</div>
+              <div className="text-sm text-gray-600 flex items-center justify-center gap-1">
+                <CheckCircle className="h-3 w-3" /> Verified
+              </div>
+            </CardContent>
+          </Card>
+          {stats.bySource.slice(0, 2).map((s) => (
+            <Card key={s.source}>
+              <CardContent className="p-4 text-center">
+                <div className="text-3xl font-bold">{s.count}</div>
+                <div className="text-sm text-gray-600 capitalize">{s.source}</div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Radar className="h-5 w-5 text-[#D4A843]" />
+            AI-Powered Scanners
+          </CardTitle>
+          <CardDescription>Run scans to automatically detect position needs from various sources</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="outline"
+              onClick={() => twitterScanMutation.mutate()}
+              disabled={twitterScanMutation.isPending}
+              data-testid="button-scan-twitter"
+            >
+              {twitterScanMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Twitter className="h-4 w-4 mr-2 text-blue-500" />
+              )}
+              Scan Portal Twitter
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => bulkNewsScanMutation.mutate()}
+              disabled={bulkNewsScanMutation.isPending}
+              data-testid="button-scan-news-bulk"
+            >
+              {bulkNewsScanMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Newspaper className="h-4 w-4 mr-2 text-purple-500" />
+              )}
+              Scan Top 20 Schools
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Enter school name to scan news..."
+              value={scanSchoolName}
+              onChange={(e) => setScanSchoolName(e.target.value)}
+              data-testid="input-scan-school"
+            />
+            <Button
+              onClick={() => newsScanMutation.mutate(scanSchoolName)}
+              disabled={!scanSchoolName || newsScanMutation.isPending}
+              data-testid="button-scan-school"
+            >
+              {newsScanMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Zap className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <Filter className="h-4 w-4 text-gray-500" />
           <Select value={filterPosition} onValueChange={setFilterPosition}>
@@ -180,6 +408,17 @@ export default function PositionNeedsAdmin() {
             ))}
           </SelectContent>
         </Select>
+        <Select value={filterSource} onValueChange={setFilterSource}>
+          <SelectTrigger className="w-[150px]">
+            <SelectValue placeholder="Source" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Sources</SelectItem>
+            {Object.entries(SOURCE_CONFIG).map(([key, config]) => (
+              <SelectItem key={key} value={key}>{config.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="ml-auto text-sm text-gray-500">
           {filteredNeeds.length} of {needs.length} needs
         </div>
@@ -197,18 +436,18 @@ export default function PositionNeedsAdmin() {
               No Position Needs
             </h3>
             <p className="text-gray-500 mb-4">
-              Add position needs to enable opportunity matching for athletes.
+              Add position needs manually or run AI scanners to detect them automatically.
             </p>
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4">
           {filteredNeeds.map((need) => (
-            <Card key={need.id} className="hover:border-[#D4A843]/50 transition-colors">
+            <Card key={need.id} className="hover:border-[#D4A843]/50 transition-colors" data-testid={`card-need-${need.id}`}>
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex items-center gap-2 mb-2 flex-wrap">
                       <School className="h-5 w-5 text-gray-600" />
                       <h3 className="font-bold text-lg">{need.schoolName}</h3>
                       {getNeedLevelBadge(need.needLevel)}
@@ -216,8 +455,26 @@ export default function PositionNeedsAdmin() {
                       {need.division && (
                         <Badge variant="secondary">{need.division}</Badge>
                       )}
+                      {getSourceBadge(need.source)}
+                      {need.aiExtracted && (
+                        <Badge variant="outline" className="text-blue-600 border-blue-300">
+                          <Bot className="h-3 w-3 mr-1" />
+                          AI
+                        </Badge>
+                      )}
+                      {need.verified ? (
+                        <Badge className="bg-green-100 text-green-700 border-green-300">
+                          <CheckCircle className="h-3 w-3 mr-1" />
+                          Verified
+                        </Badge>
+                      ) : need.aiExtracted ? (
+                        <Badge variant="outline" className="text-orange-600 border-orange-300">
+                          <XCircle className="h-3 w-3 mr-1" />
+                          Unverified
+                        </Badge>
+                      ) : null}
                     </div>
-                    <div className="flex items-center gap-4 text-sm text-gray-600">
+                    <div className="flex items-center gap-4 text-sm text-gray-600 flex-wrap">
                       {need.conference && <span>{need.conference}</span>}
                       {need.state && <span>{need.state}</span>}
                       {need.spotsAvailable && (
@@ -233,18 +490,53 @@ export default function PositionNeedsAdmin() {
                           {REASONS.find(r => r.value === need.reason)?.label || need.reason}
                         </span>
                       )}
+                      {need.confidenceScore && (
+                        <span className="text-blue-600">
+                          {need.confidenceScore}% confidence
+                        </span>
+                      )}
+                      {need.playerName && (
+                        <span className="text-gray-500">
+                          ({need.playerName} left)
+                        </span>
+                      )}
                     </div>
                     {need.notes && (
                       <p className="text-sm text-gray-500 mt-2">{need.notes}</p>
                     )}
                   </div>
                   <div className="flex gap-2">
+                    {need.aiExtracted && !need.verified && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                        onClick={() => verifyMutation.mutate({ id: need.id, verified: true })}
+                        disabled={verifyMutation.isPending}
+                        data-testid={`button-verify-${need.id}`}
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {need.verified && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                        onClick={() => verifyMutation.mutate({ id: need.id, verified: false })}
+                        disabled={verifyMutation.isPending}
+                        data-testid={`button-unverify-${need.id}`}
+                      >
+                        <XCircle className="h-4 w-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
                       className="text-red-500 hover:text-red-700 hover:bg-red-50"
                       onClick={() => deleteMutation.mutate(need.id)}
                       disabled={deleteMutation.isPending}
+                      data-testid={`button-delete-${need.id}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -272,6 +564,7 @@ function AddPositionNeedForm({ onSuccess }: { onSuccess: () => void }) {
     scholarshipAvailable: false,
     reason: "",
     notes: "",
+    source: "manual",
   });
   const { toast } = useToast();
 
@@ -314,12 +607,13 @@ function AddPositionNeedForm({ onSuccess }: { onSuccess: () => void }) {
             value={formData.schoolName}
             onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
             placeholder="e.g., Texas Tech"
+            data-testid="input-school-name"
           />
         </div>
         <div>
           <Label htmlFor="position">Position *</Label>
           <Select value={formData.position} onValueChange={(v) => setFormData({ ...formData, position: v })}>
-            <SelectTrigger>
+            <SelectTrigger data-testid="select-position">
               <SelectValue placeholder="Select position" />
             </SelectTrigger>
             <SelectContent>
@@ -424,7 +718,7 @@ function AddPositionNeedForm({ onSuccess }: { onSuccess: () => void }) {
         />
       </div>
       <div className="flex justify-end gap-2">
-        <Button type="submit" disabled={createMutation.isPending} className="bg-[#D4A843] hover:bg-[#b58d33] text-white">
+        <Button type="submit" disabled={createMutation.isPending} className="bg-[#D4A843] hover:bg-[#b58d33] text-white" data-testid="button-submit-need">
           {createMutation.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (

@@ -2,8 +2,19 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db';
 import { schools, schoolPositionNeeds } from '../../shared/schema';
 import { eq, ilike, or } from 'drizzle-orm';
+import { z } from 'zod';
 
 const anthropic = new Anthropic();
+
+const NewsNeedSchema = z.object({
+  position: z.string(),
+  needLevel: z.enum(['critical', 'high', 'medium', 'low']),
+  reason: z.string(),
+  confidence: z.number().min(0).max(100),
+  sourceSnippet: z.string(),
+});
+
+const NewsNeedsArraySchema = z.array(NewsNeedSchema);
 
 interface NewsPositionNeed {
   position: string;
@@ -85,14 +96,18 @@ export async function searchSchoolNews(schoolName: string): Promise<any[]> {
   return results;
 }
 
+interface NewsPositionNeedWithSource extends NewsPositionNeed {
+  sourceUrl?: string;
+}
+
 export async function analyzeNewsForPositionNeeds(
   schoolName: string,
   newsItems: any[]
-): Promise<NewsPositionNeed[]> {
+): Promise<NewsPositionNeedWithSource[]> {
   if (newsItems.length === 0) return [];
 
   const combinedText = newsItems
-    .map(item => `Source: ${item.source}\nTitle: ${item.title}\nSnippet: ${item.snippet}`)
+    .map((item, idx) => `[Article ${idx + 1}] Source: ${item.source}\nURL: ${item.link}\nTitle: ${item.title}\nSnippet: ${item.snippet}`)
     .join('\n\n---\n\n');
 
   try {
@@ -110,7 +125,29 @@ export async function analyzeNewsForPositionNeeds(
     const content = response.content[0];
     if (content.type !== 'text') return [];
 
-    return JSON.parse(content.text) as NewsPositionNeed[];
+    let rawNeeds: any;
+    try {
+      rawNeeds = JSON.parse(content.text);
+    } catch (parseError) {
+      console.error('Failed to parse news AI response as JSON:', content.text);
+      return [];
+    }
+
+    const validated = NewsNeedsArraySchema.safeParse(rawNeeds);
+    if (!validated.success) {
+      console.error('News AI response failed schema validation:', validated.error.errors);
+      return [];
+    }
+
+    return validated.data.map(need => {
+      const matchingArticle = newsItems.find(item => 
+        item.snippet?.includes(need.sourceSnippet?.substring(0, 30))
+      );
+      return {
+        ...need,
+        sourceUrl: matchingArticle?.link || newsItems[0]?.link,
+      };
+    });
   } catch (error) {
     console.error('Error analyzing news:', error);
     return [];
@@ -139,7 +176,10 @@ export async function scanSchoolForNeeds(schoolId: string, schoolName: string, d
 
   let needsAdded = 0;
   for (const need of needs) {
-    if (need.confidence < 50) continue;
+    if (need.confidence < 50) {
+      console.log(`Skipping low-confidence need for ${schoolName} ${need.position} (${need.confidence}%)`);
+      continue;
+    }
 
     try {
       await db.insert(schoolPositionNeeds).values({
@@ -152,7 +192,8 @@ export async function scanSchoolForNeeds(schoolId: string, schoolName: string, d
         spotsAvailable: need.needLevel === 'critical' ? 2 : 1,
         reason: need.reason,
         source: 'news',
-        sourceUrl: newsItems[0]?.link,
+        sourceUrl: need.sourceUrl || newsItems[0]?.link,
+        notes: need.sourceSnippet ? `Source: "${need.sourceSnippet.substring(0, 200)}"` : undefined,
         confidenceScore: need.confidence,
         aiExtracted: true,
         verified: false,
@@ -162,9 +203,9 @@ export async function scanSchoolForNeeds(schoolId: string, schoolName: string, d
       }).onConflictDoNothing();
 
       needsAdded++;
-      console.log(`Added need: ${schoolName} needs ${need.position} (${need.reason})`);
+      console.log(`Added need: ${schoolName} needs ${need.position} (${need.reason}) from ${need.sourceUrl}`);
     } catch (e) {
-      console.log(`Need insert skipped for ${schoolName} ${need.position}`);
+      console.log(`Need insert skipped for ${schoolName} ${need.position}:`, e);
     }
   }
 

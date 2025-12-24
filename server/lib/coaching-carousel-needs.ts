@@ -16,7 +16,6 @@ const COACH_TO_PLAYER_POSITIONS: Record<string, string[]> = {
   'S': ['S'],
   'TE': ['TE'],
   'ST': ['K', 'P'],
-  'Recruiting': [],
 };
 
 interface CoachingMovement {
@@ -49,6 +48,7 @@ export async function handleCoachDeparture(movement: CoachingMovement): Promise<
   const affectedPositions = COACH_TO_PLAYER_POSITIONS[coachPos] || [];
 
   if (affectedPositions.length === 0) {
+    console.log(`No player positions mapped for coach role: ${movement.position} (normalized: ${coachPos || 'unknown'})`);
     return { success: false, needsAdded: 0, positions: [] };
   }
 
@@ -148,7 +148,6 @@ function normalizeCoachPosition(title: string): string {
   if (lower.includes('safety')) return 'S';
   if (lower.includes('tight end') || lower.includes('te')) return 'TE';
   if (lower.includes('special teams')) return 'ST';
-  if (lower.includes('recruiting')) return 'Recruiting';
   
   return '';
 }

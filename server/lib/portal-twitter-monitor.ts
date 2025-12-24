@@ -2,8 +2,18 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db';
 import { schoolPositionNeeds, portalEntries, schools } from '../../shared/schema';
 import { eq, ilike } from 'drizzle-orm';
+import { z } from 'zod';
 
 const anthropic = new Anthropic();
+
+const PortalExtractionSchema = z.object({
+  type: z.enum(['portal_entry', 'portal_commit', 'portal_withdrawal']).nullable(),
+  playerName: z.string().optional().default(''),
+  position: z.string().optional().default(''),
+  fromSchool: z.string().nullable().optional().default(null),
+  toSchool: z.string().nullable().optional().default(null),
+  confidence: z.number().min(0).max(100).optional().default(50),
+});
 
 const PORTAL_ACCOUNTS = [
   '247SportsPortal',
@@ -80,8 +90,21 @@ export async function processPortalTweet(tweet: {
     const content = response.content[0];
     if (content.type !== 'text') return null;
 
-    const extraction = JSON.parse(content.text) as PortalExtraction;
-    
+    let rawExtraction: any;
+    try {
+      rawExtraction = JSON.parse(content.text);
+    } catch (parseError) {
+      console.error('Failed to parse AI response as JSON:', content.text);
+      return null;
+    }
+
+    const validated = PortalExtractionSchema.safeParse(rawExtraction);
+    if (!validated.success) {
+      console.error('AI response failed schema validation:', validated.error.errors);
+      return null;
+    }
+
+    const extraction = validated.data as PortalExtraction;
     if (!extraction.type) return null;
     
     return extraction;
