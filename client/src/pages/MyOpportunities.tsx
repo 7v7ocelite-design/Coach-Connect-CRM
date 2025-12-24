@@ -75,6 +75,27 @@ function getDivisionBadgeColor(division: string | null) {
   return "bg-gray-500 text-white";
 }
 
+function ScoreBar({ label, score }: { label: string; score: number }) {
+  const barColor = score >= 80 ? 'bg-green-500' 
+    : score >= 60 ? 'bg-amber-500' 
+    : 'bg-gray-400';
+  
+  return (
+    <div className="flex-1">
+      <div className="flex items-center justify-between text-xs mb-1">
+        <span className="text-gray-500">{label}</span>
+        <span className="font-medium">{score}</span>
+      </div>
+      <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+        <div 
+          className={`h-full rounded-full transition-all ${barColor}`}
+          style={{ width: `${score}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function MatchCard({
   match,
   onUpdateStatus,
@@ -196,42 +217,11 @@ function MatchCard({
                   <h4 className="text-sm font-semibold text-gray-700 mb-3">
                     Fit Score Breakdown
                   </h4>
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
-                    <div className="text-center">
-                      <div className="text-xs text-gray-500 mb-1">Position</div>
-                      <Progress value={match.positionNeedScore} className="h-2" />
-                      <div className="text-xs font-medium mt-1">
-                        {match.positionNeedScore}%
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-xs text-gray-500 mb-1">Level</div>
-                      <Progress value={match.levelFitScore} className="h-2" />
-                      <div className="text-xs font-medium mt-1">
-                        {match.levelFitScore}%
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-xs text-gray-500 mb-1">Academic</div>
-                      <Progress value={match.academicFitScore} className="h-2" />
-                      <div className="text-xs font-medium mt-1">
-                        {match.academicFitScore}%
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-xs text-gray-500 mb-1">Location</div>
-                      <Progress value={match.geographicFitScore} className="h-2" />
-                      <div className="text-xs font-medium mt-1">
-                        {match.geographicFitScore}%
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-xs text-gray-500 mb-1">Athletic</div>
-                      <Progress value={match.athleticFitScore} className="h-2" />
-                      <div className="text-xs font-medium mt-1">
-                        {match.athleticFitScore}%
-                      </div>
-                    </div>
+                  <div className="flex items-center gap-4 mb-4">
+                    <ScoreBar label="Position Need" score={match.positionNeedScore} />
+                    <ScoreBar label="Level Fit" score={match.levelFitScore} />
+                    <ScoreBar label="Academics" score={match.academicFitScore} />
+                    <ScoreBar label="Location" score={match.geographicFitScore} />
                   </div>
 
                   {match.matchReasons && match.matchReasons.length > 0 && (
