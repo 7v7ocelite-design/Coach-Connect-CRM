@@ -106,7 +106,7 @@ function ConferenceBadge({ conference }: { conference: string }) {
   const shortName = conference.length > 10 ? conference.substring(0, 8) + '..' : conference;
   
   return (
-    <span className="px-2 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider bg-[#242B33] text-gray-400 border border-[#2D353F]">
+    <span className="px-2 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider bg-gray-700 text-gray-300 border border-gray-600">
       {shortName}
     </span>
   );
@@ -127,7 +127,7 @@ function ContactButton({
     return (
       <button 
         disabled
-        className="p-2 rounded-lg bg-[#242B33] text-gray-600 cursor-not-allowed"
+        className="p-2 rounded-lg bg-gray-700 text-gray-500 cursor-not-allowed"
         title={`No ${type} available`}
       >
         {icon}
@@ -158,7 +158,7 @@ function ContactButton({
   return (
     <button 
       onClick={handleClick}
-      className={cn("p-2 rounded-lg bg-[#242B33] transition-colors", colors[type])}
+      className={cn("p-2 rounded-lg bg-gray-700 transition-colors", colors[type])}
       title={value}
       data-testid={`button-${type}-${value?.substring(0, 10)}`}
     >
@@ -222,7 +222,7 @@ export function EASportsCoachCard({
   return (
     <div 
       className={cn(
-        "bg-[#1A1F26] rounded-xl border border-[#2D353F] overflow-hidden",
+        "bg-gray-800 rounded-xl border border-gray-600 overflow-hidden",
         "hover:border-[#D4A843] transition-all group",
         className
       )} 
@@ -244,7 +244,7 @@ export function EASportsCoachCard({
                 {schoolName}
               </button>
               {mascot && (
-                <span className="text-gray-500 text-xs">({mascot})</span>
+                <span className="text-gray-400 text-xs">({mascot})</span>
               )}
               {division && <DivisionBadge division={division} />}
               {conference && <ConferenceBadge conference={conference} />}
@@ -252,7 +252,7 @@ export function EASportsCoachCard({
             
             <p className="text-gray-400 text-sm mt-2 truncate">{position || "Position Coach"}</p>
             {state && (
-              <p className="text-gray-500 text-xs mt-1">{state}</p>
+              <p className="text-gray-400 text-xs mt-1">{state}</p>
             )}
           </div>
           
@@ -262,7 +262,7 @@ export function EASportsCoachCard({
               "p-2 rounded-lg transition-all shrink-0",
               isSaved 
                 ? 'bg-red-500/20 text-red-400' 
-                : 'bg-[#242B33] text-gray-400 hover:text-white'
+                : 'bg-gray-700 text-gray-400 hover:text-white'
             )}
             data-testid={`button-save-${id}`}
           >
@@ -359,9 +359,9 @@ export function EASportsCoachCard({
       </div>
       
       {expanded && (
-        <div className="border-t border-[#2D353F] bg-[#0F1419]/50">
+        <div className="border-t border-gray-600 bg-gray-900/50">
           {/* Tabs */}
-          <div className="flex border-b border-[#2D353F]">
+          <div className="flex border-b border-gray-600">
             <button 
               onClick={() => setActiveTab('info')}
               data-testid={`tab-info-${id}`}
@@ -450,7 +450,7 @@ export function EASportsCoachCard({
                   <p className="text-gray-500 text-sm text-center py-4">No recent posts found</p>
                 ) : (
                   tweets.slice(0, 3).map((tweet) => (
-                    <div key={tweet.id} className="bg-[#1A1F26] rounded-lg p-3 border border-[#2D353F]">
+                    <div key={tweet.id} className="bg-gray-800 rounded-lg p-3 border border-gray-600">
                       <p className="text-white text-sm leading-relaxed">{tweet.text}</p>
                       <div className="flex items-center justify-between mt-2 text-xs text-gray-500">
                         {tweet.created_at && (
@@ -495,7 +495,7 @@ export function EASportsCoachCard({
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block bg-[#1A1F26] rounded-lg p-3 border border-[#2D353F] hover:border-[#D4A843] transition-colors"
+                      className="block bg-gray-800 rounded-lg p-3 border border-gray-600 hover:border-[#D4A843] transition-colors"
                     >
                       <h4 className="text-white text-sm font-medium line-clamp-2">{item.title}</h4>
                       <p className="text-gray-400 text-xs mt-1 line-clamp-2">{item.snippet}</p>
