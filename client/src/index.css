@@ -9,7 +9,6 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   
-  /* Color Palette: Clean Opulence */
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   
@@ -56,98 +55,99 @@
   --font-sans: 'Outfit', sans-serif;
   --font-heading: 'Bebas Neue', sans-serif;
   
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 }
 
 :root {
-  /* White & Gold Palette */
-  --background: 0 0% 98%; /* Soft Off-White #FAFAFA */
-  --foreground: 222 47% 11%; /* Deep Navy #0f172a */
+  --background: 220 20% 7%;
+  --foreground: 0 0% 95%;
 
-  --card: 0 0% 100%; /* Pure White */
-  --card-foreground: 222 47% 11%;
+  --card: 220 18% 10%;
+  --card-foreground: 0 0% 95%;
 
-  --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
+  --popover: 220 18% 12%;
+  --popover-foreground: 0 0% 95%;
 
-  /* Primary Accent: Metallic Gold #D4AF37 -> HSL 46 66% 52% */
-  --primary: 46 66% 52%;
-  --primary-foreground: 222 47% 11%; /* Navy text on gold button */
+  --primary: 142 71% 45%;
+  --primary-foreground: 0 0% 100%;
 
-  /* Secondary: Light Grey-Blue #F1F5F9 */
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 215 16% 47%; /* Slate #64748b */
+  --secondary: 220 16% 16%;
+  --secondary-foreground: 0 0% 85%;
 
-  --muted: 210 40% 96%;
-  --muted-foreground: 215 16% 47%;
+  --muted: 220 14% 18%;
+  --muted-foreground: 220 10% 55%;
 
-  --accent: 46 66% 95%; /* Very light gold tint for hovers */
-  --accent-foreground: 46 66% 40%; /* Darker gold for text */
+  --accent: 45 93% 47%;
+  --accent-foreground: 0 0% 5%;
 
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
 
-  --border: 214 32% 91%; /* Light Grey */
-  --input: 214 32% 91%;
-  --ring: 46 66% 52%; /* Gold Ring */
+  --border: 220 14% 18%;
+  --input: 220 14% 20%;
+  --ring: 142 71% 45%;
 
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 
-  --sidebar: 0 0% 100%;
-  --sidebar-foreground: 222 47% 11%;
-  --sidebar-primary: 46 66% 52%;
-  --sidebar-primary-foreground: 222 47% 11%;
-  --sidebar-accent: 210 40% 96%;
-  --sidebar-accent-foreground: 222 47% 11%;
-  --sidebar-border: 214 32% 91%;
-  --sidebar-ring: 46 66% 52%;
+  --sidebar: 220 20% 8%;
+  --sidebar-foreground: 0 0% 95%;
+  --sidebar-primary: 142 71% 45%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 220 16% 14%;
+  --sidebar-accent-foreground: 0 0% 95%;
+  --sidebar-border: 220 14% 16%;
+  --sidebar-ring: 142 71% 45%;
   
-  /* Chart Colors - Navy to Gold Spectrum */
-  --chart-1: 46 66% 52%; /* Gold */
-  --chart-2: 222 47% 11%; /* Navy */
-  --chart-3: 215 16% 47%; /* Slate */
-  --chart-4: 46 66% 70%; /* Light Gold */
-  --chart-5: 222 47% 30%; /* Light Navy */
+  --chart-1: 142 71% 45%;
+  --chart-2: 45 93% 47%;
+  --chart-3: 280 65% 60%;
+  --chart-4: 199 89% 48%;
+  --chart-5: 0 72% 51%;
+  
+  --ncaa-green: 142 71% 45%;
+  --ncaa-gold: 45 93% 47%;
+  --ncaa-purple: 280 65% 60%;
+  --ncaa-blue: 199 89% 48%;
+  --ncaa-red: 0 72% 51%;
 }
 
 .dark {
-  /* Inverting for a "Dark Future" look if needed, but sticking to White/Gold as requested primarily */
-  --background: 222 47% 11%;
-  --foreground: 0 0% 98%;
+  --background: 220 20% 7%;
+  --foreground: 0 0% 95%;
 
-  --card: 222 47% 13%;
-  --card-foreground: 0 0% 98%;
+  --card: 220 18% 10%;
+  --card-foreground: 0 0% 95%;
 
-  --popover: 222 47% 13%;
-  --popover-foreground: 0 0% 98%;
+  --popover: 220 18% 12%;
+  --popover-foreground: 0 0% 95%;
 
-  --primary: 46 66% 52%;
-  --primary-foreground: 222 47% 11%;
+  --primary: 142 71% 45%;
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 217 19% 27%;
-  --secondary-foreground: 0 0% 98%;
+  --secondary: 220 16% 16%;
+  --secondary-foreground: 0 0% 85%;
 
-  --muted: 217 19% 27%;
-  --muted-foreground: 215 20% 65%;
+  --muted: 220 14% 18%;
+  --muted-foreground: 220 10% 55%;
 
-  --accent: 217 19% 27%;
-  --accent-foreground: 0 0% 98%;
+  --accent: 45 93% 47%;
+  --accent-foreground: 0 0% 5%;
 
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 98%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
 
-  --border: 217 19% 27%;
-  --input: 217 19% 27%;
-  --ring: 46 66% 52%;
+  --border: 220 14% 18%;
+  --input: 220 14% 20%;
+  --ring: 142 71% 45%;
   
-  --sidebar: 222 47% 11%;
-  --sidebar-foreground: 0 0% 98%;
-  --sidebar-primary: 46 66% 52%;
-  --sidebar-primary-foreground: 222 47% 11%;
-  --sidebar-accent: 217 19% 27%;
-  --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-border: 217 19% 27%;
-  --sidebar-ring: 46 66% 52%;
+  --sidebar: 220 20% 8%;
+  --sidebar-foreground: 0 0% 95%;
+  --sidebar-primary: 142 71% 45%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 220 16% 14%;
+  --sidebar-accent-foreground: 0 0% 95%;
+  --sidebar-border: 220 14% 16%;
+  --sidebar-ring: 142 71% 45%;
 }
 
 @layer base {
@@ -162,23 +162,204 @@
   }
 }
 
-/* Custom Gold Gradient Text */
+.ncaa-green { color: hsl(142 71% 45%); }
+.ncaa-gold { color: hsl(45 93% 47%); }
+.ncaa-purple { color: hsl(280 65% 60%); }
+.ncaa-blue { color: hsl(199 89% 48%); }
+
+.bg-ncaa-green { background-color: hsl(142 71% 45%); }
+.bg-ncaa-gold { background-color: hsl(45 93% 47%); }
+.bg-ncaa-purple { background-color: hsl(280 65% 60%); }
+.bg-ncaa-blue { background-color: hsl(199 89% 48%); }
+
+.ovr-badge {
+  @apply relative flex items-center justify-center rounded-lg font-heading text-white font-bold;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.ovr-elite {
+  background: linear-gradient(135deg, hsl(280 65% 55%) 0%, hsl(280 65% 45%) 100%);
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+}
+
+.ovr-star {
+  background: linear-gradient(135deg, hsl(142 71% 50%) 0%, hsl(142 71% 40%) 100%);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);
+}
+
+.ovr-solid {
+  background: linear-gradient(135deg, hsl(45 93% 52%) 0%, hsl(45 93% 42%) 100%);
+  box-shadow: 0 0 20px rgba(234, 179, 8, 0.4);
+}
+
+.ovr-prospect {
+  background: linear-gradient(135deg, hsl(199 89% 53%) 0%, hsl(199 89% 43%) 100%);
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.4);
+}
+
+.stat-pill {
+  @apply px-3 py-1.5 rounded bg-secondary/80 text-center min-w-[60px];
+}
+
+.stat-pill-label {
+  @apply text-[10px] uppercase tracking-wider text-muted-foreground font-medium;
+}
+
+.stat-pill-value {
+  @apply text-lg font-heading font-bold text-foreground;
+}
+
+.game-card {
+  @apply relative bg-card border border-border rounded-xl overflow-hidden transition-all duration-300;
+  background: linear-gradient(180deg, hsl(220 18% 12%) 0%, hsl(220 18% 9%) 100%);
+}
+
+.game-card:hover {
+  @apply border-primary/50;
+  box-shadow: 0 0 30px rgba(34, 197, 94, 0.15);
+  transform: translateY(-2px);
+}
+
+.game-card-header {
+  @apply p-4 border-b border-border/50;
+}
+
+.game-card-body {
+  @apply p-4;
+}
+
+.hud-stat-card {
+  @apply relative overflow-hidden rounded-xl p-5;
+  background: linear-gradient(135deg, hsl(220 18% 14%) 0%, hsl(220 18% 10%) 100%);
+  border: 1px solid hsl(220 14% 20%);
+}
+
+.hud-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+}
+
+.hud-stat-card.green::before { background: linear-gradient(90deg, hsl(142 71% 45%), hsl(142 71% 35%)); }
+.hud-stat-card.gold::before { background: linear-gradient(90deg, hsl(45 93% 47%), hsl(45 93% 37%)); }
+.hud-stat-card.purple::before { background: linear-gradient(90deg, hsl(280 65% 60%), hsl(280 65% 50%)); }
+.hud-stat-card.blue::before { background: linear-gradient(90deg, hsl(199 89% 48%), hsl(199 89% 38%)); }
+
+.progress-bar-ncaa {
+  @apply h-2 rounded-full overflow-hidden;
+  background: hsl(220 14% 20%);
+}
+
+.progress-bar-ncaa-fill {
+  @apply h-full rounded-full transition-all duration-500;
+}
+
+.progress-bar-ncaa-fill.green { background: linear-gradient(90deg, hsl(142 71% 45%), hsl(142 60% 55%)); }
+.progress-bar-ncaa-fill.gold { background: linear-gradient(90deg, hsl(45 93% 47%), hsl(45 80% 55%)); }
+.progress-bar-ncaa-fill.purple { background: linear-gradient(90deg, hsl(280 65% 60%), hsl(280 55% 70%)); }
+
+.filter-chip {
+  @apply px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer;
+  background: hsl(220 16% 16%);
+  border: 1px solid hsl(220 14% 22%);
+  color: hsl(220 10% 70%);
+}
+
+.filter-chip:hover {
+  background: hsl(220 16% 20%);
+  border-color: hsl(220 14% 28%);
+}
+
+.filter-chip.active {
+  background: hsl(142 71% 45%);
+  border-color: hsl(142 71% 45%);
+  color: white;
+}
+
+.star-rating {
+  @apply flex gap-0.5;
+}
+
+.star-rating .star {
+  @apply w-4 h-4;
+}
+
+.star-rating .star.filled {
+  color: hsl(45 93% 47%);
+}
+
+.star-rating .star.empty {
+  color: hsl(220 14% 25%);
+}
+
+.position-badge {
+  @apply inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider;
+}
+
+.position-badge.offense { background: hsl(142 71% 20%); color: hsl(142 71% 60%); }
+.position-badge.defense { background: hsl(0 72% 20%); color: hsl(0 72% 65%); }
+.position-badge.special { background: hsl(280 65% 20%); color: hsl(280 65% 70%); }
+
+.division-badge {
+  @apply inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider;
+}
+
+.division-badge.fbs { background: hsl(142 71% 20%); color: hsl(142 71% 60%); }
+.division-badge.fcs { background: hsl(45 93% 20%); color: hsl(45 93% 60%); }
+.division-badge.d2 { background: hsl(199 89% 20%); color: hsl(199 89% 60%); }
+.division-badge.d3 { background: hsl(280 65% 20%); color: hsl(280 65% 60%); }
+
+.glow-green {
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.3), 0 0 40px rgba(34, 197, 94, 0.1);
+}
+
+.glow-gold {
+  box-shadow: 0 0 20px rgba(234, 179, 8, 0.3), 0 0 40px rgba(234, 179, 8, 0.1);
+}
+
+.glow-purple {
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.3), 0 0 40px rgba(168, 85, 247, 0.1);
+}
+
 .text-gold-gradient {
-  background: linear-gradient(to right, hsl(46, 66%, 45%), hsl(46, 66%, 60%), hsl(46, 66%, 45%));
+  background: linear-gradient(to right, hsl(45 93% 45%), hsl(45 93% 60%), hsl(45 93% 45%));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
   color: transparent;
 }
 
-/* Luxury Card Shadow */
 .shadow-luxury {
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
 }
 
-.border-gold-hover {
-  @apply border border-transparent transition-colors duration-300;
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
 }
-.border-gold-hover:hover {
-  @apply border-primary/50;
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.scrollbar-ncaa::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-ncaa::-webkit-scrollbar-track {
+  background: hsl(220 18% 10%);
+  border-radius: 3px;
+}
+
+.scrollbar-ncaa::-webkit-scrollbar-thumb {
+  background: hsl(220 14% 25%);
+  border-radius: 3px;
+}
+
+.scrollbar-ncaa::-webkit-scrollbar-thumb:hover {
+  background: hsl(220 14% 35%);
 }
