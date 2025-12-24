@@ -1,7 +1,10 @@
 import { useState } from "react";
 import Layout from "@/components/Layout";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Loader2, ExternalLink, MapPin, Users, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
+import type { Coach } from "@shared/schema";
 
 const STATE_COORDS: Record<string, { x: number; y: number; abbr: string }> = {
   "Alabama": { x: 580, y: 340, abbr: "AL" },
@@ -56,7 +59,8 @@ const STATE_COORDS: Record<string, { x: number; y: number; abbr: string }> = {
   "Wyoming": { x: 270, y: 170, abbr: "WY" },
 };
 
-function getColorByCount(count: number): string {
+function getColorByCount(count: number, isSelected: boolean): string {
+  if (isSelected) return "#D4A843";
   if (count === 0) return "#E5E7EB";
   if (count <= 5) return "#D1FAE5";
   if (count <= 15) return "#6EE7B7";
@@ -65,13 +69,15 @@ function getColorByCount(count: number): string {
   return "#047857";
 }
 
-function getTextColor(count: number): string {
+function getTextColor(count: number, isSelected: boolean): string {
+  if (isSelected) return "#1F2937";
   if (count <= 15) return "#1F2937";
   return "#FFFFFF";
 }
 
 export default function MapView() {
   const [hoveredState, setHoveredState] = useState<string | null>(null);
+  const [selectedState, setSelectedState] = useState<string | null>(null);
 
   const { data: stateData, isLoading } = useQuery({
     queryKey: ["/api/coaches/by-state"],
@@ -81,8 +87,23 @@ export default function MapView() {
     },
   });
 
+  const { data: stateCoaches, isLoading: coachesLoading } = useQuery({
+    queryKey: ["/api/coaches", { state: selectedState }],
+    queryFn: async () => {
+      if (!selectedState) return [];
+      const abbr = STATE_COORDS[selectedState]?.abbr || selectedState;
+      const res = await fetch(`/api/coaches?state=${encodeURIComponent(abbr)}`, { credentials: "include" });
+      return res.json();
+    },
+    enabled: !!selectedState,
+  });
+
   const stateCounts: Record<string, number> = stateData?.stateCounts || {};
   const totalCoaches = Object.values(stateCounts).reduce((sum: number, count: any) => sum + (count || 0), 0);
+
+  const handleStateClick = (state: string) => {
+    setSelectedState(selectedState === state ? null : state);
+  };
 
   if (isLoading) {
     return (
@@ -94,101 +115,187 @@ export default function MapView() {
     );
   }
 
+  const selectedAbbr = selectedState ? STATE_COORDS[selectedState]?.abbr : null;
+  const coaches: Coach[] = stateCoaches || [];
+
   return (
     <Layout>
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-heading font-bold">Coach Map</h1>
+            <h1 className="text-4xl font-heading font-bold" data-testid="text-map-title">Coach Map</h1>
             <p className="text-muted-foreground">
               {totalCoaches.toLocaleString()} coaches across the United States
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border p-6 shadow-sm">
-          <div className="relative">
-            <svg viewBox="0 0 800 500" className="w-full h-auto">
-              {Object.entries(STATE_COORDS).map(([state, coords]) => {
-                const count = stateCounts[state] || stateCounts[coords.abbr] || 0;
-                const isHovered = hoveredState === state;
-                
-                return (
-                  <g
-                    key={state}
-                    onMouseEnter={() => setHoveredState(state)}
-                    onMouseLeave={() => setHoveredState(null)}
-                    className="cursor-pointer transition-all"
-                  >
-                    <circle
-                      cx={coords.x}
-                      cy={coords.y}
-                      r={isHovered ? 28 : 24}
-                      fill={getColorByCount(count)}
-                      stroke={isHovered ? "#D4A843" : "#9CA3AF"}
-                      strokeWidth={isHovered ? 3 : 1}
-                      className="transition-all duration-200"
-                    />
-                    <text
-                      x={coords.x}
-                      y={coords.y - 5}
-                      textAnchor="middle"
-                      fill={getTextColor(count)}
-                      fontSize="10"
-                      fontWeight="bold"
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white rounded-xl border p-6 shadow-sm">
+            <div className="relative">
+              <svg viewBox="0 0 800 500" className="w-full h-auto">
+                {Object.entries(STATE_COORDS).map(([state, coords]) => {
+                  const count = stateCounts[state] || stateCounts[coords.abbr] || 0;
+                  const isHovered = hoveredState === state;
+                  const isSelected = selectedState === state;
+                  
+                  return (
+                    <g
+                      key={state}
+                      onMouseEnter={() => setHoveredState(state)}
+                      onMouseLeave={() => setHoveredState(null)}
+                      onClick={() => handleStateClick(state)}
+                      className="cursor-pointer transition-all"
+                      data-testid={`state-${coords.abbr}`}
                     >
-                      {coords.abbr}
-                    </text>
-                    <text
-                      x={coords.x}
-                      y={coords.y + 8}
-                      textAnchor="middle"
-                      fill={getTextColor(count)}
-                      fontSize="9"
-                    >
-                      {count}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+                      <circle
+                        cx={coords.x}
+                        cy={coords.y}
+                        r={isSelected ? 30 : isHovered ? 28 : 24}
+                        fill={getColorByCount(count, isSelected)}
+                        stroke={isSelected ? "#B8860B" : isHovered ? "#D4A843" : "#9CA3AF"}
+                        strokeWidth={isSelected ? 4 : isHovered ? 3 : 1}
+                        className="transition-all duration-200"
+                      />
+                      <text
+                        x={coords.x}
+                        y={coords.y - 5}
+                        textAnchor="middle"
+                        fill={getTextColor(count, isSelected)}
+                        fontSize="10"
+                        fontWeight="bold"
+                      >
+                        {coords.abbr}
+                      </text>
+                      <text
+                        x={coords.x}
+                        y={coords.y + 8}
+                        textAnchor="middle"
+                        fill={getTextColor(count, isSelected)}
+                        fontSize="9"
+                      >
+                        {count}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
 
-            {hoveredState && (
-              <div className="absolute top-4 right-4 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-lg">
-                <p className="font-bold">{hoveredState}</p>
-                <p className="text-sm text-gray-300">
-                  {stateCounts[hoveredState] || stateCounts[STATE_COORDS[hoveredState]?.abbr] || 0} coaches
+              {hoveredState && !selectedState && (
+                <div className="absolute top-4 right-4 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-lg">
+                  <p className="font-bold">{hoveredState}</p>
+                  <p className="text-sm text-gray-300">
+                    {stateCounts[hoveredState] || stateCounts[STATE_COORDS[hoveredState]?.abbr] || 0} coaches
+                  </p>
+                  <p className="text-xs text-gray-400 mt-1">Click to view details</p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-6 flex items-center justify-center gap-4 flex-wrap">
+              <span className="text-sm text-gray-500">Coach Count:</span>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded" style={{ backgroundColor: "#E5E7EB" }} />
+                <span className="text-xs">0</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded" style={{ backgroundColor: "#D1FAE5" }} />
+                <span className="text-xs">1-5</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded" style={{ backgroundColor: "#6EE7B7" }} />
+                <span className="text-xs">6-15</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded" style={{ backgroundColor: "#10B981" }} />
+                <span className="text-xs">16-30</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded" style={{ backgroundColor: "#059669" }} />
+                <span className="text-xs">31-50</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded" style={{ backgroundColor: "#047857" }} />
+                <span className="text-xs">50+</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+            {selectedState ? (
+              <div className="h-full flex flex-col">
+                <div className="p-4 border-b bg-gray-50 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-5 w-5 text-primary" />
+                    <h2 className="font-bold text-lg">{selectedState}</h2>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setSelectedState(null)}
+                    data-testid="button-close-panel"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                
+                <div className="p-4 border-b">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">
+                        {coaches.length} coaches
+                      </span>
+                    </div>
+                    <Link href={`/database?state=${selectedAbbr}`}>
+                      <Button size="sm" data-testid="button-view-all">
+                        View All
+                        <ExternalLink className="h-3 w-3 ml-1" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto max-h-[400px]">
+                  {coachesLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                  ) : coaches.length === 0 ? (
+                    <div className="p-4 text-center text-muted-foreground">
+                      No coaches found in {selectedState}
+                    </div>
+                  ) : (
+                    <div className="divide-y">
+                      {coaches.slice(0, 10).map((coach: Coach) => (
+                        <div
+                          key={coach.id}
+                          className="p-3 hover:bg-gray-50 transition-colors"
+                          data-testid={`coach-preview-${coach.id}`}
+                        >
+                          <p className="font-medium text-sm">{coach.name}</p>
+                          <p className="text-xs text-muted-foreground">{coach.school}</p>
+                          <p className="text-xs text-muted-foreground">{coach.position}</p>
+                        </div>
+                      ))}
+                      {coaches.length > 10 && (
+                        <div className="p-3 text-center text-sm text-muted-foreground">
+                          +{coaches.length - 10} more coaches
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center p-6 text-center">
+                <MapPin className="h-12 w-12 text-gray-300 mb-4" />
+                <h3 className="font-medium text-gray-700">Select a State</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Click on any state to view coaches in that area
                 </p>
               </div>
             )}
-          </div>
-
-          <div className="mt-6 flex items-center justify-center gap-4 flex-wrap">
-            <span className="text-sm text-gray-500">Coach Count:</span>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded" style={{ backgroundColor: "#E5E7EB" }} />
-              <span className="text-xs">0</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded" style={{ backgroundColor: "#D1FAE5" }} />
-              <span className="text-xs">1-5</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded" style={{ backgroundColor: "#6EE7B7" }} />
-              <span className="text-xs">6-15</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded" style={{ backgroundColor: "#10B981" }} />
-              <span className="text-xs">16-30</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded" style={{ backgroundColor: "#059669" }} />
-              <span className="text-xs">31-50</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded" style={{ backgroundColor: "#047857" }} />
-              <span className="text-xs">50+</span>
-            </div>
           </div>
         </div>
       </div>

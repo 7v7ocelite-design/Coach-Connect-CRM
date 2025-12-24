@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import Layout from "@/components/Layout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -69,8 +70,12 @@ const cleanSchoolName = (name: string | null | undefined): string => {
 };
 
 export default function CoachDatabase() {
+  const searchString = useSearch();
+  const urlParams = new URLSearchParams(searchString);
+  const initialState = urlParams.get("state") || "";
+  
   const [searchTerm, setSearchTerm] = useState("");
-  const [stateFilter, setStateFilter] = useState("");
+  const [stateFilter, setStateFilter] = useState(initialState);
   const [divisionFilter, setDivisionFilter] = useState("");
   const [positionFilter, setPositionFilter] = useState("");
   const [gmOnlyFilter, setGmOnlyFilter] = useState(false);
@@ -81,6 +86,14 @@ export default function CoachDatabase() {
   const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const stateFromUrl = params.get("state");
+    if (stateFromUrl) {
+      setStateFilter(stateFromUrl);
+    }
+  }, [searchString]);
 
   // Fetch user activity stats
   const { data: activityStats, refetch: refetchStats } = useQuery<{ viewedCount: number; savedCount: number; contactedCount: number }>({
