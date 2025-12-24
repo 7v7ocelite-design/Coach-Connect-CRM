@@ -650,6 +650,72 @@ function normalizeDivision(division: string | null): string {
   return upper || '';
 }
 
+// Twitter Feed Section Component
+function TwitterFeedSection({ handle }: { handle: string }) {
+  const cleanHandle = handle.replace('@', '');
+  
+  const { data, isLoading } = useQuery({
+    queryKey: ['coach-tweets', cleanHandle],
+    queryFn: async () => {
+      const res = await fetch(`/api/coaches/tweets/${cleanHandle}`);
+      return res.json();
+    },
+    staleTime: 60 * 60 * 1000, // 1 hour
+  });
+
+  const tweets = data?.tweets || [];
+
+  if (isLoading) {
+    return (
+      <div className="mt-3 pt-3 border-t border-gray-100">
+        <p className="text-xs text-muted-foreground mb-2">Recent Posts</p>
+        <div className="flex items-center justify-center py-4">
+          <div className="h-5 w-5 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
+  if (tweets.length === 0) {
+    return (
+      <div className="mt-3 pt-3 border-t border-gray-100">
+        <p className="text-xs text-muted-foreground mb-2">Recent Posts</p>
+        <p className="text-sm text-gray-400 italic">No recent posts found</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t border-gray-100">
+      <p className="text-xs text-muted-foreground mb-2">Recent Posts</p>
+      <div className="space-y-2">
+        {tweets.slice(0, 3).map((tweet: any) => (
+          <div key={tweet.id} className="bg-gray-50 rounded-lg p-3 text-sm">
+            <p className="text-gray-700 line-clamp-3">{tweet.text}</p>
+            <div className="flex items-center justify-between mt-2 text-xs text-gray-400">
+              {tweet.created_at && (
+                <span>{new Date(tweet.created_at).toLocaleDateString()}</span>
+              )}
+              {tweet.public_metrics && (
+                <span>{tweet.public_metrics.like_count} likes</span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <a
+        href={`https://twitter.com/${cleanHandle}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-sky-500 text-xs hover:underline mt-2 inline-block"
+        onClick={e => e.stopPropagation()}
+      >
+        View all on X →
+      </a>
+    </div>
+  );
+}
+
 function getDivisionBadgeColor(division: string | null) {
   const normalized = normalizeDivision(division);
   switch (normalized) {
@@ -984,6 +1050,11 @@ function CoachCard({
                   )}
                   {!coach.email && !coach.phone && !coach.socialMedia && !coach.twitter && (
                     <p className="text-sm text-gray-400 italic">No contact information available</p>
+                  )}
+
+                  {/* Twitter Feed Section */}
+                  {(coach.socialMedia || coach.twitter) && (
+                    <TwitterFeedSection handle={coach.socialMedia || coach.twitter} />
                   )}
                   
                   {/* School Links Section */}
