@@ -3174,7 +3174,29 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const { position, currentSchool, eligibility, preferredDivisions, preferredConferences } = req.body;
+      const { 
+        firstName,
+        lastName,
+        position, 
+        currentSchool, 
+        graduationYear,
+        height,
+        weight,
+        gpa,
+        eligibility, 
+        yearsPlayed,
+        hasRedshirt,
+        transferCount,
+        snapCount2024,
+        snapCountTotal,
+        snapCountSource,
+        preferredDivisions, 
+        preferredConferences,
+        preferredStates,
+        bio,
+        twitterHandle,
+        hudlLink
+      } = req.body;
 
       // Upsert the profile
       const [existing] = await db.select()
@@ -3182,25 +3204,39 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         .where(eq(userProfiles.userId, userId))
         .limit(1);
 
+      const profileData = {
+        firstName,
+        lastName,
+        position,
+        currentSchool,
+        graduationYear: graduationYear ? parseInt(graduationYear) : null,
+        height,
+        weight: weight ? parseInt(weight) : null,
+        gpa: gpa || null,
+        eligibility,
+        yearsPlayed: yearsPlayed ? parseInt(yearsPlayed) : null,
+        hasRedshirt: hasRedshirt || false,
+        transferCount: transferCount ? parseInt(transferCount) : 0,
+        snapCount2024: snapCount2024 ? parseInt(snapCount2024) : null,
+        snapCountTotal: snapCountTotal ? parseInt(snapCountTotal) : null,
+        snapCountSource,
+        preferredDivisions: preferredDivisions ? JSON.stringify(preferredDivisions) : null,
+        preferredConferences: preferredConferences ? JSON.stringify(preferredConferences) : null,
+        preferredStates: preferredStates ? JSON.stringify(preferredStates) : null,
+        bio,
+        twitterHandle,
+        hudlLink,
+        updatedAt: new Date(),
+      };
+
       if (existing) {
         await db.update(userProfiles)
-          .set({
-            position,
-            currentSchool,
-            eligibility,
-            preferredDivisions: preferredDivisions ? JSON.stringify(preferredDivisions) : null,
-            preferredConferences: preferredConferences ? JSON.stringify(preferredConferences) : null,
-            updatedAt: new Date(),
-          })
+          .set(profileData)
           .where(eq(userProfiles.userId, userId));
       } else {
         await db.insert(userProfiles).values({
           userId,
-          position,
-          currentSchool,
-          eligibility,
-          preferredDivisions: preferredDivisions ? JSON.stringify(preferredDivisions) : null,
-          preferredConferences: preferredConferences ? JSON.stringify(preferredConferences) : null,
+          ...profileData,
         });
       }
 
