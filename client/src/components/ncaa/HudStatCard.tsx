@@ -38,9 +38,9 @@ export function HudStatCard({
       <p className={cn("text-3xl font-heading font-bold", valueColorClasses[color])}>
         {value}
       </p>
-      <p className="text-sm text-foreground/80 font-medium">{label}</p>
+      <p className="text-sm text-white font-medium">{label}</p>
       {sublabel && (
-        <p className="text-xs text-muted-foreground mt-1">{sublabel}</p>
+        <p className="text-xs text-white/70 mt-1">{sublabel}</p>
       )}
     </div>
   );
