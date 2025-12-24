@@ -2040,6 +2040,113 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Verify/unverify AI-detected position need
+  app.patch("/api/admin/position-needs/:id/verify", requireAdmin, async (req, res) => {
+    try {
+      const { verified } = req.body;
+      const need = await storage.updateSchoolPositionNeed(req.params.id, { verified });
+      if (!need) {
+        return res.status(404).json({ error: "Position need not found" });
+      }
+      res.json(need);
+    } catch (error) {
+      console.error("Error verifying position need:", error);
+      res.status(500).json({ error: "Failed to verify position need" });
+    }
+  });
+
+  // Admin: Get position needs stats by source
+  app.get("/api/admin/position-needs/stats", requireAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getPositionNeedsStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching position needs stats:", error);
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  // Admin: Trigger Twitter portal scan
+  app.post("/api/admin/scan/twitter", requireAdmin, async (req, res) => {
+    try {
+      const { processRecentPortalTweets } = await import('./lib/portal-twitter-monitor');
+      const result = await processRecentPortalTweets();
+      res.json({
+        success: true,
+        message: `Processed ${result.processed} tweets, found ${result.entries} portal entries, ${result.commits} commits`,
+        ...result
+      });
+    } catch (error: any) {
+      console.error("Error running Twitter scan:", error);
+      res.status(500).json({ error: error.message || "Failed to run Twitter scan" });
+    }
+  });
+
+  // Admin: Trigger Google News scan for a specific school
+  app.post("/api/admin/scan/news/school", requireAdmin, async (req, res) => {
+    try {
+      const { schoolName } = req.body;
+      if (!schoolName) {
+        return res.status(400).json({ error: "schoolName is required" });
+      }
+      const { scanSingleSchool } = await import('./lib/news-position-scanner');
+      const result = await scanSingleSchool(schoolName);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error scanning school news:", error);
+      res.status(500).json({ error: error.message || "Failed to scan school news" });
+    }
+  });
+
+  // Admin: Trigger bulk news scan (top schools)
+  app.post("/api/admin/scan/news/bulk", requireAdmin, async (req, res) => {
+    try {
+      const { limit = 20 } = req.body;
+      const { scanAllSchoolsForNeeds } = await import('./lib/news-position-scanner');
+      const result = await scanAllSchoolsForNeeds(Math.min(limit, 50));
+      res.json({
+        success: true,
+        message: `Scanned ${result.schoolsScanned} schools, found ${result.totalNewsFound} articles, added ${result.totalNeedsAdded} needs`,
+        ...result
+      });
+    } catch (error: any) {
+      console.error("Error running bulk news scan:", error);
+      res.status(500).json({ error: error.message || "Failed to run bulk news scan" });
+    }
+  });
+
+  // Admin: Process coaching change for position needs
+  app.post("/api/admin/scan/coaching-change", requireAdmin, async (req, res) => {
+    try {
+      const { coachName, fromSchool, toSchool, position, movementType } = req.body;
+      if (!coachName || !position || !movementType) {
+        return res.status(400).json({ error: "coachName, position, and movementType are required" });
+      }
+      
+      const { handleCoachDeparture, handleNewCoachHire } = await import('./lib/coaching-carousel-needs');
+      
+      let result;
+      if (movementType === 'departure') {
+        result = await handleCoachDeparture({ coachName, fromSchool: fromSchool || '', toSchool, position, movementType });
+      } else if (movementType === 'hire') {
+        result = await handleNewCoachHire({ coachName, fromSchool: fromSchool || '', toSchool, position, movementType });
+      } else {
+        return res.status(400).json({ error: "movementType must be 'departure' or 'hire'" });
+      }
+      
+      res.json({
+        success: result.success,
+        message: result.success 
+          ? `Added ${result.needsAdded} needs for positions: ${result.positions.join(', ')}`
+          : 'No needs added (school not found or invalid position)',
+        ...result
+      });
+    } catch (error: any) {
+      console.error("Error processing coaching change:", error);
+      res.status(500).json({ error: error.message || "Failed to process coaching change" });
+    }
+  });
+
   // ===== OPPORTUNITY MATCHING ROUTES =====
   
   // GET /api/opportunities - Get user's matched opportunities (formatted response)

@@ -143,6 +143,7 @@ export interface IStorage {
   createSchoolPositionNeed(need: InsertSchoolPositionNeed): Promise<SchoolPositionNeed>;
   updateSchoolPositionNeed(id: string, updates: Partial<InsertSchoolPositionNeed>): Promise<SchoolPositionNeed | undefined>;
   deleteSchoolPositionNeed(id: string): Promise<boolean>;
+  getPositionNeedsStats(): Promise<{ bySource: { source: string; count: number }[]; byLevel: { level: string; count: number }[]; total: number; verified: number; aiExtracted: number }>;
   
   // Opportunity Matches
   getOpportunityMatches(userId: string): Promise<OpportunityMatch[]>;
@@ -1300,6 +1301,34 @@ export class DatabaseStorage implements IStorage {
   async deleteSchoolPositionNeed(id: string): Promise<boolean> {
     const result = await this.db.delete(schoolPositionNeeds).where(eq(schoolPositionNeeds.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getPositionNeedsStats(): Promise<{ bySource: { source: string; count: number }[]; byLevel: { level: string; count: number }[]; total: number; verified: number; aiExtracted: number }> {
+    const allNeeds = await this.db.select().from(schoolPositionNeeds).where(eq(schoolPositionNeeds.isActive, true));
+    
+    const bySource: Record<string, number> = {};
+    const byLevel: Record<string, number> = {};
+    let verified = 0;
+    let aiExtracted = 0;
+    
+    for (const need of allNeeds) {
+      const source = need.source || 'manual';
+      bySource[source] = (bySource[source] || 0) + 1;
+      
+      const level = need.needLevel || 'medium';
+      byLevel[level] = (byLevel[level] || 0) + 1;
+      
+      if (need.verified) verified++;
+      if (need.aiExtracted) aiExtracted++;
+    }
+    
+    return {
+      bySource: Object.entries(bySource).map(([source, count]) => ({ source, count })),
+      byLevel: Object.entries(byLevel).map(([level, count]) => ({ level, count })),
+      total: allNeeds.length,
+      verified,
+      aiExtracted,
+    };
   }
 
   // Opportunity Matches methods
