@@ -2564,6 +2564,26 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // Get coach counts by state for map view
+  app.get("/api/coaches/by-state", async (req, res) => {
+    try {
+      const coaches = await storage.getCoaches({});
+      const stateCounts: Record<string, number> = {};
+      
+      coaches.forEach((coach) => {
+        const state = coach.state;
+        if (state) {
+          stateCounts[state] = (stateCounts[state] || 0) + 1;
+        }
+      });
+      
+      res.json({ stateCounts, total: coaches.length });
+    } catch (error) {
+      console.error("Error fetching coaches by state:", error);
+      res.status(500).json({ error: "Failed to fetch coach distribution" });
+    }
+  });
+
   // Get all coaches with optional filters
   app.get("/api/coaches", coachesLimiter, async (req, res) => {
     try {

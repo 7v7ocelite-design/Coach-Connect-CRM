@@ -18,7 +18,8 @@ import {
   Heart,
   Radio,
   Trophy,
-  Gamepad2
+  Gamepad2,
+  MapPin
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Opportunities", icon: Flame, href: "/opportunities" },
     { label: "Portal Intel", icon: Zap, href: "/intel" },
     { label: "Live News", icon: Radio, href: "/live-news" },
+    { label: "Coach Map", icon: MapPin, href: "/map" },
     { label: "Find Your Fit", icon: Target, href: "/find-fit" },
     ...(isAdmin ? [{ label: "Admin & AI", icon: Settings, href: "/admin" }] : []),
   ];
