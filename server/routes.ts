@@ -1669,6 +1669,59 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
+
+  // Enhanced Research Agent Endpoints
+
+  // Find contact info for a specific coach
+  app.get('/api/research/contact/:coachName/:schoolName', async (req, res) => {
+    try {
+      const { coachName, schoolName } = req.params;
+      const contactInfo = await researchAgent.findCoachContactInfo(coachName, schoolName);
+      res.json({ success: true, contact: contactInfo });
+    } catch (error: any) {
+      console.error('[Research] Contact info error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get portal trends analysis
+  app.get('/api/research/portal-trends', async (req, res) => {
+    try {
+      const { days = 7 } = req.query;
+      const trends = await researchAgent.analyzePortalTrends(Number(days));
+      res.json({ success: true, trends });
+    } catch (error: any) {
+      console.error('[Research] Portal trends error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get coaching change insights
+  app.get('/api/research/coaching-insights', async (req, res) => {
+    try {
+      const { limit = 20 } = req.query;
+      const insights = await researchAgent.getCoachingChangeInsights(Number(limit));
+      res.json({ success: true, insights });
+    } catch (error: any) {
+      console.error('[Research] Coaching insights error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Run full enhanced research
+  app.get('/api/research/full', async (req, res) => {
+    try {
+      const { trendDays = 7, insightsLimit = 20 } = req.query;
+      const result = await researchAgent.runEnhancedResearch({
+        trendDays: Number(trendDays),
+        insightsLimit: Number(insightsLimit),
+      });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('[Research] Full research error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // Initialize admin account (run once on startup)
   (async () => {
