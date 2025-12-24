@@ -1958,6 +1958,345 @@ export async function registerRoutes(
     }
   });
 
+  // ===== SCHOOL POSITION NEEDS ROUTES =====
+  
+  // Get all position needs (public - for athletes to browse)
+  app.get("/api/position-needs", async (req, res) => {
+    try {
+      const { position, division, needLevel } = req.query;
+      const needs = await storage.getSchoolPositionNeeds({
+        position: position as string | undefined,
+        division: division as string | undefined,
+        needLevel: needLevel as string | undefined,
+      });
+      res.json(needs);
+    } catch (error) {
+      console.error("Error fetching position needs:", error);
+      res.status(500).json({ error: "Failed to fetch position needs" });
+    }
+  });
+
+  // Get single position need
+  app.get("/api/position-needs/:id", async (req, res) => {
+    try {
+      const need = await storage.getSchoolPositionNeed(req.params.id);
+      if (!need) {
+        return res.status(404).json({ error: "Position need not found" });
+      }
+      res.json(need);
+    } catch (error) {
+      console.error("Error fetching position need:", error);
+      res.status(500).json({ error: "Failed to fetch position need" });
+    }
+  });
+
+  // Admin: Create position need
+  app.post("/api/admin/position-needs", requireAdmin, async (req, res) => {
+    try {
+      const need = await storage.createSchoolPositionNeed(req.body);
+      res.json(need);
+    } catch (error) {
+      console.error("Error creating position need:", error);
+      res.status(500).json({ error: "Failed to create position need" });
+    }
+  });
+
+  // Admin: Update position need
+  app.patch("/api/admin/position-needs/:id", requireAdmin, async (req, res) => {
+    try {
+      const need = await storage.updateSchoolPositionNeed(req.params.id, req.body);
+      if (!need) {
+        return res.status(404).json({ error: "Position need not found" });
+      }
+      res.json(need);
+    } catch (error) {
+      console.error("Error updating position need:", error);
+      res.status(500).json({ error: "Failed to update position need" });
+    }
+  });
+
+  // Admin: Delete position need
+  app.delete("/api/admin/position-needs/:id", requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteSchoolPositionNeed(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Position need not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting position need:", error);
+      res.status(500).json({ error: "Failed to delete position need" });
+    }
+  });
+
+  // ===== OPPORTUNITY MATCHING ROUTES =====
+  
+  // Get user's opportunity matches
+  app.get("/api/my-matches", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const matches = await storage.getOpportunityMatches(session.userId);
+      res.json(matches);
+    } catch (error) {
+      console.error("Error fetching matches:", error);
+      res.status(500).json({ error: "Failed to fetch matches" });
+    }
+  });
+
+  // Update match status (viewed, contacted, applied, dismissed)
+  app.patch("/api/my-matches/:id", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      // Verify the match belongs to the authenticated user
+      const existingMatch = await storage.getOpportunityMatch(req.params.id);
+      if (!existingMatch) {
+        return res.status(404).json({ error: "Match not found" });
+      }
+      if (existingMatch.userId !== session.userId) {
+        return res.status(403).json({ error: "Not authorized to update this match" });
+      }
+      
+      const { status } = req.body;
+      const updates: any = { status };
+      
+      if (status === 'viewed') {
+        updates.viewedAt = new Date();
+      } else if (status === 'contacted') {
+        updates.contactedAt = new Date();
+      }
+      
+      const match = await storage.updateOpportunityMatch(req.params.id, updates);
+      if (!match) {
+        return res.status(404).json({ error: "Match not found" });
+      }
+      res.json(match);
+    } catch (error) {
+      console.error("Error updating match:", error);
+      res.status(500).json({ error: "Failed to update match" });
+    }
+  });
+
+  // Generate/refresh matches for current user based on their profile
+  app.post("/api/my-matches/generate", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      // Get user profile
+      const profile = await storage.getUserProfile(session.userId);
+      if (!profile) {
+        return res.status(400).json({ error: "Please complete your profile first" });
+      }
+      
+      if (!profile.position) {
+        return res.status(400).json({ error: "Please set your position in your profile" });
+      }
+      
+      // Clear existing matches
+      await storage.deleteOpportunityMatchesForUser(session.userId);
+      
+      // Get all active position needs
+      const allNeeds = await storage.getSchoolPositionNeeds({});
+      
+      // Filter and score matches
+      const matches: any[] = [];
+      
+      for (const need of allNeeds) {
+        // Calculate fit scores
+        let fitScore = 0;
+        let positionNeedScore = 0;
+        let levelFitScore = 0;
+        let academicFitScore = 0;
+        let geographicFitScore = 0;
+        let athleticFitScore = 0;
+        const matchReasons: string[] = [];
+        
+        // Position match (most important)
+        const positionMatch = profile.position?.toLowerCase() === need.position?.toLowerCase();
+        const positionRelated = isRelatedPosition(profile.position, need.position);
+        
+        if (positionMatch) {
+          positionNeedScore = 100;
+          matchReasons.push(`Exact position match: ${need.position}`);
+        } else if (positionRelated) {
+          positionNeedScore = 70;
+          matchReasons.push(`Related position: ${need.position}`);
+        } else {
+          continue; // Skip if position doesn't match at all
+        }
+        
+        // Need level score
+        const needLevelScores: Record<string, number> = {
+          'critical': 100,
+          'high': 80,
+          'medium': 60,
+          'low': 40
+        };
+        positionNeedScore = Math.round((positionNeedScore * (needLevelScores[need.needLevel || 'medium'] || 60)) / 100);
+        if (need.needLevel === 'critical') {
+          matchReasons.push('URGENT: Critical need');
+        } else if (need.needLevel === 'high') {
+          matchReasons.push('High priority need');
+        }
+        
+        // Division/Level fit
+        if (profile.currentDivision && need.division) {
+          const divisionMatch = profile.currentDivision.toLowerCase().includes(need.division.toLowerCase()) ||
+                               need.division.toLowerCase().includes(profile.currentDivision.toLowerCase());
+          if (divisionMatch) {
+            levelFitScore = 100;
+            matchReasons.push(`Same division level: ${need.division}`);
+          } else {
+            // Check if moving up or down is reasonable
+            const divisionOrder = ['D3', 'D2', 'FCS', 'FBS'];
+            const currentIdx = divisionOrder.findIndex(d => profile.currentDivision?.includes(d));
+            const needIdx = divisionOrder.findIndex(d => need.division?.includes(d));
+            if (Math.abs(currentIdx - needIdx) <= 1) {
+              levelFitScore = 70;
+              matchReasons.push(`Competitive level transition to ${need.division}`);
+            } else {
+              levelFitScore = 40;
+            }
+          }
+        } else {
+          levelFitScore = 50; // Neutral if unknown
+        }
+        
+        // Academic fit
+        if (profile.gpa && need.minGpa) {
+          const profileGpa = Number(profile.gpa);
+          const minGpa = Number(need.minGpa);
+          if (profileGpa >= minGpa) {
+            academicFitScore = 100;
+            matchReasons.push(`Meets GPA requirement (${minGpa})`);
+          } else if (profileGpa >= minGpa - 0.3) {
+            academicFitScore = 60;
+          } else {
+            academicFitScore = 30;
+          }
+        } else {
+          academicFitScore = 70; // Neutral if unknown
+        }
+        
+        // Geographic fit
+        if (profile.preferredStates && need.state) {
+          const preferredList = profile.preferredStates.split(',').map(s => s.trim().toLowerCase());
+          if (preferredList.some(s => need.state?.toLowerCase().includes(s))) {
+            geographicFitScore = 100;
+            matchReasons.push(`Preferred location: ${need.state}`);
+          } else {
+            geographicFitScore = 50;
+          }
+        } else {
+          geographicFitScore = 70; // Neutral if no preference
+        }
+        
+        // Athletic fit - simplified, can be enhanced with measurables
+        athleticFitScore = 70; // Default, would be calculated based on height/weight/speed if available
+        
+        // Calculate overall fit score (weighted average)
+        fitScore = Math.round(
+          (positionNeedScore * 0.35) +
+          (levelFitScore * 0.25) +
+          (academicFitScore * 0.15) +
+          (geographicFitScore * 0.15) +
+          (athleticFitScore * 0.10)
+        );
+        
+        // Add scholarship info
+        if (need.scholarshipAvailable) {
+          matchReasons.push('Scholarship available');
+        }
+        if (need.spotsAvailable && need.spotsAvailable > 1) {
+          matchReasons.push(`${need.spotsAvailable} spots available`);
+        }
+        
+        // Only include matches with reasonable fit
+        if (fitScore >= 40) {
+          matches.push({
+            userProfileId: profile.id,
+            userId: session.userId,
+            schoolPositionNeedId: need.id,
+            schoolName: need.schoolName,
+            division: need.division,
+            conference: need.conference,
+            position: need.position,
+            fitScore,
+            positionNeedScore,
+            levelFitScore,
+            academicFitScore,
+            geographicFitScore,
+            athleticFitScore,
+            matchReasons,
+            spotsAvailable: need.spotsAvailable,
+            scholarshipAvailable: need.scholarshipAvailable,
+            status: 'new',
+          });
+        }
+      }
+      
+      // Sort by fit score and save top matches
+      matches.sort((a, b) => b.fitScore - a.fitScore);
+      const topMatches = matches.slice(0, 50); // Top 50 matches
+      
+      const savedMatches = [];
+      for (const match of topMatches) {
+        const saved = await storage.createOpportunityMatch(match);
+        savedMatches.push(saved);
+      }
+      
+      res.json({
+        success: true,
+        matchesGenerated: savedMatches.length,
+        matches: savedMatches,
+      });
+    } catch (error) {
+      console.error("Error generating matches:", error);
+      res.status(500).json({ error: "Failed to generate matches" });
+    }
+  });
+
+  // Helper function to check if positions are related
+  function isRelatedPosition(userPosition: string | null, needPosition: string | null): boolean {
+    if (!userPosition || !needPosition) return false;
+    
+    const positionGroups: Record<string, string[]> = {
+      'QB': ['QB', 'Quarterback'],
+      'RB': ['RB', 'Running Back', 'HB', 'Halfback', 'FB', 'Fullback'],
+      'WR': ['WR', 'Wide Receiver', 'Receiver'],
+      'TE': ['TE', 'Tight End'],
+      'OL': ['OL', 'Offensive Line', 'OT', 'Tackle', 'OG', 'Guard', 'C', 'Center'],
+      'DL': ['DL', 'Defensive Line', 'DE', 'Defensive End', 'DT', 'Defensive Tackle', 'NT', 'Nose Tackle'],
+      'LB': ['LB', 'Linebacker', 'ILB', 'OLB', 'MLB'],
+      'DB': ['DB', 'Defensive Back', 'CB', 'Cornerback', 'S', 'Safety', 'FS', 'SS'],
+      'K': ['K', 'Kicker', 'PK', 'Place Kicker'],
+      'P': ['P', 'Punter'],
+      'LS': ['LS', 'Long Snapper'],
+      'ATH': ['ATH', 'Athlete'],
+    };
+    
+    const userUpper = userPosition.toUpperCase();
+    const needUpper = needPosition.toUpperCase();
+    
+    for (const group of Object.values(positionGroups)) {
+      const userInGroup = group.some(p => userUpper.includes(p.toUpperCase()));
+      const needInGroup = group.some(p => needUpper.includes(p.toUpperCase()));
+      if (userInGroup && needInGroup) return true;
+    }
+    
+    return false;
+  }
+
   // ===== AI RESEARCH AGENT ROUTES =====
   
   const { researchAgent } = await import('./services/research-agent');

@@ -515,23 +515,33 @@ export const userProfiles = pgTable("user_profiles", {
   lastName: text("last_name"),
   position: text("position"),
   currentSchool: text("current_school"),
+  currentDivision: text("current_division"),
   graduationYear: integer("graduation_year"),
   height: text("height"),
+  heightInches: integer("height_inches"),
   weight: integer("weight"),
   gpa: decimal("gpa", { precision: 3, scale: 2 }),
   eligibility: text("eligibility"),
+  eligibilityYears: integer("eligibility_years"),
   yearsPlayed: integer("years_played"),
   hasRedshirt: boolean("has_redshirt").default(false),
   transferCount: integer("transfer_count").default(0),
   snapCount2024: integer("snap_count_2024"),
   snapCountTotal: integer("snap_count_total"),
   snapCountSource: text("snap_count_source"),
+  fortyTime: decimal("forty_time", { precision: 4, scale: 2 }),
+  verticalJump: decimal("vertical_jump", { precision: 4, scale: 1 }),
+  benchPress: integer("bench_press"),
+  shuttleTime: decimal("shuttle_time", { precision: 4, scale: 2 }),
   preferredDivisions: text("preferred_divisions"),
   preferredConferences: text("preferred_conferences"),
   preferredStates: text("preferred_states"),
+  preferredRegions: text("preferred_regions").array(),
+  statsSummary: text("stats_summary"),
   bio: text("bio"),
   twitterHandle: text("twitter_handle"),
   hudlLink: text("hudl_link"),
+  filmLink: text("film_link"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -674,3 +684,70 @@ export const coachNewsCache = pgTable("coach_news_cache", {
 });
 
 export type CoachNewsCache = typeof coachNewsCache.$inferSelect;
+
+// School Position Needs - What positions schools need right now
+export const schoolPositionNeeds = pgTable("school_position_needs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolId: varchar("school_id"),
+  schoolName: text("school_name").notNull(),
+  division: text("division"),
+  conference: text("conference"),
+  state: text("state"),
+  position: text("position").notNull(),
+  needLevel: text("need_level").default("medium"), // critical, high, medium, low
+  spotsAvailable: integer("spots_available").default(1),
+  reason: text("reason"), // graduation, transfer_out, depth, injury
+  minGpa: decimal("min_gpa", { precision: 3, scale: 2 }),
+  scholarshipAvailable: boolean("scholarship_available").default(false),
+  preferredYears: text("preferred_years").array(), // ['JR', 'SR', 'GR']
+  preferredHeight: text("preferred_height"),
+  preferredWeight: text("preferred_weight"),
+  notes: text("notes"),
+  sourceUrl: text("source_url"),
+  expiresAt: timestamp("expires_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSchoolPositionNeedSchema = createInsertSchema(schoolPositionNeeds).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertSchoolPositionNeed = z.infer<typeof insertSchoolPositionNeedSchema>;
+export type SchoolPositionNeed = typeof schoolPositionNeeds.$inferSelect;
+
+// Opportunity Matches - AI-calculated matches between athletes and schools
+export const opportunityMatches = pgTable("opportunity_matches", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userProfileId: varchar("user_profile_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  schoolPositionNeedId: varchar("school_position_need_id"),
+  schoolName: text("school_name").notNull(),
+  division: text("division"),
+  conference: text("conference"),
+  position: text("position").notNull(),
+  fitScore: integer("fit_score").default(0), // 0-100 overall score
+  positionNeedScore: integer("position_need_score").default(0), // How badly they need this position
+  levelFitScore: integer("level_fit_score").default(0), // Division/competition level match
+  academicFitScore: integer("academic_fit_score").default(0), // GPA match
+  geographicFitScore: integer("geographic_fit_score").default(0), // Location preference match
+  athleticFitScore: integer("athletic_fit_score").default(0), // Stats/measurables match
+  matchReasons: text("match_reasons").array(),
+  spotsAvailable: integer("spots_available"),
+  scholarshipAvailable: boolean("scholarship_available"),
+  status: text("status").default("new"), // new, viewed, contacted, applied, dismissed
+  viewedAt: timestamp("viewed_at"),
+  contactedAt: timestamp("contacted_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOpportunityMatchSchema = createInsertSchema(opportunityMatches).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertOpportunityMatch = z.infer<typeof insertOpportunityMatchSchema>;
+export type OpportunityMatch = typeof opportunityMatches.$inferSelect;

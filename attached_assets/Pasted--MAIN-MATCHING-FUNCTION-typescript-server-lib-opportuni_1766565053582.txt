@@ -1,0 +1,118 @@
+## MAIN MATCHING FUNCTION
+
+```typescript
+// server/lib/opportunity-matcher.ts
+
+import { db } from '../db';
+import { 
+  schools, 
+  schoolPositionNeeds, 
+  opportunityMatches,
+  userProfiles 
+} from '@shared/schema';
+import { eq, and, gte, isNull, or } from 'drizzle-orm';
+
+export async function generateMatchesForAthlete(userId: string) {
+  // 1. Get athlete profile
+  const profile = await db.query.userProfiles.findFirst({
+    where: eq(userProfiles.userId, userId),
+  });
+  
+  if (!profile || !profile.position) {
+    throw new Error('Athlete profile incomplete - position required');
+  }
+  
+  // 2. Get all schools with position needs
+  const needs = await db.select({
+    need: schoolPositionNeeds,
+    school: schools,
+  })
+  .from(schoolPositionNeeds)
+  .innerJoin(schools, eq(schoolPositionNeeds.schoolId, schools.id))
+  .where(
+    and(
+      eq(schoolPositionNeeds.position, profile.position),
+      or(
+        isNull(schoolPositionNeeds.expiresAt),
+        gte(schoolPositionNeeds.expiresAt, new Date())
+      )
+    )
+  );
+  
+  // 3. Calculate fit scores for each school
+  const matches = [];
+  
+  for (const { need, school } of needs) {
+    const scores = {
+      positionNeed: scorePositionNeed(need, profile.position),
+      levelFit: scoreLevelFit(profile.currentDivision, school.division),
+      academicFit: scoreAcademicFit(profile.gpa, need.minGpa),
+      geographicFit: scoreGeographicFit(profile.preferredRegions, school.state),
+      schemeFit: scoreSchemeFit(profile.position, profile.statsSummary, school.offensiveScheme),
+    };
+    
+    const fitScore = calculateFitScore(scores);
+    
+    // Only include matches with 50+ fit score
+    if (fitScore >= 50) {
+      const reasons = generateMatchReasons(profile, school, need, scores);
+      
+      matches.push({
+        userProfileId: profile.id,
+        schoolId: school.id,
+        position: profile.position,
+        fitScore,
+        positionNeedScore: scores.positionNeed,
+        levelFitScore: scores.levelFit,
+        academicFitScore: scores.academicFit,
+        geographicFitScore: scores.geographicFit,
+        schemeFitScore: scores.schemeFit,
+        matchReasons: reasons,
+        status: 'new',
+      });
+    }
+  }
+  
+  // 4. Sort by fit score
+  matches.sort((a, b) => b.fitScore - a.fitScore);
+  
+  // 5. Save to database (upsert)
+  for (const match of matches) {
+    await db.insert(opportunityMatches)
+      .values(match)
+      .onConflictDoUpdate({
+        target: [
+          opportunityMatches.userProfileId, 
+          opportunityMatches.schoolId,
+          opportunityMatches.position
+        ],
+        set: {
+          fitScore: match.fitScore,
+          positionNeedScore: match.positionNeedScore,
+          levelFitScore: match.levelFitScore,
+          academicFitScore: match.academicFitScore,
+          geographicFitScore: match.geographicFitScore,
+          schemeFitScore: match.schemeFitScore,
+          matchReasons: match.matchReasons,
+        },
+      });
+  }
+  
+  return matches;
+}
+
+function generateMatchReasons(
+  profile: UserProfile,
+  school: School,
+  need: SchoolPositionNeed,
+  scores: MatchScores
+): string[] {
+  const reasons = [];
+  
+  // Position need reason
+  if (need.needLevel === 'critical') {
+    reasons.push(`🔥 CRITICAL NEED: ${school.name} urgently needs a ${profile.position}`);
+  } else if (need.needLevel === 'high') {
+    reasons.push(`📈 HIGH NEED: ${need.spotsAvailable} ${profile.position} spots available`);
+  }
+  

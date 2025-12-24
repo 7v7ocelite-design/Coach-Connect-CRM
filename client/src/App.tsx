@@ -32,6 +32,7 @@ import LiveNews from "@/pages/LiveNews";
 import MapView from "@/pages/MapView";
 import EligibilityCalculator from "@/pages/EligibilityCalculator";
 import PlayerProfile from "@/pages/PlayerProfile";
+import MyOpportunities from "@/pages/MyOpportunities";
 
 function Router() {
   return (
@@ -51,6 +52,7 @@ function Router() {
       <Route path="/profile" component={PlayerProfile} />
       <Route path="/portal-tracker" component={PortalTracker} />
       <Route path="/portal-advisor" component={PortalAdvisor} />
+      <Route path="/my-opportunities" component={MyOpportunities} />
       <Route path="/admin" component={Admin} />
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/users" component={AdminUsers} />

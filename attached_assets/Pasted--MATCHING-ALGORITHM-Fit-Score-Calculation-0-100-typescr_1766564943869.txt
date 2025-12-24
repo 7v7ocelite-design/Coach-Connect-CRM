@@ -1,0 +1,101 @@
+## MATCHING ALGORITHM
+
+### Fit Score Calculation (0-100)
+
+```typescript
+// server/lib/opportunity-matcher.ts
+
+interface MatchScores {
+  positionNeed: number;    // 35% weight - Most important
+  levelFit: number;        // 25% weight
+  academicFit: number;     // 15% weight
+  geographicFit: number;   // 15% weight
+  schemeFit: number;       // 10% weight
+}
+
+export function calculateFitScore(scores: MatchScores): number {
+  const weights = {
+    positionNeed: 0.35,
+    levelFit: 0.25,
+    academicFit: 0.15,
+    geographicFit: 0.15,
+    schemeFit: 0.10,
+  };
+  
+  return Math.round(
+    (scores.positionNeed * weights.positionNeed) +
+    (scores.levelFit * weights.levelFit) +
+    (scores.academicFit * weights.academicFit) +
+    (scores.geographicFit * weights.geographicFit) +
+    (scores.schemeFit * weights.schemeFit)
+  );
+}
+
+// Position Need Score (0-100)
+export function scorePositionNeed(
+  schoolNeed: SchoolPositionNeed | null,
+  athletePosition: string
+): number {
+  if (!schoolNeed) return 0;
+  if (schoolNeed.position !== athletePosition) return 0;
+  
+  const needLevelScores = {
+    'critical': 100,
+    'high': 80,
+    'medium': 50,
+    'low': 25,
+  };
+  
+  return needLevelScores[schoolNeed.need_level] || 0;
+}
+
+// Level Fit Score (0-100) - How realistic is the jump?
+export function scoreLevelFit(
+  currentDivision: string,
+  targetDivision: string
+): number {
+  const levelMap: Record<string, number> = {
+    'FBS Power 4': 5,
+    'FBS Group of 5': 4,
+    'FCS': 3,
+    'D2': 2,
+    'D3': 1,
+    'NAIA': 1,
+    'JUCO': 1,
+  };
+  
+  const current = levelMap[currentDivision] || 2;
+  const target = levelMap[targetDivision] || 2;
+  const diff = target - current;
+  
+  // Same level = great fit
+  if (diff === 0) return 90;
+  
+  // Moving up one level = good fit
+  if (diff === 1) return 70;
+  
+  // Moving up two levels = possible but harder
+  if (diff === 2) return 40;
+  
+  // Moving up three+ levels = unlikely
+  if (diff >= 3) return 15;
+  
+  // Moving down = easy fit
+  if (diff < 0) return 95;
+  
+  return 50;
+}
+
+// Academic Fit Score (0-100)
+export function scoreAcademicFit(
+  athleteGPA: number,
+  schoolMinGPA: number
+): number {
+  if (!athleteGPA) return 50; // Unknown, neutral
+  if (!schoolMinGPA) return 80; // No requirement, good
+  
+  if (athleteGPA >= schoolMinGPA + 0.5) return 100; // Well above
+  if (athleteGPA >= schoolMinGPA) return 85; // Meets requirement
+  if (athleteGPA >= schoolMinGPA - 0.3) return 40; // Slightly below
+  return 10; // Well below
+}

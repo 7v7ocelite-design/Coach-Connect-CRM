@@ -15,6 +15,8 @@ import {
   coachMovements,
   userNotifications,
   userProfiles,
+  schoolPositionNeeds,
+  opportunityMatches,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -39,7 +41,11 @@ import {
   type UserNotification,
   type InsertUserNotification,
   type UserProfile,
-  type InsertUserProfile
+  type InsertUserProfile,
+  type SchoolPositionNeed,
+  type InsertSchoolPositionNeed,
+  type OpportunityMatch,
+  type InsertOpportunityMatch
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -130,6 +136,20 @@ export interface IStorage {
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
   createUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
   updateUserProfile(userId: string, updates: Partial<InsertUserProfile>): Promise<UserProfile | undefined>;
+  
+  // School Position Needs
+  getSchoolPositionNeeds(filters?: { position?: string; division?: string; needLevel?: string }): Promise<SchoolPositionNeed[]>;
+  getSchoolPositionNeed(id: string): Promise<SchoolPositionNeed | undefined>;
+  createSchoolPositionNeed(need: InsertSchoolPositionNeed): Promise<SchoolPositionNeed>;
+  updateSchoolPositionNeed(id: string, updates: Partial<InsertSchoolPositionNeed>): Promise<SchoolPositionNeed | undefined>;
+  deleteSchoolPositionNeed(id: string): Promise<boolean>;
+  
+  // Opportunity Matches
+  getOpportunityMatches(userId: string): Promise<OpportunityMatch[]>;
+  getOpportunityMatch(id: string): Promise<OpportunityMatch | undefined>;
+  createOpportunityMatch(match: InsertOpportunityMatch): Promise<OpportunityMatch>;
+  updateOpportunityMatch(id: string, updates: Partial<InsertOpportunityMatch>): Promise<OpportunityMatch | undefined>;
+  deleteOpportunityMatchesForUser(userId: string): Promise<number>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -1237,6 +1257,80 @@ export class DatabaseStorage implements IStorage {
       .where(eq(userProfiles.userId, userId))
       .returning();
     return result[0];
+  }
+
+  // School Position Needs methods
+  async getSchoolPositionNeeds(filters?: { position?: string; division?: string; needLevel?: string }): Promise<SchoolPositionNeed[]> {
+    const conditions: any[] = [eq(schoolPositionNeeds.isActive, true)];
+    
+    if (filters?.position) {
+      conditions.push(eq(schoolPositionNeeds.position, filters.position));
+    }
+    if (filters?.division) {
+      conditions.push(ilike(schoolPositionNeeds.division, `%${filters.division}%`));
+    }
+    if (filters?.needLevel) {
+      conditions.push(eq(schoolPositionNeeds.needLevel, filters.needLevel));
+    }
+    
+    return this.db.select()
+      .from(schoolPositionNeeds)
+      .where(and(...conditions))
+      .orderBy(desc(schoolPositionNeeds.createdAt));
+  }
+
+  async getSchoolPositionNeed(id: string): Promise<SchoolPositionNeed | undefined> {
+    const result = await this.db.select().from(schoolPositionNeeds).where(eq(schoolPositionNeeds.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createSchoolPositionNeed(need: InsertSchoolPositionNeed): Promise<SchoolPositionNeed> {
+    const result = await this.db.insert(schoolPositionNeeds).values(need).returning();
+    return result[0];
+  }
+
+  async updateSchoolPositionNeed(id: string, updates: Partial<InsertSchoolPositionNeed>): Promise<SchoolPositionNeed | undefined> {
+    const result = await this.db.update(schoolPositionNeeds)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(schoolPositionNeeds.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSchoolPositionNeed(id: string): Promise<boolean> {
+    const result = await this.db.delete(schoolPositionNeeds).where(eq(schoolPositionNeeds.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Opportunity Matches methods
+  async getOpportunityMatches(userId: string): Promise<OpportunityMatch[]> {
+    return this.db.select()
+      .from(opportunityMatches)
+      .where(eq(opportunityMatches.userId, userId))
+      .orderBy(desc(opportunityMatches.fitScore));
+  }
+
+  async getOpportunityMatch(id: string): Promise<OpportunityMatch | undefined> {
+    const result = await this.db.select().from(opportunityMatches).where(eq(opportunityMatches.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createOpportunityMatch(match: InsertOpportunityMatch): Promise<OpportunityMatch> {
+    const result = await this.db.insert(opportunityMatches).values(match).returning();
+    return result[0];
+  }
+
+  async updateOpportunityMatch(id: string, updates: Partial<InsertOpportunityMatch>): Promise<OpportunityMatch | undefined> {
+    const result = await this.db.update(opportunityMatches)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(opportunityMatches.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteOpportunityMatchesForUser(userId: string): Promise<number> {
+    const result = await this.db.delete(opportunityMatches).where(eq(opportunityMatches.userId, userId)).returning();
+    return result.length;
   }
 }
 
