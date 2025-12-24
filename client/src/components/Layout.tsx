@@ -188,17 +188,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <Menu className="h-5 w-5" />
           </Button>
 
-          <div className="flex-1 max-w-xl">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Search for players, coaches, or schools..." 
-                className="pl-9 bg-secondary/50 border-transparent focus:bg-background focus:border-primary/50 transition-all"
-              />
-            </div>
-          </div>
+          <div className="flex-1" />
 
-          <div className="flex items-center gap-3 ml-4">
+          <div className="flex items-center gap-3">
             {user && <NotificationBell />}
             
             {user ? (
