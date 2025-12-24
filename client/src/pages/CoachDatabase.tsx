@@ -20,7 +20,10 @@ import {
   ChevronUp,
   ExternalLink,
   Trash2,
+  Eye,
+  Send,
 } from "lucide-react";
+import { HeaderStatPill } from "@/components/ncaa";
 import CoachContactButtons from "@/components/CoachContactButtons";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
@@ -79,6 +82,15 @@ export default function CoachDatabase() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // Fetch user activity stats
+  const { data: activityStats, refetch: refetchStats } = useQuery<{ viewedCount: number; savedCount: number; contactedCount: number }>({
+    queryKey: ["/api/user/activity-stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/user/activity-stats", { credentials: "include" });
+      return res.json();
+    },
+  });
+
   const { data: meData } = useQuery({
     queryKey: ["/api/me"],
     queryFn: async () => {
@@ -129,6 +141,13 @@ export default function CoachDatabase() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
+      // Update activity stats for saved count
+      fetch('/api/user/update-saved-count', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ delta: 1 }),
+      }).then(() => refetchStats());
     },
     onError: (error: Error) => {
       if (error.message === "SAVE_LIMIT_REACHED") {
@@ -153,8 +172,33 @@ export default function CoachDatabase() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
+      // Update activity stats for unsaved count
+      fetch('/api/user/update-saved-count', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ delta: -1 }),
+      }).then(() => refetchStats());
     },
   });
+
+  // Track coach view
+  const trackView = async (coachId: string) => {
+    await fetch(`/api/user/track-view/${coachId}`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    refetchStats();
+  };
+
+  // Track coach contact
+  const trackContact = async (coachId: string) => {
+    await fetch(`/api/user/track-contact/${coachId}`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    refetchStats();
+  };
 
   // Delete coach mutation (admin only)
   const deleteMutation = useMutation({
@@ -248,11 +292,31 @@ export default function CoachDatabase() {
               Access premium contact information for FBS/FCS Staff
             </p>
           </div>
-          {isAdmin && (
-            <Button className="bg-foreground text-background hover:bg-foreground/90">
-              Add New Coach
-            </Button>
-          )}
+          <div className="flex items-center gap-3 flex-wrap">
+            <HeaderStatPill
+              icon={<Eye className="h-4 w-4" />}
+              label="Viewed"
+              value={activityStats?.viewedCount || 0}
+              color="blue"
+            />
+            <HeaderStatPill
+              icon={<Heart className="h-4 w-4" />}
+              label="Saved"
+              value={activityStats?.savedCount || 0}
+              color="coral"
+            />
+            <HeaderStatPill
+              icon={<Send className="h-4 w-4" />}
+              label="Contacted"
+              value={activityStats?.contactedCount || 0}
+              color="green"
+            />
+            {isAdmin && (
+              <Button className="bg-foreground text-background hover:bg-foreground/90">
+                Add New Coach
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Filter Dropdowns */}
@@ -430,6 +494,8 @@ export default function CoachDatabase() {
                 onShowUpgradeModal={() => setShowUpgradeModal(true)}
                 savedCount={savedCoachIds.size}
                 onSelectSchool={setSelectedSchool}
+                onTrackView={trackView}
+                onTrackContact={trackContact}
               />
             ))}
           </div>
@@ -616,14 +682,18 @@ function CoachCard({
   onShowUpgradeModal,
   savedCount,
   onSelectSchool,
+  onTrackView,
+  onTrackContact,
 }: any) {
   const [expanded, setExpanded] = useState(false);
+  const [hasTrackedView, setHasTrackedView] = useState(false);
 
   const canViewContacts = isAdmin || hasActiveSubscription;
 
   const handleEmailClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (canViewContacts && coach.email) {
+      onTrackContact?.(coach.id);
       window.location.href = `mailto:${coach.email}`;
     }
   };
@@ -631,6 +701,7 @@ function CoachCard({
   const handlePhoneClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (canViewContacts && coach.phone) {
+      onTrackContact?.(coach.id);
       window.location.href = `tel:${coach.phone}`;
     }
   };
@@ -638,11 +709,20 @@ function CoachCard({
   const handleSocialClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (canViewContacts && coach.socialMedia) {
+      onTrackContact?.(coach.id);
       const url = coach.socialMedia.startsWith("http") 
         ? coach.socialMedia 
         : `https://twitter.com/${coach.socialMedia.replace("@", "")}`;
       window.open(url, '_blank');
     }
+  };
+
+  const handleExpand = () => {
+    if (!expanded && !hasTrackedView) {
+      onTrackView?.(coach.id);
+      setHasTrackedView(true);
+    }
+    setExpanded(!expanded);
   };
 
   const handleLockedClick = (e: React.MouseEvent) => {
@@ -672,7 +752,7 @@ function CoachCard({
     >
       <Card 
         className="bg-white shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer border-0 overflow-hidden"
-        onClick={() => setExpanded(!expanded)}
+        onClick={handleExpand}
       >
         <CardContent className="p-5">
           {/* Header Row */}

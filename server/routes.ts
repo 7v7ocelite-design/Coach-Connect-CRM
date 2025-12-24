@@ -395,6 +395,167 @@ export async function registerRoutes(
     }
   });
 
+  // ===== USER ACTIVITY STATS ROUTES =====
+  
+  // Get user activity stats
+  app.get('/api/user/activity-stats', async (req, res) => {
+    if (!req.isAuthenticated?.() || !req.user) {
+      return res.json({ viewedCount: 0, savedCount: 0, contactedCount: 0 });
+    }
+    
+    try {
+      const { userActivityStats } = await import('@shared/schema');
+      const userId = (req.user as any).id;
+      
+      const stats = await db.select()
+        .from(userActivityStats)
+        .where(eq(userActivityStats.userId, userId))
+        .limit(1);
+      
+      if (stats[0]) {
+        return res.json({
+          viewedCount: stats[0].viewedCount || 0,
+          savedCount: stats[0].savedCount || 0,
+          contactedCount: stats[0].contactedCount || 0,
+        });
+      }
+      
+      return res.json({ viewedCount: 0, savedCount: 0, contactedCount: 0 });
+    } catch (error: any) {
+      console.error('Activity stats error:', error);
+      return res.json({ viewedCount: 0, savedCount: 0, contactedCount: 0 });
+    }
+  });
+
+  // Track coach view
+  app.post('/api/user/track-view/:coachId', async (req, res) => {
+    if (!req.isAuthenticated?.() || !req.user) {
+      return res.json({ success: false });
+    }
+    
+    try {
+      const { userActivityStats } = await import('@shared/schema');
+      const userId = (req.user as any).id;
+      const { coachId } = req.params;
+      
+      const existing = await db.select()
+        .from(userActivityStats)
+        .where(eq(userActivityStats.userId, userId))
+        .limit(1);
+      
+      if (existing[0]) {
+        const viewedIds = (existing[0].viewedCoachIds as string[]) || [];
+        if (!viewedIds.includes(coachId)) {
+          await db.update(userActivityStats)
+            .set({
+              viewedCount: (existing[0].viewedCount || 0) + 1,
+              viewedCoachIds: [...viewedIds, coachId],
+              updatedAt: new Date(),
+            })
+            .where(eq(userActivityStats.userId, userId));
+        }
+      } else {
+        await db.insert(userActivityStats).values({
+          userId,
+          viewedCount: 1,
+          savedCount: 0,
+          contactedCount: 0,
+          viewedCoachIds: [coachId],
+          contactedCoachIds: [],
+        });
+      }
+      
+      return res.json({ success: true });
+    } catch (error: any) {
+      console.error('Track view error:', error);
+      return res.json({ success: false });
+    }
+  });
+
+  // Track coach contact
+  app.post('/api/user/track-contact/:coachId', async (req, res) => {
+    if (!req.isAuthenticated?.() || !req.user) {
+      return res.json({ success: false });
+    }
+    
+    try {
+      const { userActivityStats } = await import('@shared/schema');
+      const userId = (req.user as any).id;
+      const { coachId } = req.params;
+      
+      const existing = await db.select()
+        .from(userActivityStats)
+        .where(eq(userActivityStats.userId, userId))
+        .limit(1);
+      
+      if (existing[0]) {
+        const contactedIds = (existing[0].contactedCoachIds as string[]) || [];
+        if (!contactedIds.includes(coachId)) {
+          await db.update(userActivityStats)
+            .set({
+              contactedCount: (existing[0].contactedCount || 0) + 1,
+              contactedCoachIds: [...contactedIds, coachId],
+              updatedAt: new Date(),
+            })
+            .where(eq(userActivityStats.userId, userId));
+        }
+      } else {
+        await db.insert(userActivityStats).values({
+          userId,
+          viewedCount: 0,
+          savedCount: 0,
+          contactedCount: 1,
+          viewedCoachIds: [],
+          contactedCoachIds: [coachId],
+        });
+      }
+      
+      return res.json({ success: true });
+    } catch (error: any) {
+      console.error('Track contact error:', error);
+      return res.json({ success: false });
+    }
+  });
+
+  // Update saved count (called when saving/unsaving)
+  app.post('/api/user/update-saved-count', async (req, res) => {
+    if (!req.isAuthenticated?.() || !req.user) {
+      return res.json({ success: false });
+    }
+    
+    try {
+      const { userActivityStats } = await import('@shared/schema');
+      const userId = (req.user as any).id;
+      const { delta } = req.body; // +1 or -1
+      
+      const existing = await db.select()
+        .from(userActivityStats)
+        .where(eq(userActivityStats.userId, userId))
+        .limit(1);
+      
+      if (existing[0]) {
+        const newCount = Math.max(0, (existing[0].savedCount || 0) + delta);
+        await db.update(userActivityStats)
+          .set({ savedCount: newCount, updatedAt: new Date() })
+          .where(eq(userActivityStats.userId, userId));
+      } else if (delta > 0) {
+        await db.insert(userActivityStats).values({
+          userId,
+          viewedCount: 0,
+          savedCount: delta,
+          contactedCount: 0,
+          viewedCoachIds: [],
+          contactedCoachIds: [],
+        });
+      }
+      
+      return res.json({ success: true });
+    } catch (error: any) {
+      console.error('Update saved count error:', error);
+      return res.json({ success: false });
+    }
+  });
+
   // ===== COACH TWEETS & NEWS ROUTES =====
 
   // Get tweets for a specific coach by Twitter handle

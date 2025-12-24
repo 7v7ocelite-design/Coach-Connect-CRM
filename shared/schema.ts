@@ -623,6 +623,20 @@ export const insertKnowledgeDocumentSchema = createInsertSchema(knowledgeDocumen
 export type InsertKnowledgeDocument = z.infer<typeof insertKnowledgeDocumentSchema>;
 export type KnowledgeDocument = typeof knowledgeDocuments.$inferSelect;
 
+// User Activity Stats - tracks viewed, saved, contacted coaches per user
+export const userActivityStats = pgTable("user_activity_stats", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  viewedCount: integer("viewed_count").default(0).notNull(),
+  savedCount: integer("saved_count").default(0).notNull(),
+  contactedCount: integer("contacted_count").default(0).notNull(),
+  viewedCoachIds: jsonb("viewed_coach_ids").default(sql`'[]'::jsonb`),
+  contactedCoachIds: jsonb("contacted_coach_ids").default(sql`'[]'::jsonb`),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type UserActivityStats = typeof userActivityStats.$inferSelect;
+
 // Coach Tweets Cache - stores fetched tweets for individual coaches
 export const coachTweetsCache = pgTable("coach_tweets_cache", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
