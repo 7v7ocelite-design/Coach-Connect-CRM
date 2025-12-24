@@ -2031,7 +2031,116 @@ export async function registerRoutes(
 
   // ===== OPPORTUNITY MATCHING ROUTES =====
   
-  // Get user's opportunity matches
+  // GET /api/opportunities - Get user's matched opportunities (formatted response)
+  app.get("/api/opportunities", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const profile = await storage.getUserProfile(session.userId);
+      if (!profile) {
+        return res.status(400).json({ error: "Profile not found" });
+      }
+      
+      const matches = await storage.getOpportunityMatches(session.userId);
+      
+      res.json({
+        opportunities: matches.map((match: any) => ({
+          id: match.id,
+          school: {
+            name: match.schoolName,
+            division: match.division,
+            conference: match.conference,
+          },
+          position: match.position,
+          fitScore: match.fitScore,
+          scores: {
+            positionNeed: match.positionNeedScore,
+            levelFit: match.levelFitScore,
+            academicFit: match.academicFitScore,
+            geographicFit: match.geographicFitScore,
+            schemeFit: match.schemeFitScore,
+          },
+          reasons: match.matchReasons,
+          status: match.status,
+          spotsAvailable: match.spotsAvailable,
+          scholarshipAvailable: match.scholarshipAvailable,
+          createdAt: match.createdAt,
+        })),
+      });
+    } catch (error) {
+      console.error("Error fetching opportunities:", error);
+      res.status(500).json({ error: "Failed to fetch opportunities" });
+    }
+  });
+
+  // POST /api/opportunities/refresh - Regenerate matches
+  app.post("/api/opportunities/refresh", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { generateMatchesForAthlete } = await import('./lib/opportunity-matcher');
+      const matches = await generateMatchesForAthlete(session.userId, storage);
+      
+      res.json({
+        success: true,
+        matchCount: matches.length,
+        topMatches: matches.slice(0, 5).map((m: any) => ({
+          schoolName: m.schoolName,
+          fitScore: m.fitScore,
+        })),
+      });
+    } catch (error: any) {
+      console.error("Error refreshing matches:", error);
+      if (error.message?.includes('profile incomplete') || error.message?.includes('position required')) {
+        return res.status(400).json({ error: error.message });
+      }
+      res.status(500).json({ error: "Failed to refresh matches" });
+    }
+  });
+
+  // PATCH /api/opportunities/:id - Update match status
+  app.patch("/api/opportunities/:id", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const existingMatch = await storage.getOpportunityMatch(req.params.id);
+      if (!existingMatch) {
+        return res.status(404).json({ error: "Match not found" });
+      }
+      if (existingMatch.userId !== session.userId) {
+        return res.status(403).json({ error: "Not authorized to update this match" });
+      }
+      
+      const { status } = req.body;
+      const updates: any = { status };
+      
+      if (status === 'viewed') {
+        updates.viewedAt = new Date();
+      } else if (status === 'contacted') {
+        updates.contactedAt = new Date();
+      }
+      
+      const match = await storage.updateOpportunityMatch(req.params.id, updates);
+      if (!match) {
+        return res.status(404).json({ error: "Match not found" });
+      }
+      res.json(match);
+    } catch (error) {
+      console.error("Error updating match:", error);
+      res.status(500).json({ error: "Failed to update match" });
+    }
+  });
+  
+  // Legacy routes for backward compatibility
   app.get("/api/my-matches", async (req, res) => {
     try {
       const session = req.session as any;
@@ -2047,7 +2156,6 @@ export async function registerRoutes(
     }
   });
 
-  // Update match status (viewed, contacted, applied, dismissed)
   app.patch("/api/my-matches/:id", async (req, res) => {
     try {
       const session = req.session as any;
@@ -2055,7 +2163,6 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      // Verify the match belongs to the authenticated user
       const existingMatch = await storage.getOpportunityMatch(req.params.id);
       if (!existingMatch) {
         return res.status(404).json({ error: "Match not found" });
@@ -2084,7 +2191,6 @@ export async function registerRoutes(
     }
   });
 
-  // Generate/refresh matches for current user based on their profile
   app.post("/api/my-matches/generate", async (req, res) => {
     try {
       const session = req.session as any;
