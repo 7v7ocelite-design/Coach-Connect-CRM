@@ -79,10 +79,12 @@ function MatchCard({
   match,
   onUpdateStatus,
   isUpdating,
+  rank,
 }: {
   match: OpportunityMatch;
   onUpdateStatus: (id: string, status: string) => void;
   isUpdating: boolean;
+  rank: number;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -106,7 +108,11 @@ function MatchCard({
       >
         <CardContent className="p-5">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
+            <div className="flex items-start gap-4 flex-1 min-w-0">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-[#D4A843] text-white flex items-center justify-center font-bold text-lg">
+                {rank}
+              </div>
+              <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-2">
                 <h3 className="font-bold text-lg text-gray-900 truncate">
                   {match.schoolName}
@@ -157,6 +163,7 @@ function MatchCard({
                     +{match.matchReasons.length - 3} more
                   </Badge>
                 )}
+              </div>
               </div>
             </div>
 
@@ -487,36 +494,41 @@ export default function MyOpportunities() {
         )}
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <Card>
-            <CardContent className="pt-4 pb-3 text-center">
-              <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-              <div className="text-xs text-gray-500">Total Matches</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-4 pb-3 text-center">
-              <div className="text-2xl font-bold text-green-600">{stats.excellent}</div>
-              <div className="text-xs text-gray-500">Excellent Fit (80+)</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-4 pb-3 text-center">
-              <div className="text-2xl font-bold text-blue-600">{stats.new}</div>
-              <div className="text-xs text-gray-500">New</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-4 pb-3 text-center">
-              <div className="text-2xl font-bold text-purple-600">{stats.viewed}</div>
-              <div className="text-xs text-gray-500">Viewed</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-4 pb-3 text-center">
-              <div className="text-2xl font-bold text-[#D4A843]">{stats.contacted}</div>
-              <div className="text-xs text-gray-500">Contacted</div>
-            </CardContent>
-          </Card>
+          <div className="p-4 rounded-xl border bg-amber-50 text-amber-600 border-amber-200" data-testid="stat-total">
+            <div className="flex items-center gap-2 mb-2">
+              <Target className="h-5 w-5" />
+              <span className="text-sm font-medium">Total Matches</span>
+            </div>
+            <div className="text-2xl font-bold">{stats.total}</div>
+          </div>
+          <div className="p-4 rounded-xl border bg-green-50 text-green-600 border-green-200" data-testid="stat-excellent">
+            <div className="flex items-center gap-2 mb-2">
+              <Zap className="h-5 w-5" />
+              <span className="text-sm font-medium">High Fit (80+)</span>
+            </div>
+            <div className="text-2xl font-bold">{stats.excellent}</div>
+          </div>
+          <div className="p-4 rounded-xl border bg-red-50 text-red-600 border-red-200" data-testid="stat-critical">
+            <div className="flex items-center gap-2 mb-2">
+              <Trophy className="h-5 w-5" />
+              <span className="text-sm font-medium">Critical Need</span>
+            </div>
+            <div className="text-2xl font-bold">{matches.filter(m => m.positionNeedScore >= 90).length}</div>
+          </div>
+          <div className="p-4 rounded-xl border bg-blue-50 text-blue-600 border-blue-200" data-testid="stat-new">
+            <div className="flex items-center gap-2 mb-2">
+              <Star className="h-5 w-5" />
+              <span className="text-sm font-medium">New</span>
+            </div>
+            <div className="text-2xl font-bold">{stats.new}</div>
+          </div>
+          <div className="p-4 rounded-xl border bg-purple-50 text-purple-600 border-purple-200" data-testid="stat-contacted">
+            <div className="flex items-center gap-2 mb-2">
+              <TrendingUp className="h-5 w-5" />
+              <span className="text-sm font-medium">Contacted</span>
+            </div>
+            <div className="text-2xl font-bold">{stats.contacted}</div>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
@@ -578,10 +590,11 @@ export default function MyOpportunities() {
         ) : (
           <div className="space-y-4">
             <AnimatePresence>
-              {filteredMatches.map((match) => (
+              {filteredMatches.map((match, index) => (
                 <MatchCard
                   key={match.id}
                   match={match}
+                  rank={index + 1}
                   onUpdateStatus={(id, status) =>
                     updateStatusMutation.mutate({ id, status })
                   }
