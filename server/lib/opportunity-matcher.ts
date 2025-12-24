@@ -218,18 +218,28 @@ export function generateMatchReasons(
     reasons.push(`HIGH NEED: ${need.spotsAvailable || 1} ${profile.position} spot${(need.spotsAvailable || 1) > 1 ? 's' : ''} available`);
   }
   
+  if (need.reason) {
+    const reasonText: Record<string, string> = {
+      'graduation': 'Starter graduating',
+      'transfer_out': 'Player transferred out',
+      'injury': 'Depth needed due to injury',
+      'depth': 'Building depth at position',
+    };
+    reasons.push(reasonText[need.reason] || need.reason);
+  }
+  
   if (scores.levelFit >= 90) {
-    reasons.push(`Same division level: ${need.division}`);
+    reasons.push(`Great level fit: ${profile.currentDivision || 'Your level'} to ${need.division}`);
   } else if (scores.levelFit >= 70) {
-    reasons.push(`Competitive level transition to ${need.division}`);
+    reasons.push(`Realistic move: ${profile.currentDivision || 'Your level'} to ${need.division}`);
   }
   
-  if (scores.academicFit >= 85) {
-    reasons.push(`Meets academic requirements (${need.minGpa} GPA)`);
+  if (scores.academicFit >= 85 && profile.gpa && need.minGpa) {
+    reasons.push(`Academics: Your ${profile.gpa} GPA exceeds their ${need.minGpa} minimum`);
   }
   
-  if (scores.geographicFit >= 100) {
-    reasons.push(`In your preferred region: ${need.state}`);
+  if (scores.geographicFit >= 90) {
+    reasons.push(`Location: ${need.state} is in your preferred region`);
   }
   
   if (need.scholarshipAvailable) {
