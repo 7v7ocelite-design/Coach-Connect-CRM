@@ -11,7 +11,7 @@ import {
 } from './sportsdata-client';
 import { db } from '../db';
 import { schools, schoolPositionNeeds } from '../../shared/schema';
-import { eq, ilike } from 'drizzle-orm';
+import { eq, ilike, and } from 'drizzle-orm';
 
 interface PositionDepth {
   position: string;
@@ -111,12 +111,12 @@ export async function generatePositionNeedsFromRoster(
     } else if (pos.seniors >= 1 && pos.starters <= pos.seniors) {
       needLevel = 'high';
       reason = `Starter graduating - ${pos.seniors} senior(s) at ${pos.position}`;
-      confidence = 90;
+      confidence = 95;
       spotsAvailable = pos.seniors;
     } else if (pos.injured >= 1 && pos.starters <= pos.injured) {
       needLevel = 'high';
       reason = `${pos.injured} starter(s) injured at ${pos.position}`;
-      confidence = 85;
+      confidence = 90;
       spotsAvailable = pos.injured;
     } else if (pos.total <= 3) {
       needLevel = 'medium';
@@ -132,8 +132,10 @@ export async function generatePositionNeedsFromRoster(
     
     if (needLevel) {
       const existing = await db.select().from(schoolPositionNeeds)
-        .where(eq(schoolPositionNeeds.schoolId, schoolId))
-        .where(eq(schoolPositionNeeds.position, pos.position))
+        .where(and(
+          eq(schoolPositionNeeds.schoolId, schoolId),
+          eq(schoolPositionNeeds.position, pos.position)
+        ))
         .limit(1);
       
       if (existing.length > 0) {

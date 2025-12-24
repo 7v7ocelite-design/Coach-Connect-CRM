@@ -2147,6 +2147,68 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Test SportsData.io API connection
+  app.get("/api/admin/sportsdata/test", requireAdmin, async (req, res) => {
+    try {
+      const { testConnection } = await import('./lib/sportsdata-client');
+      const result = await testConnection();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Admin: Scan single school roster from SportsData.io
+  app.post("/api/admin/scan/sportsdata/school", requireAdmin, async (req, res) => {
+    try {
+      const { schoolName } = req.body;
+      if (!schoolName) {
+        return res.status(400).json({ error: "schoolName is required" });
+      }
+      
+      const { syncSchoolRosterNeeds } = await import('./lib/sportsdata-position-analyzer');
+      const result = await syncSchoolRosterNeeds(schoolName);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error scanning school roster:", error);
+      res.status(500).json({ error: error.message || "Failed to scan school roster" });
+    }
+  });
+
+  // Admin: Scan all team rosters from SportsData.io
+  app.post("/api/admin/scan/sportsdata/bulk", requireAdmin, async (req, res) => {
+    try {
+      const { limit = 20 } = req.body;
+      
+      const { syncAllTeamNeeds } = await import('./lib/sportsdata-position-analyzer');
+      const result = await syncAllTeamNeeds(Math.min(limit, 50));
+      res.json({
+        success: true,
+        message: `Scanned ${result.teamsScanned} teams, added ${result.totalNeedsAdded} needs, updated ${result.totalNeedsUpdated}`,
+        ...result,
+      });
+    } catch (error: any) {
+      console.error("Error running bulk roster scan:", error);
+      res.status(500).json({ error: error.message || "Failed to run bulk roster scan" });
+    }
+  });
+
+  // Admin: Detect injury-based opportunities from SportsData.io
+  app.post("/api/admin/scan/sportsdata/injuries", requireAdmin, async (req, res) => {
+    try {
+      const { detectInjuryOpportunities } = await import('./lib/sportsdata-position-analyzer');
+      const result = await detectInjuryOpportunities();
+      res.json({
+        success: true,
+        message: `Found injury opportunities at ${result.schoolsAffected} schools, added ${result.needsAdded} needs`,
+        ...result,
+      });
+    } catch (error: any) {
+      console.error("Error detecting injury opportunities:", error);
+      res.status(500).json({ error: error.message || "Failed to detect injury opportunities" });
+    }
+  });
+
   // ===== OPPORTUNITY MATCHING ROUTES =====
   
   // GET /api/opportunities - Get user's matched opportunities (formatted response)

@@ -101,6 +101,7 @@ const SOURCE_CONFIG: Record<string, { icon: any; label: string; color: string }>
   twitter: { icon: Twitter, label: "Twitter", color: "bg-blue-500" },
   news: { icon: Newspaper, label: "News", color: "bg-purple-500" },
   coaching_change: { icon: RefreshCw, label: "Coaching", color: "bg-teal-500" },
+  sportsdata: { icon: Zap, label: "SportsData", color: "bg-green-500" },
 };
 
 export default function PositionNeedsAdmin() {
@@ -220,6 +221,71 @@ export default function PositionNeedsAdmin() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
       toast({ title: "Bulk News Scan Complete", description: data.message });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Scan Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const sportsDataSchoolMutation = useMutation({
+    mutationFn: async (schoolName: string) => {
+      const res = await fetch("/api/admin/scan/sportsdata/school", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ schoolName }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Failed to scan roster");
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
+      toast({ title: "SportsData Scan Complete", description: data.message });
+      setScanSchoolName("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Scan Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const sportsDataBulkMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/scan/sportsdata/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ limit: 20 }),
+      });
+      if (!res.ok) throw new Error("Failed to run bulk roster scan");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
+      toast({ title: "Bulk Roster Scan Complete", description: data.message });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Scan Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const sportsDataInjuriesMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/scan/sportsdata/injuries", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to detect injuries");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/position-needs/stats"] });
+      toast({ title: "Injury Scan Complete", description: data.message });
     },
     onError: (error: Error) => {
       toast({ title: "Scan Failed", description: error.message, variant: "destructive" });
@@ -357,22 +423,64 @@ export default function PositionNeedsAdmin() {
               ) : (
                 <Newspaper className="h-4 w-4 mr-2 text-purple-500" />
               )}
-              Scan Top 20 Schools
+              Scan Top 20 Schools (News)
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => sportsDataBulkMutation.mutate()}
+              disabled={sportsDataBulkMutation.isPending}
+              className="border-green-300"
+              data-testid="button-scan-sportsdata-bulk"
+            >
+              {sportsDataBulkMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Zap className="h-4 w-4 mr-2 text-green-500" />
+              )}
+              Scan Rosters (SportsData)
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => sportsDataInjuriesMutation.mutate()}
+              disabled={sportsDataInjuriesMutation.isPending}
+              className="border-red-300"
+              data-testid="button-scan-injuries"
+            >
+              {sportsDataInjuriesMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <AlertCircle className="h-4 w-4 mr-2 text-red-500" />
+              )}
+              Detect Injuries
             </Button>
           </div>
           <div className="flex gap-2">
             <Input
-              placeholder="Enter school name to scan news..."
+              placeholder="Enter school name..."
               value={scanSchoolName}
               onChange={(e) => setScanSchoolName(e.target.value)}
               data-testid="input-scan-school"
             />
             <Button
+              variant="outline"
               onClick={() => newsScanMutation.mutate(scanSchoolName)}
               disabled={!scanSchoolName || newsScanMutation.isPending}
-              data-testid="button-scan-school"
+              title="Scan news for this school"
+              data-testid="button-scan-school-news"
             >
               {newsScanMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Newspaper className="h-4 w-4 text-purple-500" />
+              )}
+            </Button>
+            <Button
+              onClick={() => sportsDataSchoolMutation.mutate(scanSchoolName)}
+              disabled={!scanSchoolName || sportsDataSchoolMutation.isPending}
+              title="Scan roster data for this school"
+              data-testid="button-scan-school-roster"
+            >
+              {sportsDataSchoolMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Zap className="h-4 w-4" />
