@@ -113,43 +113,33 @@ export function scoreAcademicFit(
 }
 
 export function scoreGeographicFit(
-  preferredStates: string | null,
-  schoolState: string | null
+  preferredRegions: string[],
+  schoolState: string
 ): number {
-  if (!preferredStates) return 70;
-  if (!schoolState) return 50;
+  if (!preferredRegions || preferredRegions.length === 0) return 70;
   
-  const preferredList = preferredStates.split(',').map(s => s.trim().toLowerCase());
-  const schoolStateLower = schoolState.toLowerCase();
-  
-  if (preferredList.some(s => schoolStateLower.includes(s) || s.includes(schoolStateLower))) {
-    return 100;
-  }
-  
-  const regionMap: Record<string, string[]> = {
-    'southwest': ['tx', 'texas', 'ok', 'oklahoma', 'nm', 'new mexico', 'az', 'arizona'],
-    'southeast': ['fl', 'florida', 'ga', 'georgia', 'al', 'alabama', 'sc', 'south carolina', 'nc', 'north carolina', 'tn', 'tennessee', 'la', 'louisiana', 'ms', 'mississippi'],
-    'midwest': ['oh', 'ohio', 'mi', 'michigan', 'in', 'indiana', 'il', 'illinois', 'wi', 'wisconsin', 'mn', 'minnesota', 'ia', 'iowa', 'mo', 'missouri'],
-    'west': ['ca', 'california', 'or', 'oregon', 'wa', 'washington', 'nv', 'nevada', 'ut', 'utah', 'co', 'colorado'],
-    'northeast': ['ny', 'new york', 'pa', 'pennsylvania', 'nj', 'new jersey', 'ct', 'connecticut', 'ma', 'massachusetts'],
+  const regionStates: Record<string, string[]> = {
+    'Northeast': ['CT', 'DE', 'MA', 'MD', 'ME', 'NH', 'NJ', 'NY', 'PA', 'RI', 'VT'],
+    'Southeast': ['AL', 'AR', 'FL', 'GA', 'KY', 'LA', 'MS', 'NC', 'SC', 'TN', 'VA', 'WV'],
+    'Midwest': ['IA', 'IL', 'IN', 'KS', 'MI', 'MN', 'MO', 'ND', 'NE', 'OH', 'SD', 'WI'],
+    'Southwest': ['AZ', 'NM', 'OK', 'TX'],
+    'West': ['CA', 'CO', 'HI', 'ID', 'MT', 'NV', 'OR', 'UT', 'WA', 'WY', 'AK'],
   };
   
-  for (const [_, states] of Object.entries(regionMap)) {
-    const preferredInRegion = preferredList.some(s => states.includes(s));
-    const schoolInRegion = states.some(s => schoolStateLower.includes(s));
-    if (preferredInRegion && schoolInRegion) {
-      return 75;
+  for (const region of preferredRegions) {
+    if (regionStates[region]?.includes(schoolState)) {
+      return 100;
     }
   }
   
-  return 40;
+  return 30;
 }
 
 export function scoreSchemeFit(
-  athletePosition: string | null,
-  schoolNotes: string | null
+  athletePosition: string,
+  athleteStats: string,
+  schoolScheme: string
 ): number {
-  if (!athletePosition || !schoolNotes) return 70;
   return 70;
 }
 
