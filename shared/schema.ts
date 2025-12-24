@@ -704,6 +704,13 @@ export const schoolPositionNeeds = pgTable("school_position_needs", {
   preferredWeight: text("preferred_weight"),
   notes: text("notes"),
   sourceUrl: text("source_url"),
+  source: text("source").default("manual"), // 'twitter', 'news', 'coaching_change', 'manual'
+  sourceTweetId: text("source_tweet_id"),
+  confidenceScore: integer("confidence_score").default(50), // 0-100
+  aiExtracted: boolean("ai_extracted").default(false),
+  verified: boolean("verified").default(false),
+  playerName: text("player_name"), // Player who left (creating the need)
+  detectedAt: timestamp("detected_at").defaultNow(),
   expiresAt: timestamp("expires_at"),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
