@@ -1990,6 +1990,17 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Get all position needs
+  app.get("/api/admin/position-needs", requireAdmin, async (req, res) => {
+    try {
+      const needs = await storage.getSchoolPositionNeeds({});
+      res.json(needs);
+    } catch (error) {
+      console.error("Error fetching position needs:", error);
+      res.status(500).json({ error: "Failed to fetch position needs" });
+    }
+  });
+
   // Admin: Create position need
   app.post("/api/admin/position-needs", requireAdmin, async (req, res) => {
     try {

@@ -1,0 +1,130 @@
+// server/routes/opportunities.ts
+
+import { Router } from 'express';
+import { requireAuth } from '../middleware/auth';
+import { db } from '../db';
+import { opportunityMatches, schools, userProfiles, schoolPositionNeeds } from '@shared/schema';
+import { eq, desc, and, gte, isNull, or } from 'drizzle-orm';
+
+const router = Router();
+
+// GET /api/opportunities - Get user's matched opportunities
+router.get('/api/opportunities', requireAuth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    const profile = await db.query.userProfiles.findFirst({
+      where: eq(userProfiles.userId, userId),
+    });
+    
+    if (!profile) {
+      return res.status(400).json({ error: 'Profile not found' });
+    }
+    
+    const matches = await db.select({
+      match: opportunityMatches,
+      school: schools,
+    })
+    .from(opportunityMatches)
+    .innerJoin(schools, eq(opportunityMatches.schoolId, schools.id))
+    .where(eq(opportunityMatches.userProfileId, profile.id))
+    .orderBy(desc(opportunityMatches.fitScore));
+    
+    res.json({
+      opportunities: matches.map(({ match, school }) => ({
+        id: match.id,
+        school: {
+          id: school.id,
+          name: school.name,
+          mascot: school.mascot,
+          division: school.division,
+          conference: school.conference,
+          state: school.state,
+          city: school.city,
+        },
+        position: match.position,
+        fitScore: match.fitScore,
+        scores: {
+          positionNeed: match.positionNeedScore,
+          levelFit: match.levelFitScore,
+          academicFit: match.academicFitScore,
+          geographicFit: match.geographicFitScore,
+          schemeFit: match.schemeFitScore,
+        },
+        reasons: match.matchReasons,
+        status: match.status,
+        createdAt: match.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error('Error fetching opportunities:', error);
+    res.status(500).json({ error: 'Failed to fetch opportunities' });
+  }
+});
+
+// POST /api/opportunities/refresh - Regenerate matches
+router.post('/api/opportunities/refresh', requireAuth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // Import the matcher function
+    const { generateMatchesForAthlete } = await import('../lib/opportunity-matcher');
+    const matches = await generateMatchesForAthlete(userId);
+    
+    res.json({
+      success: true,
+      matchCount: matches.length,
+      topMatches: matches.slice(0, 5).map(m => ({
+        schoolId: m.schoolId,
+        fitScore: m.fitScore,
+      })),
+    });
+  } catch (error) {
+    console.error('Error refreshing matches:', error);
+    res.status(500).json({ error: 'Failed to refresh matches' });
+  }
+});
+
+// PATCH /api/opportunities/:id/status - Update match status
+router.patch('/api/opportunities/:id/status', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    
+    const validStatuses = ['new', 'viewed', 'contacted', 'applied', 'dismissed'];
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+    
+    await db.update(opportunityMatches)
+      .set({ 
+        status,
+        viewedAt: status === 'viewed' ? new Date() : undefined,
+        contactedAt: status === 'contacted' ? new Date() : undefined,
+      })
+      .where(eq(opportunityMatches.id, id));
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating match status:', error);
+    res.status(500).json({ error: 'Failed to update status' });
+  }
+});
+
+// POST /api/opportunities/:id/dismiss - Dismiss a match
+router.post('/api/opportunities/:id/dismiss', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    await db.update(opportunityMatches)
+      .set({ status: 'dismissed' })
+      .where(eq(opportunityMatches.id, id));
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error dismissing match:', error);
+    res.status(500).json({ error: 'Failed to dismiss match' });
+  }
+});
+
+export default router;

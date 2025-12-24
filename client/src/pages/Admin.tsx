@@ -25,7 +25,8 @@ import {
   Zap,
   Terminal,
   Settings,
-  Server
+  Server,
+  Target
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
@@ -33,6 +34,7 @@ import CoachImporter from "@/components/admin/CoachImporter";
 import ResearchAgentDashboard from "@/components/admin/ResearchAgentDashboard";
 import KnowledgeBaseAdmin from "@/components/admin/KnowledgeBaseAdmin";
 import GMDiscoveryDashboard from "@/components/GMDiscoveryDashboard";
+import PositionNeedsAdmin from "@/components/admin/PositionNeedsAdmin";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -246,7 +248,7 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-8 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
+          <TabsList className="grid w-full grid-cols-9 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
             <TabsTrigger 
               value="sync" 
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
@@ -264,6 +266,12 @@ export default function Admin() {
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
             >
               <Sparkles className="mr-1 h-4 w-4" /> GMs
+            </TabsTrigger>
+            <TabsTrigger 
+              value="needs" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+            >
+              <Target className="mr-1 h-4 w-4" /> Needs
             </TabsTrigger>
             <TabsTrigger 
               value="movements" 
@@ -386,6 +394,10 @@ export default function Admin() {
 
           <TabsContent value="gm" className="mt-6">
             <GMDiscoveryDashboard />
+          </TabsContent>
+
+          <TabsContent value="needs" className="mt-6">
+            <PositionNeedsAdmin />
           </TabsContent>
 
           <TabsContent value="movements" className="mt-6">
