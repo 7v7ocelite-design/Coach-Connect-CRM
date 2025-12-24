@@ -2139,6 +2139,67 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to update match" });
     }
   });
+
+  // PATCH /api/opportunities/:id/status - Update match status with validation
+  app.patch("/api/opportunities/:id/status", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const existingMatch = await storage.getOpportunityMatch(req.params.id);
+      if (!existingMatch) {
+        return res.status(404).json({ error: "Match not found" });
+      }
+      if (existingMatch.userId !== session.userId) {
+        return res.status(403).json({ error: "Not authorized to update this match" });
+      }
+      
+      const { status } = req.body;
+      const validStatuses = ['new', 'viewed', 'contacted', 'applied', 'dismissed'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Invalid status' });
+      }
+      
+      const updates: any = { status };
+      if (status === 'viewed') {
+        updates.viewedAt = new Date();
+      } else if (status === 'contacted') {
+        updates.contactedAt = new Date();
+      }
+      
+      await storage.updateOpportunityMatch(req.params.id, updates);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating match status:", error);
+      res.status(500).json({ error: "Failed to update status" });
+    }
+  });
+
+  // POST /api/opportunities/:id/dismiss - Dismiss a match
+  app.post("/api/opportunities/:id/dismiss", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const existingMatch = await storage.getOpportunityMatch(req.params.id);
+      if (!existingMatch) {
+        return res.status(404).json({ error: "Match not found" });
+      }
+      if (existingMatch.userId !== session.userId) {
+        return res.status(403).json({ error: "Not authorized to dismiss this match" });
+      }
+      
+      await storage.updateOpportunityMatch(req.params.id, { status: 'dismissed' });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error dismissing match:", error);
+      res.status(500).json({ error: "Failed to dismiss match" });
+    }
+  });
   
   // Legacy routes for backward compatibility
   app.get("/api/my-matches", async (req, res) => {
