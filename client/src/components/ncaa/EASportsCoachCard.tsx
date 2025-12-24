@@ -7,9 +7,12 @@ import {
   BarChart2, 
   Edit, 
   Trash2,
-  ExternalLink 
+  ExternalLink,
+  Twitter
 } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
 
 interface EASportsCoachCardProps {
   id: string;

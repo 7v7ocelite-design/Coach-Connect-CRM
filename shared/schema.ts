@@ -622,3 +622,25 @@ export const insertKnowledgeDocumentSchema = createInsertSchema(knowledgeDocumen
 });
 export type InsertKnowledgeDocument = z.infer<typeof insertKnowledgeDocumentSchema>;
 export type KnowledgeDocument = typeof knowledgeDocuments.$inferSelect;
+
+// Coach Tweets Cache - stores fetched tweets for individual coaches
+export const coachTweetsCache = pgTable("coach_tweets_cache", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  twitterHandle: text("twitter_handle").notNull().unique(),
+  tweets: jsonb("tweets").default([]),
+  fetchedAt: timestamp("fetched_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export type CoachTweetsCache = typeof coachTweetsCache.$inferSelect;
+
+// Coach News Cache - stores Google search results for coach/school news
+export const coachNewsCache = pgTable("coach_news_cache", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  schoolName: text("school_name").notNull().unique(),
+  newsItems: jsonb("news_items").default([]),
+  fetchedAt: timestamp("fetched_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export type CoachNewsCache = typeof coachNewsCache.$inferSelect;

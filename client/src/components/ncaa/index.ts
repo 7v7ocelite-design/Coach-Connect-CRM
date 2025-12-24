@@ -1,10 +1,14 @@
 export { OvrBadge, getOvrTier } from './OvrBadge';
 export { StarRating } from './StarRating';
+export { InterestBar } from './InterestBar';
 export { StatPills } from './StatPills';
 export { PositionBadge, getPositionType } from './PositionBadge';
 export { DivisionBadge } from './DivisionBadge';
 export { HudStatCard } from './HudStatCard';
-export { InterestBar } from './InterestBar';
 export { FilterChips } from './FilterChips';
 export { NcaaHeader } from './NcaaHeader';
 export { CoachCard } from './CoachCard';
+export { EASportsCoachCard } from './EASportsCoachCard';
+export { HeaderStatPill } from './HeaderStatPill';
+export { FilterToggle } from './FilterToggle';
+export { FilterDropdown } from './FilterDropdown';

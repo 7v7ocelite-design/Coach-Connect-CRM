@@ -395,6 +395,148 @@ export async function registerRoutes(
     }
   });
 
+  // ===== COACH TWEETS & NEWS ROUTES =====
+
+  // Get tweets for a specific coach by Twitter handle
+  app.get('/api/coaches/tweets/:handle', async (req, res) => {
+    const { handle } = req.params;
+    
+    try {
+      const { coachTweetsCache } = await import('@shared/schema');
+      
+      // Check cache first
+      const cached = await db.select()
+        .from(coachTweetsCache)
+        .where(eq(coachTweetsCache.twitterHandle, handle.toLowerCase()))
+        .limit(1);
+      
+      if (cached[0] && new Date(cached[0].expiresAt) > new Date()) {
+        return res.json({ tweets: cached[0].tweets, cached: true });
+      }
+      
+      // Fetch from Twitter API
+      const TWITTER_BEARER = process.env.TWITTER_BEARER_TOKEN;
+      if (!TWITTER_BEARER) {
+        return res.json({ tweets: [], error: 'Twitter API not configured' });
+      }
+      
+      // Get user ID from handle
+      const userRes = await fetch(
+        `https://api.twitter.com/2/users/by/username/${handle.replace('@', '')}`,
+        { headers: { 'Authorization': `Bearer ${TWITTER_BEARER}` } }
+      );
+      
+      if (!userRes.ok) {
+        return res.json({ tweets: [], error: 'User not found' });
+      }
+      
+      const userData = await userRes.json();
+      const userId = userData.data?.id;
+      
+      if (!userId) {
+        return res.json({ tweets: [] });
+      }
+      
+      // Get recent tweets
+      const tweetsRes = await fetch(
+        `https://api.twitter.com/2/users/${userId}/tweets?max_results=5&tweet.fields=created_at,public_metrics`,
+        { headers: { 'Authorization': `Bearer ${TWITTER_BEARER}` } }
+      );
+      
+      const tweetsData = await tweetsRes.json();
+      const tweets = tweetsData.data || [];
+      
+      // Cache the results
+      await db.insert(coachTweetsCache)
+        .values({
+          twitterHandle: handle.toLowerCase(),
+          tweets: tweets,
+          fetchedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
+        })
+        .onConflictDoUpdate({
+          target: coachTweetsCache.twitterHandle,
+          set: {
+            tweets: tweets,
+            fetchedAt: new Date(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          },
+        });
+      
+      return res.json({ tweets, cached: false });
+    } catch (error: any) {
+      console.error('Twitter fetch error:', error);
+      return res.json({ tweets: [], error: 'Failed to fetch tweets' });
+    }
+  });
+
+  // Get news for a specific coach/school
+  app.get('/api/coaches/news', async (req, res) => {
+    const { coach, school } = req.query;
+    
+    if (!coach || !school) {
+      return res.json({ news: [] });
+    }
+    
+    try {
+      const { coachNewsCache } = await import('@shared/schema');
+      
+      // Check cache first
+      const cached = await db.select()
+        .from(coachNewsCache)
+        .where(eq(coachNewsCache.schoolName, school as string))
+        .limit(1);
+      
+      if (cached[0] && new Date(cached[0].expiresAt) > new Date()) {
+        return res.json({ news: cached[0].newsItems, cached: true });
+      }
+      
+      // Fetch from Google Search API
+      const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
+      const SEARCH_ENGINE_ID = process.env.GOOGLE_SEARCH_ENGINE_ID;
+      
+      if (!GOOGLE_API_KEY || !SEARCH_ENGINE_ID) {
+        return res.json({ news: [], error: 'Google API not configured' });
+      }
+      
+      const query = `${coach} ${school} football`;
+      const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${GOOGLE_API_KEY}&cx=${SEARCH_ENGINE_ID}&q=${encodeURIComponent(query)}&num=5&dateRestrict=m3`;
+      
+      const searchRes = await fetch(searchUrl);
+      const searchData = await searchRes.json();
+      
+      const news = (searchData.items || []).map((item: any) => ({
+        title: item.title,
+        url: item.link,
+        snippet: item.snippet,
+        source: new URL(item.link).hostname.replace('www.', ''),
+        date: item.pagemap?.metatags?.[0]?.['article:published_time'] || null,
+      }));
+      
+      // Cache the results
+      await db.insert(coachNewsCache)
+        .values({
+          schoolName: school as string,
+          newsItems: news,
+          fetchedAt: new Date(),
+          expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000), // 6 hours
+        })
+        .onConflictDoUpdate({
+          target: coachNewsCache.schoolName,
+          set: {
+            newsItems: news,
+            fetchedAt: new Date(),
+            expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
+          },
+        });
+      
+      return res.json({ news, cached: false });
+    } catch (error: any) {
+      console.error('News fetch error:', error);
+      return res.json({ news: [], error: 'Failed to fetch news' });
+    }
+  });
+
   // ===== AI INTEL PARSER ROUTES =====
 
   // Process unprocessed tweets with AI

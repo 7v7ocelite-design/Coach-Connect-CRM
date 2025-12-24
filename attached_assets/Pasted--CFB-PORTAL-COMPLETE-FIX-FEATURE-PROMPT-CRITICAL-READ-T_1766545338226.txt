@@ -1,0 +1,1278 @@
+# CFB PORTAL - COMPLETE FIX & FEATURE PROMPT
+
+## CRITICAL: READ THIS FIRST
+
+We need to build a REAL product with REAL data only. Some features were added that use fake/made-up data. This prompt will:
+
+1. **REMOVE** fake data elements
+2. **KEEP** good features that use real data
+3. **ADD** missing features that use real APIs and our database
+
+---
+
+## PART 1: REMOVE FAKE DATA
+
+### ❌ REMOVE: OVR Badges (70-99 ratings)
+We do NOT have coach quality ratings. Remove all OVR badges from coach cards.
+
+```tsx
+// DELETE THIS - It's fake data
+<div className="ovr-badge">91 OVR</div>
+
+// DELETE any calculateOVR() functions
+// DELETE any coach rating logic
+```
+
+### ❌ REMOVE: Recruiting Points Counter
+We don't track "recruiting points" - this is made up.
+
+```tsx
+// DELETE THIS from header
+<div className="recruiting-points">
+  <Star /> Recruiting Points: 2,450
+</div>
+```
+
+### ❌ FIX: Star Ratings
+Stars should ONLY indicate division level (factual), NOT coach quality (fake).
+
+```tsx
+// CHANGE FROM: "5-star coach" (implies quality rating we don't have)
+// CHANGE TO: Division indicator only
+
+// If keeping stars, rename and clarify:
+function DivisionTier({ division }) {
+  // This indicates DIVISION LEVEL, not coach quality
+  const tiers = {
+    'FBS': { stars: 5, label: 'FBS' },
+    'FCS': { stars: 4, label: 'FCS' },
+    'D2': { stars: 3, label: 'D2' },
+    'D3': { stars: 2, label: 'D3' },
+    'NAIA': { stars: 2, label: 'NAIA' },
+    'JUCO': { stars: 1, label: 'JUCO' },
+  };
+  // This is DIVISION CLASSIFICATION, not a quality judgment
+}
+
+// OR just use Division Badges (preferred - clearer)
+```
+
+### ❌ REMOVE: Any "Interest Level" or "Match Score"
+We cannot know if a coach is interested in a player.
+
+```tsx
+// DELETE THIS
+<div className="interest-level">92% Interest</div>
+<div className="match-score">87% Match</div>
+```
+
+---
+
+## PART 2: KEEP THESE FEATURES ✅
+
+### ✅ KEEP: Contact Score (0-100%)
+This is REAL - calculated from actual data availability.
+
+```tsx
+function calculateContactScore(coach) {
+  let score = 0;
+  if (coach.email) score += 40;
+  if (coach.phone) score += 30;
+  if (coach.twitter) score += 30;
+  return score;
+}
+// This tells users how complete the contact info is - REAL and USEFUL
+```
+
+### ✅ KEEP: Division Badges
+These come from our schools table - REAL data.
+
+```tsx
+// FBS (gold), FCS (green), D2 (purple), D3 (teal), etc.
+<DivisionBadge division={coach.division} />
+```
+
+### ✅ KEEP: User Stats (Viewed/Saved/Contacted)
+These come from user_coach_interactions table - REAL data we track.
+
+```tsx
+// Query from database
+const stats = await db.select()
+  .from(userCoachInteractions)
+  .where(eq(userCoachInteractions.userId, currentUserId));
+
+const viewedCount = stats.filter(s => s.viewedAt).length;
+const savedCount = stats.filter(s => s.saved).length;
+const contactedCount = stats.filter(s => s.contacted).length;
+```
+
+### ✅ KEEP: Dark Theme & EA Sports Styling
+Visual design is great - keep the premium look.
+
+### ✅ KEEP: Coach Cards with Contact Buttons
+Real data: name, school, position, email, phone, twitter.
+
+---
+
+## PART 3: ADD MISSING FEATURES
+
+### 🆕 FEATURE 1: Twitter Feed (Real API Data)
+
+**Purpose:** Show coach's actual tweets on their profile
+
+**Implementation:**
+
+```tsx
+// hooks/useCoachTweets.ts
+import { useQuery } from '@tanstack/react-query';
+
+export function useCoachTweets(twitterHandle: string | null) {
+  return useQuery({
+    queryKey: ['coach-tweets', twitterHandle],
+    queryFn: async () => {
+      if (!twitterHandle) return [];
+      const res = await fetch(`/api/coaches/tweets/${twitterHandle}`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.tweets || [];
+    },
+    enabled: !!twitterHandle,
+    staleTime: 1000 * 60 * 60, // 1 hour
+  });
+}
+```
+
+```tsx
+// server/routes/coach-tweets.ts
+import { Router } from 'express';
+import { db } from '../db';
+import { coachTweetsCache } from '@shared/schema';
+import { eq, gt } from 'drizzle-orm';
+
+const router = Router();
+
+router.get('/api/coaches/tweets/:handle', async (req, res) => {
+  const { handle } = req.params;
+  
+  try {
+    // Check cache first
+    const cached = await db.select()
+      .from(coachTweetsCache)
+      .where(eq(coachTweetsCache.twitterHandle, handle))
+      .limit(1);
+    
+    if (cached[0] && new Date(cached[0].expiresAt) > new Date()) {
+      return res.json({ tweets: cached[0].tweets, cached: true });
+    }
+    
+    // Fetch from Twitter API
+    const TWITTER_BEARER = process.env.TWITTER_BEARER_TOKEN;
+    if (!TWITTER_BEARER) {
+      return res.json({ tweets: [], error: 'Twitter API not configured' });
+    }
+    
+    // Get user ID from handle
+    const userRes = await fetch(
+      `https://api.twitter.com/2/users/by/username/${handle}`,
+      { headers: { 'Authorization': `Bearer ${TWITTER_BEARER}` } }
+    );
+    
+    if (!userRes.ok) {
+      return res.json({ tweets: [], error: 'User not found' });
+    }
+    
+    const userData = await userRes.json();
+    const userId = userData.data?.id;
+    
+    if (!userId) {
+      return res.json({ tweets: [] });
+    }
+    
+    // Get recent tweets
+    const tweetsRes = await fetch(
+      `https://api.twitter.com/2/users/${userId}/tweets?max_results=5&tweet.fields=created_at,public_metrics`,
+      { headers: { 'Authorization': `Bearer ${TWITTER_BEARER}` } }
+    );
+    
+    const tweetsData = await tweetsRes.json();
+    const tweets = tweetsData.data || [];
+    
+    // Cache the results
+    await db.insert(coachTweetsCache)
+      .values({
+        twitterHandle: handle,
+        tweets: tweets,
+        fetchedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
+      })
+      .onConflictDoUpdate({
+        target: coachTweetsCache.twitterHandle,
+        set: {
+          tweets: tweets,
+          fetchedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+    
+    return res.json({ tweets, cached: false });
+  } catch (error) {
+    console.error('Twitter fetch error:', error);
+    return res.json({ tweets: [], error: 'Failed to fetch tweets' });
+  }
+});
+
+export default router;
+```
+
+```tsx
+// Component to display tweets
+function CoachTweetsFeed({ twitterHandle }) {
+  const { data: tweets, isLoading } = useCoachTweets(twitterHandle);
+  
+  if (!twitterHandle) {
+    return (
+      <div className="p-4 bg-[#242B33] rounded-xl text-center">
+        <Twitter className="h-8 w-8 mx-auto text-gray-600 mb-2" />
+        <p className="text-gray-500 text-sm">No Twitter account linked</p>
+      </div>
+    );
+  }
+  
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-20 bg-[#242B33]" />
+        <Skeleton className="h-20 bg-[#242B33]" />
+      </div>
+    );
+  }
+  
+  if (!tweets || tweets.length === 0) {
+    return (
+      <div className="p-4 bg-[#242B33] rounded-xl text-center">
+        <p className="text-gray-500 text-sm">No recent tweets found</p>
+        <a 
+          href={`https://twitter.com/${twitterHandle}`}
+          target="_blank"
+          className="text-sky-400 text-sm hover:underline mt-2 inline-block"
+        >
+          View @{twitterHandle} on Twitter →
+        </a>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between mb-2">
+        <h4 className="text-sm font-bold uppercase tracking-wide text-gray-400 flex items-center gap-2">
+          <Twitter className="h-4 w-4 text-sky-400" />
+          Recent Tweets
+        </h4>
+        <a 
+          href={`https://twitter.com/${twitterHandle}`}
+          target="_blank"
+          className="text-xs text-sky-400 hover:underline"
+        >
+          @{twitterHandle} →
+        </a>
+      </div>
+      
+      {tweets.map((tweet) => (
+        <div key={tweet.id} className="p-3 bg-[#242B33] rounded-lg border border-[#2D353F]">
+          <p className="text-sm text-gray-300">{tweet.text}</p>
+          <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">
+            <span>{formatDistanceToNow(new Date(tweet.created_at))} ago</span>
+            {tweet.public_metrics && (
+              <>
+                <span>♥ {tweet.public_metrics.like_count}</span>
+                <span>🔁 {tweet.public_metrics.retweet_count}</span>
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+---
+
+### 🆕 FEATURE 2: News Feed (Google Search API)
+
+**Purpose:** Show recent news about coach/school
+
+```tsx
+// hooks/useCoachNews.ts
+export function useCoachNews(coachName: string, schoolName: string) {
+  return useQuery({
+    queryKey: ['coach-news', coachName, schoolName],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/coaches/news?coach=${encodeURIComponent(coachName)}&school=${encodeURIComponent(schoolName)}`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.news || [];
+    },
+    staleTime: 1000 * 60 * 60 * 6, // 6 hours
+  });
+}
+```
+
+```tsx
+// server/routes/coach-news.ts
+router.get('/api/coaches/news', async (req, res) => {
+  const { coach, school } = req.query;
+  
+  if (!coach || !school) {
+    return res.json({ news: [] });
+  }
+  
+  const cacheKey = `${coach}-${school}`;
+  
+  try {
+    // Check cache first
+    const cached = await db.select()
+      .from(coachNewsCache)
+      .where(eq(coachNewsCache.schoolName, school))
+      .limit(1);
+    
+    if (cached[0] && new Date(cached[0].expiresAt) > new Date()) {
+      return res.json({ news: cached[0].newsItems, cached: true });
+    }
+    
+    // Fetch from Google Search API
+    const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
+    const SEARCH_ENGINE_ID = process.env.GOOGLE_SEARCH_ENGINE_ID;
+    
+    if (!GOOGLE_API_KEY || !SEARCH_ENGINE_ID) {
+      return res.json({ news: [], error: 'Google API not configured' });
+    }
+    
+    const query = `${coach} ${school} football`;
+    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${GOOGLE_API_KEY}&cx=${SEARCH_ENGINE_ID}&q=${encodeURIComponent(query)}&num=5&dateRestrict=m3`;
+    
+    const searchRes = await fetch(searchUrl);
+    const searchData = await searchRes.json();
+    
+    const news = (searchData.items || []).map((item: any) => ({
+      title: item.title,
+      url: item.link,
+      snippet: item.snippet,
+      source: new URL(item.link).hostname.replace('www.', ''),
+      date: item.pagemap?.metatags?.[0]?.['article:published_time'] || null,
+    }));
+    
+    // Cache the results
+    await db.insert(coachNewsCache)
+      .values({
+        schoolName: school,
+        newsItems: news,
+        fetchedAt: new Date(),
+        expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000), // 6 hours
+      })
+      .onConflictDoUpdate({
+        target: coachNewsCache.schoolName,
+        set: {
+          newsItems: news,
+          fetchedAt: new Date(),
+          expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
+        },
+      });
+    
+    return res.json({ news, cached: false });
+  } catch (error) {
+    console.error('News fetch error:', error);
+    return res.json({ news: [], error: 'Failed to fetch news' });
+  }
+});
+```
+
+```tsx
+// Component to display news
+function CoachNewsFeed({ coachName, schoolName }) {
+  const { data: news, isLoading } = useCoachNews(coachName, schoolName);
+  
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-16 bg-[#242B33]" />
+        <Skeleton className="h-16 bg-[#242B33]" />
+      </div>
+    );
+  }
+  
+  if (!news || news.length === 0) {
+    return (
+      <div className="p-4 bg-[#242B33] rounded-xl text-center">
+        <Newspaper className="h-8 w-8 mx-auto text-gray-600 mb-2" />
+        <p className="text-gray-500 text-sm">No recent news found</p>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="space-y-3">
+      <h4 className="text-sm font-bold uppercase tracking-wide text-gray-400 flex items-center gap-2">
+        <Newspaper className="h-4 w-4" />
+        Recent News
+      </h4>
+      
+      {news.map((item, i) => (
+        <a
+          key={i}
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block p-3 bg-[#242B33] rounded-lg border border-[#2D353F] hover:border-[#D4A843] transition-colors"
+        >
+          <p className="text-sm text-white font-medium line-clamp-2">{item.title}</p>
+          <p className="text-xs text-gray-500 mt-1">{item.source}</p>
+        </a>
+      ))}
+    </div>
+  );
+}
+```
+
+---
+
+### 🆕 FEATURE 3: Interactive Map View
+
+**Purpose:** Visualize coaches by state
+
+```tsx
+// pages/MapView.tsx
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import USAMap from 'react-usa-map';
+
+export default function MapViewPage() {
+  const [selectedState, setSelectedState] = useState<string | null>(null);
+  
+  // Get coach counts by state
+  const { data: stateCounts } = useQuery({
+    queryKey: ['coaches-by-state'],
+    queryFn: async () => {
+      const res = await fetch('/api/coaches/by-state');
+      return res.json();
+    },
+  });
+  
+  // Get coaches for selected state
+  const { data: stateCoaches } = useQuery({
+    queryKey: ['coaches-in-state', selectedState],
+    queryFn: async () => {
+      if (!selectedState) return [];
+      const res = await fetch(`/api/coaches?state=${selectedState}&limit=20`);
+      const data = await res.json();
+      return data.coaches || [];
+    },
+    enabled: !!selectedState,
+  });
+  
+  // Map configuration
+  const mapConfig = () => {
+    const config: Record<string, { fill: string }> = {};
+    
+    if (stateCounts) {
+      Object.entries(stateCounts).forEach(([state, count]) => {
+        const c = count as number;
+        if (c >= 100) {
+          config[state] = { fill: '#B45309' }; // Dark gold - high
+        } else if (c >= 50) {
+          config[state] = { fill: '#D4A843' }; // Gold - medium
+        } else if (c >= 20) {
+          config[state] = { fill: '#F5D77A' }; // Light gold - some
+        } else {
+          config[state] = { fill: '#374151' }; // Gray - few
+        }
+      });
+    }
+    
+    if (selectedState) {
+      config[selectedState] = { fill: '#22C55E' }; // Green for selected
+    }
+    
+    return config;
+  };
+  
+  const handleStateClick = (event: any) => {
+    setSelectedState(event.target.dataset.name);
+  };
+  
+  return (
+    <div className="min-h-screen bg-[#0F1419] text-white p-6">
+      <h1 className="text-2xl font-extrabold uppercase tracking-wide mb-6">
+        Coach Map
+      </h1>
+      
+      <div className="grid grid-cols-12 gap-6">
+        {/* Map */}
+        <div className="col-span-8">
+          <div className="bg-[#1A1F26] rounded-xl p-6 border border-[#2D353F]">
+            <USAMap 
+              customize={mapConfig()}
+              onClick={handleStateClick}
+              defaultFill="#242B33"
+            />
+            
+            {/* Legend */}
+            <div className="flex items-center justify-center gap-6 mt-4 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-[#B45309]" />
+                <span className="text-gray-400">100+ coaches</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-[#D4A843]" />
+                <span className="text-gray-400">50-99</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-[#F5D77A]" />
+                <span className="text-gray-400">20-49</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-[#374151]" />
+                <span className="text-gray-400">&lt;20</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        {/* State Details Panel */}
+        <div className="col-span-4">
+          {selectedState ? (
+            <div className="bg-[#1A1F26] rounded-xl border border-[#2D353F] p-4">
+              <h2 className="text-xl font-bold mb-2">{selectedState}</h2>
+              <p className="text-gray-400 text-sm mb-4">
+                {stateCounts?.[selectedState] || 0} coaches in database
+              </p>
+              
+              {/* Division breakdown */}
+              <div className="space-y-2 mb-4">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-400">FBS</span>
+                  <span className="text-white">{stateCoaches?.filter(c => c.division?.includes('FBS')).length || 0}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-400">FCS</span>
+                  <span className="text-white">{stateCoaches?.filter(c => c.division === 'FCS').length || 0}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-400">D2</span>
+                  <span className="text-white">{stateCoaches?.filter(c => c.division?.includes('II') && !c.division?.includes('III')).length || 0}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-400">D3</span>
+                  <span className="text-white">{stateCoaches?.filter(c => c.division?.includes('III')).length || 0}</span>
+                </div>
+              </div>
+              
+              {/* Sample coaches */}
+              <h3 className="text-sm font-bold uppercase tracking-wide text-gray-400 mb-2">
+                Coaches in {selectedState}
+              </h3>
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {stateCoaches?.slice(0, 10).map((coach) => (
+                  <div key={coach.id} className="p-2 bg-[#242B33] rounded-lg">
+                    <p className="text-sm font-medium">{coach.firstName} {coach.lastName}</p>
+                    <p className="text-xs text-[#D4A843]">{coach.schoolName}</p>
+                  </div>
+                ))}
+              </div>
+              
+              <Button 
+                className="w-full mt-4 bg-[#D4A843] hover:bg-[#B45309] text-black"
+                onClick={() => window.location.href = `/coaches?state=${selectedState}`}
+              >
+                View All {selectedState} Coaches
+              </Button>
+            </div>
+          ) : (
+            <div className="bg-[#1A1F26] rounded-xl border border-[#2D353F] p-8 text-center">
+              <MapPin className="h-12 w-12 mx-auto text-gray-600 mb-4" />
+              <p className="text-gray-400">Click a state to see coach details</p>
+            </div>
+          )}
+        </div>
+      </div>
+      
+      {/* State Rankings Table */}
+      <div className="mt-6 bg-[#1A1F26] rounded-xl border border-[#2D353F] overflow-hidden">
+        <div className="p-4 border-b border-[#2D353F]">
+          <h3 className="font-bold">Coaches by State</h3>
+        </div>
+        <table className="w-full">
+          <thead className="bg-[#242B33]">
+            <tr>
+              <th className="px-4 py-3 text-left text-xs font-bold uppercase text-gray-400">Rank</th>
+              <th className="px-4 py-3 text-left text-xs font-bold uppercase text-gray-400">State</th>
+              <th className="px-4 py-3 text-left text-xs font-bold uppercase text-gray-400">Total Coaches</th>
+              <th className="px-4 py-3 text-left text-xs font-bold uppercase text-gray-400">FBS</th>
+              <th className="px-4 py-3 text-left text-xs font-bold uppercase text-gray-400">FCS</th>
+              <th className="px-4 py-3 text-left text-xs font-bold uppercase text-gray-400">D2/D3</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stateCounts && Object.entries(stateCounts)
+              .sort(([, a], [, b]) => (b as number) - (a as number))
+              .slice(0, 15)
+              .map(([state, count], i) => (
+                <tr 
+                  key={state} 
+                  className="border-t border-[#2D353F] hover:bg-[#242B33] cursor-pointer"
+                  onClick={() => setSelectedState(state)}
+                >
+                  <td className="px-4 py-3 text-sm">{i + 1}</td>
+                  <td className="px-4 py-3 text-sm font-medium">{state}</td>
+                  <td className="px-4 py-3 text-sm">{count as number}</td>
+                  <td className="px-4 py-3 text-sm text-gray-400">-</td>
+                  <td className="px-4 py-3 text-sm text-gray-400">-</td>
+                  <td className="px-4 py-3 text-sm text-gray-400">-</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+```
+
+```tsx
+// API Route for coaches by state
+router.get('/api/coaches/by-state', async (req, res) => {
+  const result = await db.execute(sql`
+    SELECT 
+      s.state,
+      COUNT(c.id) as count
+    FROM coaches c
+    LEFT JOIN schools s ON c.school_name = s.name
+    WHERE s.state IS NOT NULL
+    GROUP BY s.state
+    ORDER BY count DESC
+  `);
+  
+  const stateCounts: Record<string, number> = {};
+  result.rows.forEach((row: any) => {
+    stateCounts[row.state] = parseInt(row.count);
+  });
+  
+  res.json(stateCounts);
+});
+```
+
+**Install the map package:**
+```bash
+npm install react-usa-map
+```
+
+---
+
+### 🆕 FEATURE 4: Research Insights Panel
+
+**Purpose:** Show educational statistics from transfer portal research (REAL data from research PDF)
+
+```tsx
+// components/ResearchInsightsPanel.tsx
+export function ResearchInsightsPanel({ userPosition, userDivision }: {
+  userPosition?: string;
+  userDivision?: string;
+}) {
+  // These are REAL statistics from transfer portal research
+  const insights = getInsightsForUser(userPosition, userDivision);
+  
+  return (
+    <div className="bg-[#1A1F26] rounded-xl border border-[#2D353F] p-4">
+      <h3 className="text-sm font-bold uppercase tracking-wide text-[#D4A843] mb-4 flex items-center gap-2">
+        <BookOpen className="h-4 w-4" />
+        Portal Research Insights
+      </h3>
+      
+      <p className="text-xs text-gray-500 mb-4">
+        Historical statistics for {userPosition || 'your position'} at {userDivision || 'your'} level
+      </p>
+      
+      <div className="space-y-3">
+        {insights.map((insight, i) => (
+          <div 
+            key={i} 
+            className={`p-3 rounded-lg border ${
+              insight.type === 'positive' 
+                ? 'bg-green-500/10 border-green-500/30' 
+                : insight.type === 'warning'
+                ? 'bg-amber-500/10 border-amber-500/30'
+                : 'bg-[#242B33] border-[#2D353F]'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              <span className="text-lg">{insight.icon}</span>
+              <div>
+                <p className="text-sm text-white">{insight.text}</p>
+                <p className="text-xs text-gray-500 mt-1">Source: {insight.source}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      
+      <div className="mt-4 p-3 bg-[#242B33] rounded-lg border border-[#2D353F]">
+        <p className="text-xs text-gray-400">
+          ⚠️ These are historical statistics from research, not predictions about your specific outcome.
+          Your results depend on your tape, relationships, and timing.
+        </p>
+      </div>
+      
+      <Button 
+        variant="outline" 
+        className="w-full mt-4 border-[#D4A843] text-[#D4A843] hover:bg-[#D4A843]/10"
+      >
+        Read Full Research Guide →
+      </Button>
+    </div>
+  );
+}
+
+function getInsightsForUser(position?: string, division?: string) {
+  const insights = [];
+  
+  // Position-based insights
+  const isTrench = ['OL', 'DL', 'OT', 'OG', 'C', 'DE', 'DT', 'NT'].includes(position?.toUpperCase() || '');
+  const isSkill = ['QB', 'WR', 'RB'].includes(position?.toUpperCase() || '');
+  
+  if (isTrench) {
+    insights.push({
+      type: 'positive',
+      icon: '💪',
+      text: 'Trench positions (OL/DL) see +20% snap increase after transfer - highest of any position',
+      source: 'IU Sports Innovation Institute',
+    });
+    insights.push({
+      type: 'positive',
+      icon: '📈',
+      text: 'FCS and D2 have HIGH DEMAND for offensive and defensive linemen',
+      source: '2adays Transfer Analysis',
+    });
+  }
+  
+  if (isSkill) {
+    insights.push({
+      type: 'warning',
+      icon: '⚠️',
+      text: 'Quarterbacks see -28.4% decrease in pass snaps after transfer on average',
+      source: 'IU Sports Innovation Institute',
+    });
+    insights.push({
+      type: 'warning',
+      icon: '📉',
+      text: 'Wide receivers see targets drop by 120%+ due to "Skill Glut" at most programs',
+      source: 'NCAA Transfer Portal Analysis',
+    });
+  }
+  
+  // Division-based insights
+  if (division === 'D2' || division === 'DII') {
+    insights.push({
+      type: 'neutral',
+      icon: '📊',
+      text: '70% of D2 portal entrants remain uncommitted - have backup options ready',
+      source: 'On3 Transfer Portal Data',
+    });
+    insights.push({
+      type: 'neutral',
+      icon: '🔄',
+      text: '11% of D2 players successfully move UP to D1 - focus on linemen positions',
+      source: '2adays Research',
+    });
+  }
+  
+  if (division === 'D3' || division === 'DIII') {
+    insights.push({
+      type: 'warning',
+      icon: '⚠️',
+      text: '81% of D3 portal entrants remain uncommitted - portal is HIGH RISK at D3 level',
+      source: 'D3 Transfer Statistics',
+    });
+    insights.push({
+      type: 'neutral',
+      icon: '📈',
+      text: 'Only 2% of D3 entrants reach FBS, 3% reach FCS - manage expectations',
+      source: 'NCAA Portal Analysis',
+    });
+  }
+  
+  if (division === 'FCS') {
+    insights.push({
+      type: 'positive',
+      icon: '🎯',
+      text: '387 FCS players moved UP to FBS in 2024 - it IS possible with right tape',
+      source: 'HERO Sports',
+    });
+    insights.push({
+      type: 'neutral',
+      icon: '📊',
+      text: '830 FBS players transferred DOWN to FCS - competition for spots is fierce',
+      source: 'FCS Transfer Tracker',
+    });
+  }
+  
+  // Default insights if no specific ones
+  if (insights.length === 0) {
+    insights.push({
+      type: 'neutral',
+      icon: '📚',
+      text: 'Complete your profile to see position-specific portal insights',
+      source: 'CFB Portal Research',
+    });
+  }
+  
+  return insights;
+}
+```
+
+---
+
+### 🆕 FEATURE 5: My Saved Coaches Page
+
+**Purpose:** Let users view and manage their saved coaches
+
+```tsx
+// pages/SavedCoaches.tsx
+export default function SavedCoachesPage() {
+  const { data: savedCoaches, isLoading, refetch } = useQuery({
+    queryKey: ['saved-coaches'],
+    queryFn: async () => {
+      const res = await fetch('/api/user/saved-coaches');
+      const data = await res.json();
+      return data.coaches || [];
+    },
+  });
+  
+  const unsaveCoach = async (coachId: string) => {
+    await fetch(`/api/user/coaches/${coachId}/save`, { method: 'DELETE' });
+    refetch();
+  };
+  
+  return (
+    <div className="min-h-screen bg-[#0F1419] text-white p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-extrabold uppercase tracking-wide">
+            My Saved Coaches
+          </h1>
+          <p className="text-gray-400 text-sm">
+            {savedCoaches?.length || 0} coaches saved
+          </p>
+        </div>
+        
+        <Button variant="outline" className="border-[#2D353F]">
+          <Download className="h-4 w-4 mr-2" />
+          Export List
+        </Button>
+      </div>
+      
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <Skeleton key={i} className="h-48 bg-[#1A1F26]" />
+          ))}
+        </div>
+      ) : savedCoaches?.length === 0 ? (
+        <div className="bg-[#1A1F26] rounded-xl border border-[#2D353F] p-12 text-center">
+          <Heart className="h-16 w-16 mx-auto text-gray-600 mb-4" />
+          <h3 className="text-xl font-bold mb-2">No Saved Coaches Yet</h3>
+          <p className="text-gray-400 mb-4">
+            Save coaches from the database to build your contact list
+          </p>
+          <Button 
+            className="bg-[#D4A843] hover:bg-[#B45309] text-black"
+            onClick={() => window.location.href = '/coaches'}
+          >
+            Browse Coaches
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {savedCoaches.map((coach) => (
+            <CoachCard 
+              key={coach.id} 
+              coach={coach} 
+              isSaved={true}
+              onSave={() => unsaveCoach(coach.id)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+```tsx
+// API Routes for saved coaches
+router.get('/api/user/saved-coaches', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  
+  const saved = await db.select({
+    interaction: userCoachInteractions,
+    coach: coaches,
+    school: schools,
+  })
+  .from(userCoachInteractions)
+  .leftJoin(coaches, eq(userCoachInteractions.coachId, coaches.id))
+  .leftJoin(schools, eq(coaches.schoolName, schools.name))
+  .where(
+    and(
+      eq(userCoachInteractions.userId, userId),
+      eq(userCoachInteractions.saved, true)
+    )
+  )
+  .orderBy(desc(userCoachInteractions.savedAt));
+  
+  const coachList = saved.map(s => ({
+    ...s.coach,
+    division: s.school?.division,
+    conference: s.school?.conference,
+    state: s.school?.state,
+    savedAt: s.interaction.savedAt,
+  }));
+  
+  res.json({ coaches: coachList });
+});
+
+router.post('/api/user/coaches/:id/save', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const coachId = req.params.id;
+  
+  await db.insert(userCoachInteractions)
+    .values({
+      userId,
+      coachId,
+      saved: true,
+      savedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: [userCoachInteractions.userId, userCoachInteractions.coachId],
+      set: {
+        saved: true,
+        savedAt: new Date(),
+      },
+    });
+  
+  res.json({ success: true });
+});
+
+router.delete('/api/user/coaches/:id/save', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const coachId = req.params.id;
+  
+  await db.update(userCoachInteractions)
+    .set({ saved: false, savedAt: null })
+    .where(
+      and(
+        eq(userCoachInteractions.userId, userId),
+        eq(userCoachInteractions.coachId, coachId)
+      )
+    );
+  
+  res.json({ success: true });
+});
+```
+
+---
+
+### 🆕 FEATURE 6: Eligibility Calculator
+
+```tsx
+// pages/EligibilityCalculator.tsx
+export default function EligibilityCalculatorPage() {
+  const [formData, setFormData] = useState({
+    currentGPA: '',
+    totalCredits: '',
+    yearsPlayed: '0',
+    redshirted: false,
+    transferCount: '0',
+    division: 'D1',
+  });
+  
+  const [result, setResult] = useState<any>(null);
+  
+  const calculateEligibility = () => {
+    const gpa = parseFloat(formData.currentGPA);
+    const credits = parseInt(formData.totalCredits);
+    const years = parseInt(formData.yearsPlayed);
+    const redshirt = formData.redshirted;
+    const transfers = parseInt(formData.transferCount);
+    
+    // Basic eligibility calculation
+    const totalYearsUsed = redshirt ? years : years;
+    const yearsRemaining = 4 - totalYearsUsed + (redshirt ? 1 : 0);
+    
+    const warnings = [];
+    const notes = [];
+    
+    // GPA check
+    if (gpa < 2.0) {
+      warnings.push('GPA below 2.0 may affect eligibility');
+    } else if (gpa < 2.5) {
+      notes.push('GPA between 2.0-2.5 meets minimum requirements');
+    }
+    
+    // Credits check
+    if (credits < 24 && years >= 1) {
+      warnings.push('May not have enough credits for full-time status');
+    }
+    
+    // Transfer count
+    if (transfers >= 1 && formData.division === 'D1') {
+      notes.push('One-time transfer exception allows immediate eligibility for first D1 transfer');
+    }
+    if (transfers >= 2) {
+      warnings.push('Multiple transfers may require NCAA waiver for immediate eligibility');
+    }
+    
+    setResult({
+      yearsRemaining: Math.max(0, yearsRemaining),
+      seasonsRemaining: Math.max(0, 4 - years),
+      canPlayImmediately: transfers <= 1,
+      warnings,
+      notes,
+    });
+  };
+  
+  return (
+    <div className="min-h-screen bg-[#0F1419] text-white p-6">
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-2xl font-extrabold uppercase tracking-wide mb-2">
+          Eligibility Calculator
+        </h1>
+        <p className="text-gray-400 text-sm mb-6">
+          Estimate your remaining eligibility
+        </p>
+        
+        <div className="bg-[#1A1F26] rounded-xl border border-[#2D353F] p-6">
+          <div className="grid grid-cols-2 gap-4 mb-6">
+            <div>
+              <Label className="text-gray-400">Current GPA</Label>
+              <Input 
+                type="number"
+                step="0.01"
+                placeholder="3.25"
+                value={formData.currentGPA}
+                onChange={e => setFormData({...formData, currentGPA: e.target.value})}
+                className="bg-[#242B33] border-[#2D353F] text-white mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-gray-400">Total Credits Completed</Label>
+              <Input 
+                type="number"
+                placeholder="48"
+                value={formData.totalCredits}
+                onChange={e => setFormData({...formData, totalCredits: e.target.value})}
+                className="bg-[#242B33] border-[#2D353F] text-white mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-gray-400">Years of Competition Used</Label>
+              <Select 
+                value={formData.yearsPlayed} 
+                onValueChange={v => setFormData({...formData, yearsPlayed: v})}
+              >
+                <SelectTrigger className="bg-[#242B33] border-[#2D353F] text-white mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-[#1A1F26] border-[#2D353F]">
+                  {[0,1,2,3,4].map(y => (
+                    <SelectItem key={y} value={String(y)} className="text-white">
+                      {y} {y === 1 ? 'Year' : 'Years'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-gray-400">Previous Transfers</Label>
+              <Select 
+                value={formData.transferCount} 
+                onValueChange={v => setFormData({...formData, transferCount: v})}
+              >
+                <SelectTrigger className="bg-[#242B33] border-[#2D353F] text-white mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-[#1A1F26] border-[#2D353F]">
+                  {[0,1,2,3].map(t => (
+                    <SelectItem key={t} value={String(t)} className="text-white">
+                      {t} {t === 1 ? 'Transfer' : 'Transfers'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-3 mb-6">
+            <Checkbox 
+              id="redshirt"
+              checked={formData.redshirted}
+              onCheckedChange={v => setFormData({...formData, redshirted: !!v})}
+              className="border-[#2D353F]"
+            />
+            <Label htmlFor="redshirt" className="text-gray-300 cursor-pointer">
+              I have used a redshirt year
+            </Label>
+          </div>
+          
+          {/* Disclaimer */}
+          <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg mb-6">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm text-amber-200 font-medium">Important Note</p>
+                <p className="text-xs text-amber-200/70 mt-1">
+                  This is a simplified calculator. Actual eligibility is determined by many factors 
+                  including transfer timing, previous institutions, and specific NCAA rules. 
+                  <strong> Always consult with your compliance office and the NCAA Eligibility Center.</strong>
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <Button 
+            onClick={calculateEligibility}
+            className="w-full bg-[#D4A843] hover:bg-[#B45309] text-black font-bold"
+          >
+            Calculate Eligibility
+          </Button>
+          
+          {/* Results */}
+          {result && (
+            <div className="mt-6 p-4 bg-[#242B33] rounded-lg">
+              <h3 className="font-bold text-lg mb-4">Estimated Eligibility</h3>
+              
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="text-center p-4 bg-[#1A1F26] rounded-lg">
+                  <div className="text-3xl font-bold text-[#D4A843]">{result.yearsRemaining}</div>
+                  <div className="text-xs text-gray-400 uppercase">Years Remaining</div>
+                </div>
+                <div className="text-center p-4 bg-[#1A1F26] rounded-lg">
+                  <div className="text-3xl font-bold text-green-400">
+                    {result.canPlayImmediately ? 'Yes' : 'Maybe'}
+                  </div>
+                  <div className="text-xs text-gray-400 uppercase">Immediate Eligibility</div>
+                </div>
+              </div>
+              
+              {result.warnings.length > 0 && (
+                <div className="space-y-2 mb-4">
+                  {result.warnings.map((w, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm text-amber-400">
+                      <AlertTriangle className="h-4 w-4" />
+                      {w}
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {result.notes.length > 0 && (
+                <div className="space-y-2">
+                  {result.notes.map((n, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm text-gray-400">
+                      <Info className="h-4 w-4" />
+                      {n}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        
+        {/* Transfer Checklist */}
+        <div className="bg-[#1A1F26] rounded-xl border border-[#2D353F] p-6 mt-6">
+          <h3 className="font-bold mb-4">Transfer Checklist</h3>
+          <div className="space-y-3">
+            {[
+              'Enter name in Transfer Portal',
+              'Request official transcripts',
+              'Contact compliance at target schools',
+              'Update film and highlight reel',
+              'Notify current coaching staff',
+              'Research NIL opportunities',
+              'Schedule campus visits',
+              'Compare scholarship offers',
+            ].map((item, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Checkbox className="border-[#2D353F]" />
+                <span className="text-gray-300">{item}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+---
+
+## PART 4: NAVIGATION STRUCTURE
+
+Update the main navigation to include all pages:
+
+```tsx
+// components/Navigation.tsx
+const navItems = [
+  { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard /> },
+  { label: 'Coach Database', href: '/coaches', icon: <Users /> },
+  { label: 'My Saved Coaches', href: '/saved', icon: <Heart /> },
+  { label: 'Map View', href: '/map', icon: <Map /> },
+  { label: 'Eligibility Calculator', href: '/eligibility', icon: <Calculator /> },
+  { label: 'Research', href: '/research', icon: <BookOpen /> },
+];
+```
+
+---
+
+## SUMMARY CHECKLIST
+
+### Remove (Fake Data)
+- [ ] OVR badges (70-99 ratings)
+- [ ] Recruiting Points counter
+- [ ] Star ratings as quality indicators (keep only as division tier)
+- [ ] Any "Interest Level" or "Match Score"
+
+### Keep (Real Data)
+- [x] Contact Score (email/phone/twitter availability)
+- [x] Division Badges
+- [x] User stats (viewed/saved/contacted)
+- [x] Dark theme styling
+- [x] Coach contact buttons
+
+### Add (Missing Features)
+- [ ] Twitter feed integration (API → cache → display)
+- [ ] Google News feed (API → cache → display)
+- [ ] Interactive Map view
+- [ ] Research Insights panel
+- [ ] My Saved Coaches page
+- [ ] Eligibility Calculator
+
+### API Endpoints Needed
+- [ ] GET /api/coaches/tweets/:handle
+- [ ] GET /api/coaches/news
+- [ ] GET /api/coaches/by-state
+- [ ] GET /api/user/saved-coaches
+- [ ] POST /api/user/coaches/:id/save
+- [ ] DELETE /api/user/coaches/:id/save
+
+### Environment Variables
+- [ ] TWITTER_BEARER_TOKEN
+- [ ] GOOGLE_API_KEY
+- [ ] GOOGLE_SEARCH_ENGINE_ID
+
+---
+
+**Give this entire prompt to Replit to fix the fake data issues and add all missing features!**
