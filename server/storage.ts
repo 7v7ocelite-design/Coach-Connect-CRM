@@ -14,6 +14,7 @@ import {
   staffContacts,
   coachMovements,
   userNotifications,
+  userProfiles,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -36,7 +37,9 @@ import {
   type CoachMovement,
   type InsertCoachMovement,
   type UserNotification,
-  type InsertUserNotification
+  type InsertUserNotification,
+  type UserProfile,
+  type InsertUserProfile
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -122,6 +125,11 @@ export interface IStorage {
   // Dashboard layouts
   getDashboardLayout(userId: string): Promise<DashboardLayout | undefined>;
   saveDashboardLayout(userId: string, widgetOrder: string[], hiddenWidgets?: string[]): Promise<DashboardLayout>;
+  
+  // User profiles
+  getUserProfile(userId: string): Promise<UserProfile | undefined>;
+  createUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
+  updateUserProfile(userId: string, updates: Partial<InsertUserProfile>): Promise<UserProfile | undefined>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -1210,6 +1218,25 @@ export class DatabaseStorage implements IStorage {
     }
     
     return { schoolsFixed, coachesFixed };
+  }
+
+  // User Profile methods
+  async getUserProfile(userId: string): Promise<UserProfile | undefined> {
+    const result = await this.db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1);
+    return result[0];
+  }
+
+  async createUserProfile(profile: InsertUserProfile): Promise<UserProfile> {
+    const result = await this.db.insert(userProfiles).values(profile).returning();
+    return result[0];
+  }
+
+  async updateUserProfile(userId: string, updates: Partial<InsertUserProfile>): Promise<UserProfile | undefined> {
+    const result = await this.db.update(userProfiles)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userProfiles.userId, userId))
+      .returning();
+    return result[0];
   }
 }
 
