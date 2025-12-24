@@ -6,10 +6,11 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Search, Play, Check, X, AlertCircle, User, 
-  Loader2, RefreshCw, ExternalLink 
+  Loader2, RefreshCw, ExternalLink, TrendingUp, Briefcase, ArrowUp, ArrowDown, Minus
 } from 'lucide-react';
 
 interface ResearchResult {
@@ -84,6 +85,25 @@ export default function ResearchAgentDashboard() {
 
   const missingCount = missingData?.count || 0;
 
+  const { data: trendsData, isLoading: loadingTrends } = useQuery({
+    queryKey: ['portal-trends'],
+    queryFn: async () => {
+      const res = await fetch('/api/research/portal-trends?days=7', { credentials: 'include' });
+      return res.json();
+    },
+  });
+
+  const { data: insightsData, isLoading: loadingInsights } = useQuery({
+    queryKey: ['coaching-insights'],
+    queryFn: async () => {
+      const res = await fetch('/api/research/coaching-insights?limit=20', { credentials: 'include' });
+      return res.json();
+    },
+  });
+
+  const trends = trendsData?.trends;
+  const insights = insightsData?.insights;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -93,10 +113,19 @@ export default function ResearchAgentDashboard() {
             AI Research Agent
           </h2>
           <p className="text-muted-foreground">
-            Automatically find missing Twitter handles for coaches
+            Find contacts, analyze portal trends, and track coaching changes
           </p>
         </div>
       </div>
+
+      <Tabs defaultValue="twitter" className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="twitter" data-testid="tab-twitter">Twitter Search</TabsTrigger>
+          <TabsTrigger value="trends" data-testid="tab-trends">Portal Trends</TabsTrigger>
+          <TabsTrigger value="coaching" data-testid="tab-coaching">Coaching Changes</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="twitter" className="space-y-6 mt-6">
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
@@ -361,6 +390,182 @@ export default function ResearchAgentDashboard() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="trends" className="space-y-6 mt-6">
+          {loadingTrends ? (
+            <div className="text-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin mx-auto" />
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Today's Entries</p>
+                    <p className="text-2xl font-bold">{trends?.daily?.[0]?.entries || 0}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Today's Commitments</p>
+                    <p className="text-2xl font-bold text-green-600">{trends?.daily?.[0]?.commitments || 0}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Daily Average</p>
+                    <p className="text-2xl font-bold">{trends?.velocity?.average || 0}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Trend</p>
+                    <div className="flex items-center gap-2">
+                      {trends?.velocity?.trend === 'up' && <ArrowUp className="h-5 w-5 text-green-500" />}
+                      {trends?.velocity?.trend === 'down' && <ArrowDown className="h-5 w-5 text-red-500" />}
+                      {trends?.velocity?.trend === 'stable' && <Minus className="h-5 w-5 text-gray-500" />}
+                      <span className="text-lg capitalize">{trends?.velocity?.trend || 'stable'}</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5" />
+                    Hot Schools
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {trends?.hotSchools?.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {trends.hotSchools.map((school: any) => (
+                        <Badge key={school.name} variant="secondary" className="text-sm">
+                          {school.name} ({school.count})
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">No hot schools detected yet</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>7-Day Portal Activity</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {trends?.daily?.map((day: any) => (
+                      <div key={day.date} className="flex items-center justify-between p-2 bg-secondary/20 rounded">
+                        <span className="font-medium">{day.date}</span>
+                        <div className="flex gap-4">
+                          <span className="text-sm">Entries: <strong>{day.entries}</strong></span>
+                          <span className="text-sm text-green-600">Commits: <strong>{day.commitments}</strong></span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="coaching" className="space-y-6 mt-6">
+          {loadingInsights ? (
+            <div className="text-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin mx-auto" />
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Total Changes</p>
+                    <p className="text-2xl font-bold">{insights?.summary?.totalChanges || 0}</p>
+                  </CardContent>
+                </Card>
+                <Card className="bg-red-50">
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">High Impact</p>
+                    <p className="text-2xl font-bold text-red-600">{insights?.summary?.highImpact || 0}</p>
+                  </CardContent>
+                </Card>
+                <Card className="bg-green-50">
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Recent Hires</p>
+                    <p className="text-2xl font-bold text-green-600">{insights?.summary?.recentHires || 0}</p>
+                  </CardContent>
+                </Card>
+                <Card className="bg-orange-50">
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Departures</p>
+                    <p className="text-2xl font-bold text-orange-600">{insights?.summary?.recentDepartures || 0}</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Briefcase className="h-5 w-5" />
+                    Coaching Changes
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {insights?.changes?.length > 0 ? (
+                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                      {insights.changes.map((change: any, idx: number) => (
+                        <div key={idx} className={`p-3 rounded-lg border ${
+                          change.portalImpact === 'high' ? 'bg-red-50 border-red-200' :
+                          change.portalImpact === 'medium' ? 'bg-yellow-50 border-yellow-200' :
+                          'bg-gray-50 border-gray-200'
+                        }`}>
+                          <div className="flex items-start justify-between gap-4">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold">{change.school}</span>
+                                <Badge variant={change.type === 'hire' ? 'default' : 'secondary'}>
+                                  {change.type}
+                                </Badge>
+                                <Badge variant="outline" className={
+                                  change.portalImpact === 'high' ? 'text-red-600' :
+                                  change.portalImpact === 'medium' ? 'text-yellow-600' : ''
+                                }>
+                                  {change.portalImpact} impact
+                                </Badge>
+                              </div>
+                              {change.title && (
+                                <p className="text-sm text-muted-foreground mt-1">{change.title}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Source: {change.source}
+                              </p>
+                            </div>
+                            {change.sourceUrl && (
+                              <Button variant="ghost" size="sm" onClick={() => window.open(change.sourceUrl, '_blank')}>
+                                <ExternalLink className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-center text-muted-foreground py-4">
+                      No coaching changes detected yet
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
