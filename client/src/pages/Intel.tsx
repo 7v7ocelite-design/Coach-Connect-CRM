@@ -26,7 +26,7 @@ import { formatTimeAgo } from "@/lib/formatTimeAgo";
 export default function Intel() {
   const [activeDivision, setActiveDivision] = useState<DivisionFilter>("all");
   const portalOpenDate = new Date("2026-01-02");
-  const portalCloseDate = new Date("2026-01-15");
+  const portalCloseDate = new Date("2026-01-16");
   const today = new Date();
   const daysUntilOpen = differenceInDays(portalOpenDate, today);
   const isPortalOpen = today >= portalOpenDate && today <= portalCloseDate;
@@ -84,7 +84,7 @@ export default function Intel() {
           <div className="flex-1">
             <h3 className="text-xl font-bold text-foreground">Winter Window is Approaching</h3>
             <p className="text-muted-foreground mt-1">
-              The unified transfer window opens <strong className="text-foreground">January 2, 2026</strong> and closes <strong className="text-foreground">January 16, 2026</strong>.
+              The unified transfer window opens <strong className="text-foreground">January 2nd</strong> and closes <strong className="text-foreground">January 16th</strong>.
             </p>
           </div>
           <div className="text-right hidden md:block">
