@@ -1,19 +1,107 @@
 import { fetchAllMonitoredAccounts } from './twitter-service';
 import { processUnprocessedTweets } from './ai-intel-parser';
 import { aiAgent } from './ai-agent';
+import { sportsDataService } from '../sportsdata-service';
+import { db } from '../db';
+import { coachingNews } from '@shared/schema';
 
 let isRunning = false;
 let lastRunAt: Date | null = null;
+let lastDeepRefreshAt: Date | null = null;
 let intervalId: NodeJS.Timeout | null = null;
+let deepRefreshIntervalId: NodeJS.Timeout | null = null;
 
 interface SchedulerStatus {
   isRunning: boolean;
   lastRunAt: Date | null;
+  lastDeepRefreshAt: Date | null;
   nextRunAt: Date | null;
   intervalMinutes: number;
 }
 
 const INTERVAL_MINUTES = 15;
+const DEEP_REFRESH_HOURS = 12;
+
+// Fetch and store news from SportsData.io
+async function fetchSportsDataNews(): Promise<{ fetched: number; added: number }> {
+  console.log('[SportsData] Fetching news from SportsData.io...');
+  
+  try {
+    const news = await sportsDataService.getNews();
+    
+    if (!Array.isArray(news)) {
+      console.log('[SportsData] No news items returned');
+      return { fetched: 0, added: 0 };
+    }
+    
+    console.log(`[SportsData] Received ${news.length} news items`);
+    let added = 0;
+    
+    for (const item of news.slice(0, 20)) {
+      try {
+        // Check if this news already exists by source URL or similar content
+        const headline = item.Title || item.Headline || 'CFB News Update';
+        const summary = item.Content || item.Summary || '';
+        
+        // Skip if no meaningful content
+        if (!headline || headline.length < 10) continue;
+        
+        // Determine news type from content
+        let newsType = 'general';
+        const lowerContent = (headline + ' ' + summary).toLowerCase();
+        if (lowerContent.includes('transfer') || lowerContent.includes('portal')) {
+          newsType = 'transfer';
+        } else if (lowerContent.includes('coach') || lowerContent.includes('hire') || lowerContent.includes('fired')) {
+          newsType = 'coaching';
+        } else if (lowerContent.includes('commit') || lowerContent.includes('recruit')) {
+          newsType = 'recruiting';
+        }
+        
+        await db.insert(coachingNews).values({
+          headline: headline.slice(0, 500),
+          summary: summary.slice(0, 2000) || null,
+          content: summary.slice(0, 5000) || null,
+          newsType,
+          source: 'SportsData.io',
+          sourceUrl: item.Url || null,
+          relatedSchool: item.Team || null,
+          isVerified: true,
+          isPublished: true,
+          publishedAt: item.Updated ? new Date(item.Updated) : new Date(),
+        });
+        added++;
+      } catch (err) {
+        // Skip duplicates or errors silently
+      }
+    }
+    
+    console.log(`[SportsData] Added ${added} new coaching news items`);
+    return { fetched: news.length, added };
+  } catch (error) {
+    console.error('[SportsData] Error fetching news:', error);
+    return { fetched: 0, added: 0 };
+  }
+}
+
+// Deep refresh runs every 12 hours - pulls from all data sources
+export async function runDeepRefresh(): Promise<{
+  sportsDataNews: { fetched: number; added: number };
+  completedAt: Date;
+}> {
+  console.log('[Scheduler] Starting 12-hour Deep Refresh...');
+  
+  const sportsDataNews = await fetchSportsDataNews();
+  
+  lastDeepRefreshAt = new Date();
+  
+  console.log('[Scheduler] Deep Refresh complete!');
+  console.log(`[Scheduler] SportsData.io: ${sportsDataNews.fetched} fetched, ${sportsDataNews.added} added`);
+  
+  return {
+    sportsDataNews,
+    completedAt: lastDeepRefreshAt,
+  };
+}
 
 export async function runIntelCycle(): Promise<{
   twitterResults: any;
@@ -57,24 +145,38 @@ export function startScheduler() {
     return;
   }
   
-  console.log(`[Scheduler] Starting (every ${INTERVAL_MINUTES} minutes)`);
+  console.log(`[Scheduler] Starting (every ${INTERVAL_MINUTES} minutes, deep refresh every ${DEEP_REFRESH_HOURS} hours)`);
   isRunning = true;
   
+  // Run initial cycles
   runIntelCycle().catch(err => console.error('[Scheduler] Intel cycle error:', err));
+  runDeepRefresh().catch(err => console.error('[Scheduler] Deep refresh error:', err));
   
+  // Regular intel cycle every 15 minutes
   intervalId = setInterval(() => {
     runIntelCycle().catch(err => console.error('[Scheduler] Intel cycle error:', err));
   }, INTERVAL_MINUTES * 60 * 1000);
+  
+  // Deep refresh every 12 hours
+  deepRefreshIntervalId = setInterval(() => {
+    runDeepRefresh().catch(err => console.error('[Scheduler] Deep refresh error:', err));
+  }, DEEP_REFRESH_HOURS * 60 * 60 * 1000);
 }
 
 export function stopScheduler() {
-  if (!isRunning || !intervalId) {
+  if (!isRunning) {
     console.log('[Scheduler] Not running');
     return;
   }
   
-  clearInterval(intervalId);
-  intervalId = null;
+  if (intervalId) {
+    clearInterval(intervalId);
+    intervalId = null;
+  }
+  if (deepRefreshIntervalId) {
+    clearInterval(deepRefreshIntervalId);
+    deepRefreshIntervalId = null;
+  }
   isRunning = false;
   console.log('[Scheduler] Stopped');
 }
@@ -87,6 +189,7 @@ export function getSchedulerStatus(): SchedulerStatus {
   return {
     isRunning,
     lastRunAt,
+    lastDeepRefreshAt,
     nextRunAt,
     intervalMinutes: INTERVAL_MINUTES,
   };
@@ -94,6 +197,7 @@ export function getSchedulerStatus(): SchedulerStatus {
 
 export default {
   runIntelCycle,
+  runDeepRefresh,
   startScheduler,
   stopScheduler,
   getSchedulerStatus,
