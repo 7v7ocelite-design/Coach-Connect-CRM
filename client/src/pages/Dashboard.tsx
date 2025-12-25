@@ -261,6 +261,37 @@ export default function Dashboard() {
     );
   }
 
+  // Redirect to login if not authenticated
+  if (!user) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="text-center max-w-md">
+            <Gamepad2 className="h-16 w-16 text-primary mx-auto mb-6" />
+            <h1 className="text-3xl font-heading font-bold text-foreground mb-4">
+              Welcome to CFB Pipeline
+            </h1>
+            <p className="text-muted-foreground mb-6">
+              Sign in to access your personalized recruiting dashboard, match with schools, and track opportunities.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Link href="/login">
+                <Button className="bg-primary text-primary-foreground hover:bg-primary/90 w-full sm:w-auto">
+                  Sign In
+                </Button>
+              </Link>
+              <Link href="/register">
+                <Button variant="outline" className="w-full sm:w-auto">
+                  Create Account
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <Dialog open={showProfileModal} onOpenChange={setShowProfileModal}>
