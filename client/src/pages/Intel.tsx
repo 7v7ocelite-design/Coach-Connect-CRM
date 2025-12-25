@@ -227,7 +227,6 @@ export default function Intel() {
                 limit={10}
               />
 
-{/* HIDDEN FOR LAUNCH: FCS Portal Updates - re-enable when populated
               <TwitterFeed 
                 title="FCS PORTAL UPDATES"
                 bgColor="bg-green-600"
@@ -235,7 +234,6 @@ export default function Intel() {
                 icon={<span className="text-lg">🏟️</span>}
                 limit={10}
               />
-              */}
 
               <TwitterFeed 
                 title="D2/D3 UPDATES"
