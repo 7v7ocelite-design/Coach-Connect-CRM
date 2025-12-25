@@ -184,19 +184,30 @@ export default function Dashboard() {
 
   const saveProfileMutation = useMutation({
     mutationFn: async (data: any) => {
+      console.log('[Profile] Saving profile data:', data);
       const res = await fetch('/api/user-profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error('Failed to save profile');
+      console.log('[Profile] Response status:', res.status);
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error('[Profile] Save failed:', errorData);
+        throw new Error(errorData.error || 'Failed to save profile');
+      }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log('[Profile] Save successful:', data);
       queryClient.invalidateQueries({ queryKey: ['/api/user-profile'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
       setShowProfileModal(false);
+    },
+    onError: (error: Error) => {
+      console.error('[Profile] Mutation error:', error.message);
+      alert(`Failed to save profile: ${error.message}. Please try logging in first.`);
     },
   });
 
