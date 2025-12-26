@@ -61,12 +61,15 @@ The Knowledge Base provides AI-powered research document management:
 ### Coach Action Center (CRM)
 The Coach Action Center provides full relationship tracking for coach outreach:
 - **Action Types**: Email, Tweet, Text, Note, Star (all logged with timestamps)
-- **Database Tables**: coach_interactions (action history), starred_coaches (priority contacts)
+- **Database Tables**: coach_interactions (action history), starred_coaches (priority contacts), coach_tasks (reminders)
 - **Timeline View**: Chronological history of all interactions per coach
 - **Stats Display**: Shows total interactions and last contact date on coach cards
 - **Star Priority**: Mark important coaches as priority contacts with gold star
-- **Routes**: GET/POST /api/coach-interactions, GET/POST/DELETE /api/starred-coaches
-- **Components**: CoachActionCenter.tsx, CoachInteractionTimeline.tsx
+- **Quick Edit Modal**: Edit coach info (Twitter, Email, Phone, Position, School, Notes) + set reminders
+- **Reminder System**: Preset options (Tomorrow, 3 days, Next week) or custom date with task text
+- **Routes**: GET/POST /api/coach-interactions, GET/POST/DELETE /api/starred-coaches, CRUD /api/coach-tasks
+- **Admin Tasks Tab**: View all user tasks with overdue highlighting, completion toggle, delete
+- **Components**: CoachActionCenter.tsx, CoachInteractionTimeline.tsx, QuickEditCoachModal.tsx, CoachTasksAdmin.tsx
 
 ### Opportunity Matching System
 AI-powered matching connects athletes with schools that need their position:

@@ -33,6 +33,7 @@ import { HeaderStatPill } from "@/components/ncaa";
 import CoachContactButtons from "@/components/CoachContactButtons";
 import CoachActionCenter from "@/components/CoachActionCenter";
 import CoachInteractionTimeline from "@/components/CoachInteractionTimeline";
+import QuickEditCoachModal from "@/components/QuickEditCoachModal";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
 import {
@@ -1065,6 +1066,8 @@ function CoachCard({
 }: any) {
   const [expanded, setExpanded] = useState(false);
   const [hasTrackedView, setHasTrackedView] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const queryClient = useQueryClient();
 
   const canViewContacts = isAdmin || hasActiveSubscription;
 
@@ -1326,7 +1329,22 @@ function CoachCard({
               {canViewContacts ? (
                 <>
                   <div className="mb-3">
-                    <p className="text-xs text-muted-foreground mb-2">Quick Actions</p>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-xs text-muted-foreground">Quick Actions</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowEditModal(true);
+                        }}
+                        className="h-7 text-xs"
+                        data-testid={`button-edit-coach-${coach.id}`}
+                      >
+                        <Pencil className="h-3 w-3 mr-1" />
+                        Edit
+                      </Button>
+                    </div>
                     <CoachActionCenter 
                       coach={{
                         id: coach.id,
@@ -1434,6 +1452,26 @@ function CoachCard({
           )}
         </CardContent>
       </Card>
+
+      <QuickEditCoachModal
+        coach={{
+          id: coach.id,
+          firstName: coach.firstName,
+          lastName: coach.lastName,
+          email: coach.email,
+          twitter: coach.twitter,
+          phone: coach.phone,
+          schoolName: coach.schoolName,
+          positionTitle: coach.positionTitle,
+          bio: coach.bio,
+          socialMedia: coach.socialMedia,
+        }}
+        open={showEditModal}
+        onOpenChange={setShowEditModal}
+        onCoachUpdated={() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
+        }}
+      />
     </motion.div>
   );
 }

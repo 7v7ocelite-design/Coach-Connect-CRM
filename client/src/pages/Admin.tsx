@@ -24,7 +24,8 @@ import {
   Terminal,
   Settings,
   Server,
-  Target
+  Target,
+  ListChecks
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
@@ -33,6 +34,7 @@ import ResearchAgentDashboard from "@/components/admin/ResearchAgentDashboard";
 import KnowledgeBaseAdmin from "@/components/admin/KnowledgeBaseAdmin";
 import GMDiscoveryDashboard from "@/components/GMDiscoveryDashboard";
 import PositionNeedsAdmin from "@/components/admin/PositionNeedsAdmin";
+import CoachTasksAdmin from "@/components/admin/CoachTasksAdmin";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -201,7 +203,7 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="intel" className="w-full">
-          <TabsList className="grid w-full grid-cols-8 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
+          <TabsList className="grid w-full grid-cols-9 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
             <TabsTrigger 
               value="intel" 
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
@@ -249,6 +251,13 @@ export default function Admin() {
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
             >
               <Bot className="mr-1 h-4 w-4" /> AI Agent
+            </TabsTrigger>
+            <TabsTrigger 
+              value="tasks" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              data-testid="tab-admin-tasks"
+            >
+              <ListChecks className="mr-1 h-4 w-4" /> Tasks
             </TabsTrigger>
           </TabsList>
 
@@ -366,6 +375,10 @@ export default function Admin() {
 
           <TabsContent value="ai" className="mt-6">
             <ResearchAgentDashboard />
+          </TabsContent>
+
+          <TabsContent value="tasks" className="mt-6">
+            <CoachTasksAdmin />
           </TabsContent>
         </Tabs>
       </motion.div>
