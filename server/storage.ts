@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, ilike, or, desc, sql, and, count } from "drizzle-orm";
+import { eq, ilike, or, desc, asc, sql, and, count } from "drizzle-orm";
 import pg from "pg";
 import { 
   coaches, 
@@ -19,6 +19,7 @@ import {
   opportunityMatches,
   coachInteractions,
   starredCoaches,
+  coachTasks,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -170,6 +171,13 @@ export interface IStorage {
   isCoachStarred(coachId: string, userId: string): Promise<boolean>;
   starCoach(coachId: string, userId: string): Promise<any>;
   unstarCoach(coachId: string, userId: string): Promise<boolean>;
+  
+  // Coach Tasks/Reminders
+  getCoachTasks(userId: string): Promise<any[]>;
+  getCoachTasksForAdmin(): Promise<any[]>;
+  createCoachTask(task: { coachId: string; userId: string; taskText: string; reminderDate: Date }): Promise<any>;
+  updateCoachTask(taskId: string, userId: string, updates: { completed?: boolean; taskText?: string; reminderDate?: Date }): Promise<any>;
+  deleteCoachTask(taskId: string, userId: string): Promise<boolean>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -1482,6 +1490,83 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(starredCoaches.coachId, coachId),
         eq(starredCoaches.userId, userId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  // Coach Tasks/Reminders methods
+  async getCoachTasks(userId: string): Promise<any[]> {
+    const tasks = await this.db.select()
+      .from(coachTasks)
+      .where(eq(coachTasks.userId, userId))
+      .orderBy(asc(coachTasks.reminderDate));
+    
+    // Join with coach data
+    const results = [];
+    for (const task of tasks) {
+      const coach = await this.getCoach(task.coachId);
+      results.push({
+        ...task,
+        coach: coach ? { id: coach.id, firstName: coach.firstName, lastName: coach.lastName, schoolName: coach.schoolName } : null
+      });
+    }
+    return results;
+  }
+
+  async getCoachTasksForAdmin(): Promise<any[]> {
+    const tasks = await this.db.select()
+      .from(coachTasks)
+      .orderBy(asc(coachTasks.reminderDate));
+    
+    // Join with coach and user data
+    const results = [];
+    for (const task of tasks) {
+      const coach = await this.getCoach(task.coachId);
+      const user = await this.getUser(task.userId);
+      results.push({
+        ...task,
+        coach: coach ? { id: coach.id, firstName: coach.firstName, lastName: coach.lastName, schoolName: coach.schoolName } : null,
+        user: user ? { id: user.id, name: user.name, email: user.email } : null
+      });
+    }
+    return results;
+  }
+
+  async createCoachTask(task: { coachId: string; userId: string; taskText: string; reminderDate: Date }): Promise<any> {
+    const result = await this.db.insert(coachTasks).values({
+      coachId: task.coachId,
+      userId: task.userId,
+      taskText: task.taskText,
+      reminderDate: task.reminderDate,
+    }).returning();
+    return result[0];
+  }
+
+  async updateCoachTask(taskId: string, userId: string, updates: { completed?: boolean; taskText?: string; reminderDate?: Date }): Promise<any> {
+    const updateData: any = {};
+    if (updates.completed !== undefined) {
+      updateData.completed = updates.completed;
+      updateData.completedAt = updates.completed ? new Date() : null;
+    }
+    if (updates.taskText !== undefined) updateData.taskText = updates.taskText;
+    if (updates.reminderDate !== undefined) updateData.reminderDate = updates.reminderDate;
+    
+    const result = await this.db.update(coachTasks)
+      .set(updateData)
+      .where(and(
+        eq(coachTasks.id, taskId),
+        eq(coachTasks.userId, userId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteCoachTask(taskId: string, userId: string): Promise<boolean> {
+    const result = await this.db.delete(coachTasks)
+      .where(and(
+        eq(coachTasks.id, taskId),
+        eq(coachTasks.userId, userId)
       ))
       .returning();
     return result.length > 0;
