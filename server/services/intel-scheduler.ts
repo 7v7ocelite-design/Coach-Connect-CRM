@@ -2,6 +2,7 @@ import { fetchAllMonitoredAccounts } from './twitter-service';
 import { processUnprocessedTweets } from './ai-intel-parser';
 import { aiAgent } from './ai-agent';
 import { sportsDataService } from '../sportsdata-service';
+import { newsIngestionService } from './news-ingestion';
 import { db } from '../db';
 import { coachingNews } from '@shared/schema';
 
@@ -86,11 +87,33 @@ async function fetchSportsDataNews(): Promise<{ fetched: number; added: number }
 // Deep refresh runs every 12 hours - pulls from all data sources
 export async function runDeepRefresh(): Promise<{
   sportsDataNews: { fetched: number; added: number };
+  newsIngestion: { tweetsProcessed: number; articlesProcessed: number; newsSaved: number };
+  fcsNews: { articlesProcessed: number; newsSaved: number };
   completedAt: Date;
 }> {
   console.log('[Scheduler] Starting 12-hour Deep Refresh...');
   
+  // Fetch from SportsData.io
   const sportsDataNews = await fetchSportsDataNews();
+  
+  // Run full news ingestion (Twitter + Google Search)
+  let newsIngestion = { tweetsProcessed: 0, articlesProcessed: 0, newsSaved: 0 };
+  let fcsNews = { articlesProcessed: 0, newsSaved: 0 };
+  
+  try {
+    newsIngestion = await newsIngestionService.ingestAll();
+    console.log(`[Scheduler] News Ingestion: ${newsIngestion.tweetsProcessed} tweets, ${newsIngestion.articlesProcessed} articles, ${newsIngestion.newsSaved} saved`);
+  } catch (err) {
+    console.error('[Scheduler] News ingestion error:', err);
+  }
+  
+  // Run FCS-specific ingestion
+  try {
+    fcsNews = await newsIngestionService.ingestFCS();
+    console.log(`[Scheduler] FCS News: ${fcsNews.articlesProcessed} articles, ${fcsNews.newsSaved} saved`);
+  } catch (err) {
+    console.error('[Scheduler] FCS ingestion error:', err);
+  }
   
   lastDeepRefreshAt = new Date();
   
@@ -99,6 +122,8 @@ export async function runDeepRefresh(): Promise<{
   
   return {
     sportsDataNews,
+    newsIngestion,
+    fcsNews,
     completedAt: lastDeepRefreshAt,
   };
 }
