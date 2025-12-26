@@ -4112,6 +4112,113 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== COACH TASKS/REMINDERS =====
+
+  // Get user's coach tasks
+  app.get("/api/coach-tasks", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.json({ tasks: [] });
+      }
+
+      const tasks = await storage.getCoachTasks(userId);
+      res.json({ tasks });
+    } catch (error) {
+      console.error("Error fetching coach tasks:", error);
+      res.status(500).json({ error: "Failed to fetch tasks" });
+    }
+  });
+
+  // Get all tasks (admin only)
+  app.get("/api/admin/coach-tasks", requireAdmin, async (req, res) => {
+    try {
+      const tasks = await storage.getCoachTasksForAdmin();
+      res.json({ tasks });
+    } catch (error) {
+      console.error("Error fetching admin coach tasks:", error);
+      res.status(500).json({ error: "Failed to fetch tasks" });
+    }
+  });
+
+  // Create a coach task/reminder
+  app.post("/api/coach-tasks", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { coachId, taskText, reminderDate } = req.body;
+      
+      if (!coachId || !taskText || !reminderDate) {
+        return res.status(400).json({ error: "Missing required fields: coachId, taskText, reminderDate" });
+      }
+
+      const task = await storage.createCoachTask({
+        coachId,
+        userId,
+        taskText,
+        reminderDate: new Date(reminderDate),
+      });
+
+      res.json({ success: true, task });
+    } catch (error) {
+      console.error("Error creating coach task:", error);
+      res.status(500).json({ error: "Failed to create task" });
+    }
+  });
+
+  // Update a coach task (mark complete, edit text/date)
+  app.patch("/api/coach-tasks/:taskId", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { taskId } = req.params;
+      const { completed, taskText, reminderDate } = req.body;
+
+      const updates: any = {};
+      if (completed !== undefined) updates.completed = completed;
+      if (taskText !== undefined) updates.taskText = taskText;
+      if (reminderDate !== undefined) updates.reminderDate = new Date(reminderDate);
+
+      const task = await storage.updateCoachTask(taskId, userId, updates);
+      if (!task) {
+        return res.status(404).json({ error: "Task not found" });
+      }
+
+      res.json({ success: true, task });
+    } catch (error) {
+      console.error("Error updating coach task:", error);
+      res.status(500).json({ error: "Failed to update task" });
+    }
+  });
+
+  // Delete a coach task
+  app.delete("/api/coach-tasks/:taskId", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { taskId } = req.params;
+      const deleted = await storage.deleteCoachTask(taskId, userId);
+
+      if (!deleted) {
+        return res.status(404).json({ error: "Task not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting coach task:", error);
+      res.status(500).json({ error: "Failed to delete task" });
+    }
+  });
+
   // ===== FILE UPLOAD ENDPOINT (admin only) =====
   
   app.post("/api/upload", requireAdmin, upload.single("file"), async (req, res) => {
