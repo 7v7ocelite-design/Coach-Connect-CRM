@@ -30,6 +30,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import NotificationBell from "@/components/NotificationBell";
+import { CountdownBanner } from "@/components/CountdownTimer";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
@@ -73,7 +74,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="min-h-screen bg-background flex flex-col">
+      {/* Urgency Banner */}
+      <CountdownBanner />
+      
+      <div className="flex flex-1">
       {/* Sidebar */}
       <aside 
         className={cn(
@@ -221,6 +226,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <main className="flex-1 p-6 overflow-y-auto">
           {children}
         </main>
+      </div>
       </div>
 
       {/* Overlay for mobile sidebar */}
