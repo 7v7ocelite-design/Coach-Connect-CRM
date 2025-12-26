@@ -58,6 +58,16 @@ The Knowledge Base provides AI-powered research document management:
 - **Admin Routes**: All /api/knowledge/* routes require admin authentication
 - **Public AI Access**: /api/ai/ask, /api/ai/portal-advice, /api/ai/school-fit are public
 
+### Coach Action Center (CRM)
+The Coach Action Center provides full relationship tracking for coach outreach:
+- **Action Types**: Email, Tweet, Text, Note, Star (all logged with timestamps)
+- **Database Tables**: coach_interactions (action history), starred_coaches (priority contacts)
+- **Timeline View**: Chronological history of all interactions per coach
+- **Stats Display**: Shows total interactions and last contact date on coach cards
+- **Star Priority**: Mark important coaches as priority contacts with gold star
+- **Routes**: GET/POST /api/coach-interactions, GET/POST/DELETE /api/starred-coaches
+- **Components**: CoachActionCenter.tsx, CoachInteractionTimeline.tsx
+
 ### Opportunity Matching System
 AI-powered matching connects athletes with schools that need their position:
 - **School Position Needs**: Tracks which positions each school needs to fill (from admin imports or manual entry)
