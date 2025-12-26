@@ -31,6 +31,8 @@ import {
 } from "lucide-react";
 import { HeaderStatPill } from "@/components/ncaa";
 import CoachContactButtons from "@/components/CoachContactButtons";
+import CoachActionCenter from "@/components/CoachActionCenter";
+import CoachInteractionTimeline from "@/components/CoachInteractionTimeline";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
 import {
@@ -1325,17 +1327,19 @@ function CoachCard({
                 <>
                   <div className="mb-3">
                     <p className="text-xs text-muted-foreground mb-2">Quick Actions</p>
-                    <CoachContactButtons 
+                    <CoachActionCenter 
                       coach={{
+                        id: coach.id,
                         firstName: coach.firstName,
                         lastName: coach.lastName,
                         email: coach.email,
                         twitter: coach.socialMedia || coach.twitter,
                         phone: coach.phone,
                         schoolName: coach.schoolName,
+                        positionTitle: coach.positionTitle,
                       }}
                       size="sm"
-                      showLabels={true}
+                      showStats={true}
                     />
                   </div>
                   {coach.email && (
@@ -1405,6 +1409,15 @@ function CoachCard({
                       </div>
                     </div>
                   )}
+
+                  {/* Contact History Timeline */}
+                  <div className="mt-3 pt-3 border-t border-gray-100">
+                    <p className="text-xs text-muted-foreground mb-2">Contact History</p>
+                    <CoachInteractionTimeline 
+                      coach={{ id: coach.id, firstName: coach.firstName, lastName: coach.lastName }}
+                      maxHeight="200px"
+                    />
+                  </div>
                 </>
               ) : (
                 <div className="text-center py-2">
