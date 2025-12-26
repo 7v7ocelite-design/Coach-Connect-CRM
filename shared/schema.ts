@@ -114,6 +114,29 @@ export const insertStarredCoachSchema = createInsertSchema(starredCoaches).omit(
 export type InsertStarredCoach = z.infer<typeof insertStarredCoachSchema>;
 export type StarredCoach = typeof starredCoaches.$inferSelect;
 
+// Coach tasks/reminders table
+export const coachTasks = pgTable("coach_tasks", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  taskText: text("task_text").notNull(),
+  reminderDate: timestamp("reminder_date").notNull(),
+  completed: boolean("completed").default(false),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCoachTaskSchema = createInsertSchema(coachTasks).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+export type InsertCoachTask = z.infer<typeof insertCoachTaskSchema>;
+export type CoachTask = typeof coachTasks.$inferSelect;
+
 // GM Discovery table for tracking discovered GMs pending review
 export const gmDiscovery = pgTable("gm_discovery", {
   id: varchar("id")
