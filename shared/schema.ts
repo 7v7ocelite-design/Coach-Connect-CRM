@@ -75,6 +75,45 @@ export const insertCoachSchema = createInsertSchema(coaches).omit({
 export type InsertCoach = z.infer<typeof insertCoachSchema>;
 export type Coach = typeof coaches.$inferSelect;
 
+// Coach interactions table for CRM tracking
+export const coachInteractions = pgTable("coach_interactions", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  actionType: text("action_type").notNull(), // email, tweet, text, note, call
+  notes: text("notes"),
+  contactedAt: timestamp("contacted_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCoachInteractionSchema = createInsertSchema(coachInteractions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertCoachInteraction = z.infer<typeof insertCoachInteractionSchema>;
+export type CoachInteraction = typeof coachInteractions.$inferSelect;
+
+// Starred/favorite coaches per user
+export const starredCoaches = pgTable("starred_coaches", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertStarredCoachSchema = createInsertSchema(starredCoaches).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertStarredCoach = z.infer<typeof insertStarredCoachSchema>;
+export type StarredCoach = typeof starredCoaches.$inferSelect;
+
 // GM Discovery table for tracking discovered GMs pending review
 export const gmDiscovery = pgTable("gm_discovery", {
   id: varchar("id")
