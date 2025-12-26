@@ -5201,8 +5201,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
                 // Phone pattern (10 digits)
                 if (/^\d{3}[-.\s]?\d{3}[-.\s]?\d{4}$/.test(part.replace(/\s/g, ''))) {
                   phone = phone || part;
+                } else if (/^@[A-Za-z][A-Za-z0-9_]{1,19}$/.test(part)) {
+                  // Twitter handle with @ prefix - strip the @
+                  twitter = part.substring(1);
                 } else if (/^[A-Za-z][A-Za-z0-9_]{1,19}$/.test(part)) {
-                  // Likely Twitter handle
+                  // Likely Twitter handle without @
                   if (!['None', 'Yes', 'No', 'Cell', 'Phone'].includes(part)) {
                     twitter = part;
                   }
@@ -5296,13 +5299,18 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
               const phoneMatch = afterEmail.match(/(\d{3}[-.\s]?\d{3}[-.\s]?\d{4})/);
               phone = phoneMatch ? phoneMatch[1] : null;
               
-              // Extract Twitter (word after phone or at end)
-              const twitterMatch = afterEmail.match(/\s([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
-              if (twitterMatch) {
-                const handle = twitterMatch[1];
-                const skipWords = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'None', 'Staff'];
-                if (!skipWords.includes(handle)) {
-                  twitter = handle;
+              // Extract Twitter (word after phone or at end) - check for @ prefix first
+              const twitterAtMatch = afterEmail.match(/@([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
+              if (twitterAtMatch) {
+                twitter = twitterAtMatch[1];
+              } else {
+                const twitterMatch = afterEmail.match(/\s([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
+                if (twitterMatch) {
+                  const handle = twitterMatch[1];
+                  const skipWords = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'None', 'Staff'];
+                  if (!skipWords.includes(handle)) {
+                    twitter = handle;
+                  }
                 }
               }
             } else {
@@ -5391,12 +5399,18 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
             const phone = phoneMatch ? phoneMatch[1] : null;
             
             let twitter: string | null = null;
-            const twitterMatch = afterEmail.match(/\s([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
-            if (twitterMatch) {
-              const handle = twitterMatch[1];
-              const skipWords = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'Recruiting', 'Equipment', 'None'];
-              if (!skipWords.includes(handle)) {
-                twitter = handle;
+            // Check for @ prefixed handle first
+            const twitterAtMatch = afterEmail.match(/@([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
+            if (twitterAtMatch) {
+              twitter = twitterAtMatch[1];
+            } else {
+              const twitterMatch = afterEmail.match(/\s([A-Za-z][A-Za-z0-9_]{2,19})(?=\s|$)/);
+              if (twitterMatch) {
+                const handle = twitterMatch[1];
+                const skipWords = ['Deputy', 'Director', 'Head', 'Assistant', 'Coach', 'Athletic', 'Recruiting', 'Equipment', 'None'];
+                if (!skipWords.includes(handle)) {
+                  twitter = handle;
+                }
               }
             }
             
