@@ -23,6 +23,11 @@ import {
   Trash2,
   Eye,
   Send,
+  Target,
+  X,
+  Loader2,
+  Zap,
+  Gamepad2,
 } from "lucide-react";
 import { HeaderStatPill } from "@/components/ncaa";
 import CoachContactButtons from "@/components/CoachContactButtons";
@@ -84,6 +89,12 @@ export default function CoachDatabase() {
   const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileDismissed, setProfileDismissed] = useState(false);
+  const [position, setPosition] = useState("");
+  const [currentSchool, setCurrentSchool] = useState("");
+  const [eligibility, setEligibility] = useState("");
+  const [selectedDivisions, setSelectedDivisions] = useState<string[]>(["FBS"]);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   
@@ -112,8 +123,93 @@ export default function CoachDatabase() {
     },
   });
   const hasActiveSubscription = meData?.hasActiveSubscription || false;
-  const isAdmin = meData?.user?.isAdmin || false;
+  const isAdmin = meData?.user?.isAdmin || meData?.user?.email === 'info@ocelitefootball.com';
   const isLoggedIn = !!meData?.user;
+
+  // Fetch user profile to check if completed
+  const { data: profileData, isLoading: profileLoading } = useQuery({
+    queryKey: ['/api/user-profile'],
+    queryFn: async () => {
+      const res = await fetch('/api/user-profile', { credentials: 'include' });
+      if (!res.ok) return { profile: null };
+      return res.json();
+    },
+    enabled: isLoggedIn,
+  });
+  const userProfile = profileData?.profile;
+  const hasProfile = !!userProfile?.position;
+
+  // Show profile banner only if: logged in, no profile, not admin, not dismissed
+  const showProfileBanner = isLoggedIn && !hasProfile && !profileLoading && !isAdmin && !profileDismissed;
+
+  const POSITIONS = [
+    { value: "QB", label: "Quarterback (QB)" },
+    { value: "RB", label: "Running Back (RB)" },
+    { value: "WR", label: "Wide Receiver (WR)" },
+    { value: "TE", label: "Tight End (TE)" },
+    { value: "OL", label: "Offensive Line (OL)" },
+    { value: "DL", label: "Defensive Line (DL)" },
+    { value: "LB", label: "Linebacker (LB)" },
+    { value: "DB", label: "Defensive Back (DB)" },
+    { value: "K", label: "Kicker (K)" },
+    { value: "P", label: "Punter (P)" },
+  ];
+
+  const ELIGIBILITY = [
+    { value: "freshman", label: "Freshman" },
+    { value: "sophomore", label: "Sophomore" },
+    { value: "junior", label: "Junior" },
+    { value: "senior", label: "Senior" },
+    { value: "grad", label: "Graduate Transfer" },
+  ];
+
+  const DIVISIONS = ["FBS", "FCS", "D2", "D3"];
+
+  const saveProfileMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch('/api/user-profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to save profile');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user-profile'] });
+      setShowProfileModal(false);
+      toast({
+        title: "Profile saved!",
+        description: "Check out your personalized matches in My Matches.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error saving profile",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSaveProfile = () => {
+    saveProfileMutation.mutate({
+      position,
+      currentSchool,
+      eligibility,
+      preferredDivisions: selectedDivisions,
+    });
+  };
+
+  const toggleDivision = (div: string) => {
+    setSelectedDivisions(prev => 
+      prev.includes(div) ? prev.filter(d => d !== div) : [...prev, div]
+    );
+  };
 
   // Fetch saved coach IDs
   const { data: savedCoachData } = useQuery<{ ids: string[] }>({
@@ -339,6 +435,43 @@ export default function CoachDatabase() {
             )}
           </div>
         </div>
+
+        {/* Profile Banner - Subtle prompt to build profile */}
+        {showProfileBanner && (
+          <motion.div 
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="relative bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border border-primary/20 rounded-xl p-4 flex items-center gap-4"
+          >
+            <div className="h-10 w-10 bg-primary/20 text-primary rounded-full flex items-center justify-center shrink-0">
+              <Target className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-foreground">
+                Want to see schools looking for YOUR position?
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Complete your profile to get personalized match recommendations
+              </p>
+            </div>
+            <Button 
+              size="sm" 
+              onClick={() => setShowProfileModal(true)}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              data-testid="button-build-profile-banner"
+            >
+              <Gamepad2 className="h-4 w-4 mr-2" />
+              Build Profile
+            </Button>
+            <button 
+              onClick={() => setProfileDismissed(true)}
+              className="absolute top-2 right-2 text-muted-foreground hover:text-foreground p-1"
+              aria-label="Dismiss"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
 
         {/* Filter Dropdowns */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -654,6 +787,103 @@ export default function CoachDatabase() {
           setSelectedSchool(null);
         }}
       />
+      
+      {/* User Profile Modal */}
+      <Dialog open={showProfileModal} onOpenChange={(open) => setShowProfileModal(open)}>
+        <DialogContent 
+          className="max-w-md bg-card border-border"
+          onPointerDownOutside={(e) => {
+            e.preventDefault();
+            setShowProfileModal(false);
+          }}
+          onEscapeKeyDown={() => setShowProfileModal(false)}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl font-heading">
+              <Gamepad2 className="h-5 w-5 text-primary" />
+              Set Up Your Profile
+            </DialogTitle>
+            <DialogDescription>
+              Tell us about yourself so we can show you relevant opportunities
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 pt-2">
+            <div>
+              <Label>Your Position</Label>
+              <Select value={position} onValueChange={setPosition}>
+                <SelectTrigger className="bg-secondary border-border">
+                  <SelectValue placeholder="Select your position" />
+                </SelectTrigger>
+                <SelectContent>
+                  {POSITIONS.map(pos => (
+                    <SelectItem key={pos.value} value={pos.value}>{pos.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <Label>Current School (Optional)</Label>
+              <Input 
+                value={currentSchool} 
+                onChange={(e) => setCurrentSchool(e.target.value)}
+                placeholder="e.g., Ohio State"
+                className="bg-secondary border-border"
+              />
+            </div>
+            
+            <div>
+              <Label>Eligibility</Label>
+              <Select value={eligibility} onValueChange={setEligibility}>
+                <SelectTrigger className="bg-secondary border-border">
+                  <SelectValue placeholder="Select your eligibility" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ELIGIBILITY.map(e => (
+                    <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <Label>Preferred Division(s)</Label>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {DIVISIONS.map(div => (
+                  <button
+                    key={div}
+                    onClick={() => toggleDivision(div)}
+                    className={`filter-chip ${selectedDivisions.includes(div) ? 'active' : ''}`}
+                  >
+                    {div}
+                  </button>
+                ))}
+              </div>
+            </div>
+            
+            <Button 
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleSaveProfile();
+              }} 
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              disabled={!position || saveProfileMutation.isPending}
+            >
+              {saveProfileMutation.isPending ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+              ) : (
+                <>
+                  <Zap className="mr-2 h-4 w-4" />
+                  Start Recruiting
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       
       <ChatWidget />
     </Layout>

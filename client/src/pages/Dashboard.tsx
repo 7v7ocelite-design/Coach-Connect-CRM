@@ -26,7 +26,8 @@ import {
   Search,
   Filter,
   ChevronRight,
-  Gamepad2
+  Gamepad2,
+  X
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -131,6 +132,7 @@ export default function Dashboard() {
   const [, navigate] = useLocation();
   const { user, hasActiveSubscription, loading: authLoading } = useAuth();
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileDismissed, setProfileDismissed] = useState(false);
   const [activeTab, setActiveTab] = useState("recruiting");
   const [starFilter, setStarFilter] = useState("All");
   
@@ -211,12 +213,12 @@ export default function Dashboard() {
     },
   });
 
-  useEffect(() => {
-    if (user && !profileLoading && !userProfile && !showProfileModal) {
-      const timer = setTimeout(() => setShowProfileModal(true), 500);
-      return () => clearTimeout(timer);
-    }
-  }, [user, profileLoading, userProfile, showProfileModal]);
+  // Admin users never see the profile prompt
+  const isAdminUser = user?.email === 'info@ocelitefootball.com' || (user as any)?.isAdmin;
+  const hasProfile = !!userProfile?.position;
+  
+  // Show profile banner only if: logged in, no profile, not admin, not dismissed
+  const showProfileBanner = !hasProfile && !profileLoading && !isAdminUser && !profileDismissed;
 
   useEffect(() => {
     if (userProfile) {
@@ -294,8 +296,15 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <Dialog open={showProfileModal} onOpenChange={setShowProfileModal}>
-        <DialogContent className="max-w-md bg-card border-border">
+      <Dialog open={showProfileModal} onOpenChange={(open) => setShowProfileModal(open)}>
+        <DialogContent 
+          className="max-w-md bg-card border-border"
+          onPointerDownOutside={(e) => {
+            e.preventDefault();
+            setShowProfileModal(false);
+          }}
+          onEscapeKeyDown={() => setShowProfileModal(false)}
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl font-heading">
               <Gamepad2 className="h-5 w-5 text-primary" />
@@ -464,6 +473,43 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
+
+        {/* Profile Banner - Subtle prompt to build profile */}
+        {showProfileBanner && (
+          <motion.div 
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="relative bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border border-primary/20 rounded-xl p-4 flex items-center gap-4"
+          >
+            <div className="h-10 w-10 bg-primary/20 text-primary rounded-full flex items-center justify-center shrink-0">
+              <Target className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-foreground">
+                Want personalized match recommendations?
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Complete your profile to see schools looking for your position
+              </p>
+            </div>
+            <Button 
+              size="sm" 
+              onClick={() => setShowProfileModal(true)}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              data-testid="button-build-profile-banner"
+            >
+              <Gamepad2 className="h-4 w-4 mr-2" />
+              Build Profile
+            </Button>
+            <button 
+              onClick={() => setProfileDismissed(true)}
+              className="absolute top-2 right-2 text-muted-foreground hover:text-foreground p-1"
+              aria-label="Dismiss"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <HudStatCard
