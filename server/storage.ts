@@ -17,6 +17,8 @@ import {
   userProfiles,
   schoolPositionNeeds,
   opportunityMatches,
+  coachInteractions,
+  starredCoaches,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -45,7 +47,11 @@ import {
   type SchoolPositionNeed,
   type InsertSchoolPositionNeed,
   type OpportunityMatch,
-  type InsertOpportunityMatch
+  type InsertOpportunityMatch,
+  type CoachInteraction,
+  type InsertCoachInteraction,
+  type StarredCoach,
+  type InsertStarredCoach
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -151,6 +157,19 @@ export interface IStorage {
   createOpportunityMatch(match: InsertOpportunityMatch): Promise<OpportunityMatch>;
   updateOpportunityMatch(id: string, updates: Partial<InsertOpportunityMatch>): Promise<OpportunityMatch | undefined>;
   deleteOpportunityMatchesForUser(userId: string): Promise<number>;
+  
+  // Coach Interactions (CRM)
+  getCoachInteractions(coachId: string, userId: string): Promise<any[]>;
+  getCoachInteractionsForUser(userId: string, limit?: number): Promise<any[]>;
+  createCoachInteraction(interaction: { coachId: string; userId: string; actionType: string; notes?: string; contactedAt?: Date }): Promise<any>;
+  getLastContactForCoach(coachId: string, userId: string): Promise<Date | null>;
+  getInteractionCountForCoach(coachId: string, userId: string): Promise<number>;
+  
+  // Starred Coaches
+  getStarredCoaches(userId: string): Promise<string[]>;
+  isCoachStarred(coachId: string, userId: string): Promise<boolean>;
+  starCoach(coachId: string, userId: string): Promise<any>;
+  unstarCoach(coachId: string, userId: string): Promise<boolean>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -1360,6 +1379,112 @@ export class DatabaseStorage implements IStorage {
   async deleteOpportunityMatchesForUser(userId: string): Promise<number> {
     const result = await this.db.delete(opportunityMatches).where(eq(opportunityMatches.userId, userId)).returning();
     return result.length;
+  }
+
+  // Coach Interactions (CRM) methods
+  async getCoachInteractions(coachId: string, userId: string): Promise<CoachInteraction[]> {
+    return this.db.select()
+      .from(coachInteractions)
+      .where(and(
+        eq(coachInteractions.coachId, coachId),
+        eq(coachInteractions.userId, userId)
+      ))
+      .orderBy(desc(coachInteractions.contactedAt));
+  }
+
+  async getCoachInteractionsForUser(userId: string, limit: number = 50): Promise<any[]> {
+    const interactions = await this.db.select()
+      .from(coachInteractions)
+      .where(eq(coachInteractions.userId, userId))
+      .orderBy(desc(coachInteractions.contactedAt))
+      .limit(limit);
+    
+    // Join with coach data
+    const results = [];
+    for (const i of interactions) {
+      const coach = await this.getCoach(i.coachId);
+      results.push({
+        ...i,
+        coach: coach ? { 
+          id: coach.id, 
+          firstName: coach.firstName, 
+          lastName: coach.lastName,
+          schoolName: coach.schoolName,
+          positionTitle: coach.positionTitle
+        } : null
+      });
+    }
+    return results;
+  }
+
+  async createCoachInteraction(interaction: { coachId: string; userId: string; actionType: string; notes?: string; contactedAt?: Date }): Promise<CoachInteraction> {
+    const result = await this.db.insert(coachInteractions).values({
+      coachId: interaction.coachId,
+      userId: interaction.userId,
+      actionType: interaction.actionType,
+      notes: interaction.notes || null,
+      contactedAt: interaction.contactedAt || new Date(),
+    }).returning();
+    return result[0];
+  }
+
+  async getLastContactForCoach(coachId: string, userId: string): Promise<Date | null> {
+    const result = await this.db.select({ contactedAt: coachInteractions.contactedAt })
+      .from(coachInteractions)
+      .where(and(
+        eq(coachInteractions.coachId, coachId),
+        eq(coachInteractions.userId, userId)
+      ))
+      .orderBy(desc(coachInteractions.contactedAt))
+      .limit(1);
+    return result[0]?.contactedAt || null;
+  }
+
+  async getInteractionCountForCoach(coachId: string, userId: string): Promise<number> {
+    const result = await this.db.select({ count: count() })
+      .from(coachInteractions)
+      .where(and(
+        eq(coachInteractions.coachId, coachId),
+        eq(coachInteractions.userId, userId)
+      ));
+    return result[0]?.count || 0;
+  }
+
+  // Starred Coaches methods
+  async getStarredCoaches(userId: string): Promise<string[]> {
+    const result = await this.db.select({ coachId: starredCoaches.coachId })
+      .from(starredCoaches)
+      .where(eq(starredCoaches.userId, userId));
+    return result.map(r => r.coachId);
+  }
+
+  async isCoachStarred(coachId: string, userId: string): Promise<boolean> {
+    const result = await this.db.select()
+      .from(starredCoaches)
+      .where(and(
+        eq(starredCoaches.coachId, coachId),
+        eq(starredCoaches.userId, userId)
+      ))
+      .limit(1);
+    return result.length > 0;
+  }
+
+  async starCoach(coachId: string, userId: string): Promise<StarredCoach> {
+    const result = await this.db.insert(starredCoaches).values({
+      coachId,
+      userId,
+    }).returning();
+    return result[0];
+  }
+
+  async unstarCoach(coachId: string, userId: string): Promise<boolean> {
+    const result = await this.db.delete(starredCoaches)
+      .where(and(
+        eq(starredCoaches.coachId, coachId),
+        eq(starredCoaches.userId, userId)
+      ))
+      .returning();
+    return result.length > 0;
   }
 }
 
