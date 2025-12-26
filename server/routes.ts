@@ -3969,6 +3969,149 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== COACH INTERACTIONS (CRM) ROUTES =====
+
+  // Get interactions for a specific coach
+  app.get("/api/coach-interactions/:coachId", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { coachId } = req.params;
+      const interactions = await storage.getCoachInteractions(coachId, userId);
+      const lastContact = await storage.getLastContactForCoach(coachId, userId);
+      const interactionCount = await storage.getInteractionCountForCoach(coachId, userId);
+
+      res.json({ interactions, lastContact, interactionCount });
+    } catch (error) {
+      console.error("Error fetching coach interactions:", error);
+      res.status(500).json({ error: "Failed to fetch interactions" });
+    }
+  });
+
+  // Get all interactions for current user
+  app.get("/api/my-interactions", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const limit = parseInt(req.query.limit as string) || 50;
+      const interactions = await storage.getCoachInteractionsForUser(userId, limit);
+
+      res.json({ interactions });
+    } catch (error) {
+      console.error("Error fetching user interactions:", error);
+      res.status(500).json({ error: "Failed to fetch interactions" });
+    }
+  });
+
+  // Log a new interaction
+  app.post("/api/coach-interactions", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { coachId, actionType, notes } = req.body;
+      if (!coachId || !actionType) {
+        return res.status(400).json({ error: "coachId and actionType are required" });
+      }
+
+      const validActions = ['email', 'tweet', 'text', 'note', 'call', 'view', 'star'];
+      if (!validActions.includes(actionType)) {
+        return res.status(400).json({ error: `Invalid actionType. Valid: ${validActions.join(', ')}` });
+      }
+
+      const interaction = await storage.createCoachInteraction({
+        coachId,
+        userId,
+        actionType,
+        notes,
+        contactedAt: new Date(),
+      });
+
+      res.json({ success: true, interaction });
+    } catch (error) {
+      console.error("Error logging coach interaction:", error);
+      res.status(500).json({ error: "Failed to log interaction" });
+    }
+  });
+
+  // ===== STARRED COACHES ROUTES =====
+
+  // Get starred coaches for current user
+  app.get("/api/starred-coaches", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.json({ starredCoachIds: [] });
+      }
+
+      const starredCoachIds = await storage.getStarredCoaches(userId);
+      res.json({ starredCoachIds });
+    } catch (error) {
+      console.error("Error fetching starred coaches:", error);
+      res.status(500).json({ error: "Failed to fetch starred coaches" });
+    }
+  });
+
+  // Star a coach
+  app.post("/api/starred-coaches/:coachId", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { coachId } = req.params;
+      
+      // Check if already starred
+      const isStarred = await storage.isCoachStarred(coachId, userId);
+      if (isStarred) {
+        return res.json({ success: true, message: "Already starred" });
+      }
+
+      await storage.starCoach(coachId, userId);
+      
+      // Log the star action as an interaction
+      await storage.createCoachInteraction({
+        coachId,
+        userId,
+        actionType: 'star',
+        notes: 'Marked as priority',
+        contactedAt: new Date(),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error starring coach:", error);
+      res.status(500).json({ error: "Failed to star coach" });
+    }
+  });
+
+  // Unstar a coach
+  app.delete("/api/starred-coaches/:coachId", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { coachId } = req.params;
+      await storage.unstarCoach(coachId, userId);
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unstarring coach:", error);
+      res.status(500).json({ error: "Failed to unstar coach" });
+    }
+  });
+
   // ===== FILE UPLOAD ENDPOINT (admin only) =====
   
   app.post("/api/upload", requireAdmin, upload.single("file"), async (req, res) => {
