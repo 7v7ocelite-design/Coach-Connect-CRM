@@ -15,14 +15,12 @@ import {
   Loader2,
   Database,
   RefreshCw,
-  Globe,
   Activity,
   LogOut,
   ArrowRightLeft,
   Brain,
   Book,
   Shield,
-  Zap,
   Terminal,
   Settings,
   Server,
@@ -45,9 +43,6 @@ export default function Admin() {
   const [, setLocation] = useLocation();
   const [isScanning, setIsScanning] = useState(false);
   const [foundLeads, setFoundLeads] = useState<any[]>([]);
-  const [syncUrl, setSyncUrl] = useState("");
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<any>(null);
   const [uploadResult, setUploadResult] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -137,48 +132,6 @@ export default function Admin() {
     }, 2500);
   };
 
-  const startSync = async () => {
-    if (!syncUrl) {
-      setSyncStatus({ error: true, message: "Please enter a Green Book URL" });
-      return;
-    }
-    
-    setIsSyncing(true);
-    setSyncStatus(null);
-    
-    try {
-      const response = await fetch('/api/greenbook/sync-school', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: syncUrl }),
-        credentials: 'include'
-      });
-      
-      const data = await response.json();
-      
-      if (!response.ok) {
-        setSyncStatus({ error: true, message: data.error || "Sync failed" });
-      } else {
-        setSyncStatus({
-          message: `Sync Complete for ${data.school}`,
-          changes: data.added + data.updated,
-          details: [
-            `Found ${data.coachesFound} coaches`,
-            `Added: ${data.added} new coaches`,
-            `Updated: ${data.updated} existing coaches`,
-            ...(data.details?.slice(0, 5) || [])
-          ]
-        });
-        queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-        setSyncUrl("");
-      }
-    } catch (error) {
-      setSyncStatus({ error: true, message: "Failed to connect to sync service" });
-    } finally {
-      setIsSyncing(false);
-    }
-  };
 
   return (
     <Layout>
@@ -247,14 +200,8 @@ export default function Admin() {
           />
         </div>
 
-        <Tabs defaultValue="sync" className="w-full">
-          <TabsList className="grid w-full grid-cols-9 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
-            <TabsTrigger 
-              value="sync" 
-              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
-            >
-              <RefreshCw className="mr-1 h-4 w-4" /> Sync
-            </TabsTrigger>
+        <Tabs defaultValue="intel" className="w-full">
+          <TabsList className="grid w-full grid-cols-8 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
             <TabsTrigger 
               value="intel" 
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
@@ -304,89 +251,6 @@ export default function Admin() {
               <Bot className="mr-1 h-4 w-4" /> AI Agent
             </TabsTrigger>
           </TabsList>
-
-          <TabsContent value="sync" className="mt-6 space-y-6">
-            <div className="game-card">
-              <div className="game-card-header">
-                <div className="flex items-center gap-2">
-                  <Globe className="h-5 w-5 text-primary" />
-                  <h3 className="text-xl font-heading font-bold">Green Book Data Sync</h3>
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Automatically scrape and update roster data from The Football Green Book.
-                </p>
-              </div>
-              <div className="game-card-body space-y-6">
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">Sync Single School</Label>
-                  <div className="flex gap-2">
-                    <Input 
-                      placeholder="Paste Green Book URL (e.g., https://directory.footballgreenbook.com/profile/...)" 
-                      value={syncUrl}
-                      onChange={(e) => setSyncUrl(e.target.value)}
-                      className="flex-1 bg-secondary border-border"
-                    />
-                    <Button 
-                      onClick={startSync} 
-                      disabled={isSyncing} 
-                      className="bg-primary hover:bg-primary/90"
-                    >
-                      {isSyncing ? <Loader2 className="animate-spin h-4 w-4" /> : <><Zap className="h-4 w-4 mr-2" /> Sync</>}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="border-t border-border pt-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-foreground">Global Sync</h4>
-                      <p className="text-sm text-muted-foreground">Sync all active schools in database (Background Job)</p>
-                    </div>
-                    <Button 
-                      variant="outline" 
-                      className="border-primary text-primary hover:bg-primary hover:text-primary-foreground"
-                    >
-                      <RefreshCw className="h-4 w-4 mr-2" /> Sync All Schools
-                    </Button>
-                  </div>
-                </div>
-
-                {syncStatus && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`rounded-lg p-4 ${
-                      syncStatus.error 
-                        ? "bg-destructive/20 border border-destructive/30" 
-                        : "bg-primary/20 border border-primary/30"
-                    }`}
-                  >
-                    <div className={`flex items-center gap-2 font-bold mb-2 ${
-                      syncStatus.error ? "text-destructive" : "text-primary"
-                    }`}>
-                      {syncStatus.error ? <X className="h-5 w-5" /> : <Check className="h-5 w-5" />} 
-                      {syncStatus.message}
-                    </div>
-                    {syncStatus.details && (
-                      <ul className={`list-disc list-inside text-sm space-y-1 ${
-                        syncStatus.error ? "text-destructive/80" : "text-primary/80"
-                      }`}>
-                        {syncStatus.details.map((detail: string, i: number) => (
-                          <li key={i}>{detail}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </motion.div>
-                )}
-              </div>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-4">
-              <SyncStat label="Last Sync" value="2 hours ago" icon={Activity} />
-              <SyncStat label="Changes Detected" value="12" icon={RefreshCw} />
-              <SyncStat label="Active Scrapers" value="Idle" icon={Terminal} />
-            </div>
-          </TabsContent>
 
           <TabsContent value="intel" className="mt-6">
             <IntelDashboard />
@@ -507,20 +371,4 @@ export default function Admin() {
       </motion.div>
     </Layout>
   );
-}
-
-function SyncStat({ label, value, icon: Icon }: { label: string, value: string, icon: React.ElementType }) {
-  return (
-    <div className="game-card">
-      <div className="game-card-body p-4 flex items-center gap-4">
-        <div className="h-10 w-10 bg-primary/20 rounded-lg flex items-center justify-center">
-          <Icon className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground font-medium uppercase">{label}</p>
-          <p className="text-lg font-heading font-bold text-foreground">{value}</p>
-        </div>
-      </div>
-    </div>
-  )
 }
