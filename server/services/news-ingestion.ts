@@ -222,7 +222,19 @@ Only respond with valid JSON.`,
       const textBlock = response.content.find((block) => block.type === "text");
       if (!textBlock || textBlock.type !== "text") return null;
 
-      const parsed = JSON.parse(textBlock.text);
+      // Strip markdown code blocks if present
+      let jsonText = textBlock.text.trim();
+      if (jsonText.startsWith("```json")) {
+        jsonText = jsonText.slice(7);
+      } else if (jsonText.startsWith("```")) {
+        jsonText = jsonText.slice(3);
+      }
+      if (jsonText.endsWith("```")) {
+        jsonText = jsonText.slice(0, -3);
+      }
+      jsonText = jsonText.trim();
+
+      const parsed = JSON.parse(jsonText);
       if (!parsed.isRelevant || parsed.confidence < 0.6) return null;
 
       return {
