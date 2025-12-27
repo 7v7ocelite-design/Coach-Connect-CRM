@@ -8656,7 +8656,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     },
   );
 
-  // Ingest tweets from Apify webhook
+  // Ingest tweets from Apify webhook - with Claude processing
   app.post(
     "/api/automation/ingest-tweets",
     automationLimiter,
@@ -8673,24 +8673,92 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
           return res.status(400).json({ error: "Expected array of tweets" });
         }
 
-        // Log the incoming webhook
+        let processed = 0;
+        let created = 0;
+        let skipped = 0;
+
+        for (const tweet of tweets.slice(0, 50)) { // Limit to 50 per batch
+          try {
+            const text = tweet.text || tweet.full_text || "";
+            if (!text) continue;
+
+            // Use Claude to extract player info
+            const response = await anthropic.messages.create({
+              model: "claude-3-haiku-20240307",
+              max_tokens: 500,
+              system: `Extract transfer portal information from this tweet. Return JSON only:
+{
+  "isRelevant": boolean,
+  "playerName": string or null,
+  "position": string or null (QB, RB, WR, TE, OL, DL, LB, DB, K, P),
+  "fromSchool": string or null,
+  "toSchool": string or null,
+  "type": "portal_entry" | "commitment" | "decommitment" | "visit" | "offer" | "other"
+}
+If tweet is not about transfer portal, set isRelevant: false.`,
+              messages: [{ role: "user", content: text }],
+            });
+
+            const content = response.content[0];
+            if (content.type !== "text") continue;
+
+            // Parse Claude's response (strip markdown if present)
+            let jsonStr = content.text.trim();
+            if (jsonStr.startsWith("```json")) {
+              jsonStr = jsonStr.slice(7);
+            } else if (jsonStr.startsWith("```")) {
+              jsonStr = jsonStr.slice(3);
+            }
+            if (jsonStr.endsWith("```")) {
+              jsonStr = jsonStr.slice(0, -3);
+            }
+            jsonStr = jsonStr.trim();
+            
+            const extraction = JSON.parse(jsonStr);
+
+            if (extraction.isRelevant && extraction.playerName) {
+              // Store in database
+              await db.insert(intelExtractions).values({
+                sourceTweetId: tweet.id || null,
+                extractionType: extraction.type || "portal_entry",
+                playerName: extraction.playerName,
+                position: extraction.position,
+                fromSchool: extraction.fromSchool,
+                toSchool: extraction.toSchool,
+                rawText: text.substring(0, 1000),
+                confidenceScore: 80,
+                status: "pending",
+              });
+              created++;
+            } else {
+              skipped++;
+            }
+            processed++;
+          } catch (e) {
+            console.error("[Ingest] Error processing tweet:", e);
+            skipped++;
+          }
+        }
+
+        // Log the webhook call
         await storage.createAutomationLog({
           endpoint: "/api/automation/ingest-tweets",
-          payload: sanitizePayloadForLog({ count: tweets.length }),
+          payload: sanitizePayloadForLog({ count: tweets.length, processed, created, skipped }),
           success: true,
           errorMessage: null,
-          source: "apify",
+          source: "apify_twitter",
           executionTimeMs: Date.now() - startTime,
         });
 
-        res.json({ success: true, processed: tweets.length });
+        res.json({ success: true, processed, created, skipped });
       } catch (error: any) {
+        console.error("[Ingest] Webhook error:", error);
         await storage.createAutomationLog({
           endpoint: "/api/automation/ingest-tweets",
           payload: sanitizePayloadForLog(req.body),
           success: false,
           errorMessage: error.message,
-          source: "apify",
+          source: "apify_twitter",
           executionTimeMs: Date.now() - startTime,
         });
         res.status(500).json({ error: error.message });
