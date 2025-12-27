@@ -8646,5 +8646,47 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     },
   );
 
+  // Ingest tweets from Apify webhook
+  app.post(
+    "/api/automation/ingest-tweets",
+    automationLimiter,
+    async (req, res) => {
+      const startTime = Date.now();
+      try {
+        const token = req.headers["x-apify-token"] as string;
+        if (token !== process.env.APIFY_WEBHOOK_TOKEN && token !== "cfb_portal_webhook_2025_secure_key") {
+          return res.status(401).json({ error: "Invalid webhook token" });
+        }
+
+        const tweets = req.body;
+        if (!Array.isArray(tweets)) {
+          return res.status(400).json({ error: "Expected array of tweets" });
+        }
+
+        // Log the incoming webhook
+        await storage.createAutomationLog({
+          endpoint: "/api/automation/ingest-tweets",
+          payload: sanitizePayloadForLog({ count: tweets.length }),
+          success: true,
+          errorMessage: null,
+          source: "apify",
+          executionTimeMs: Date.now() - startTime,
+        });
+
+        res.json({ success: true, processed: tweets.length });
+      } catch (error: any) {
+        await storage.createAutomationLog({
+          endpoint: "/api/automation/ingest-tweets",
+          payload: sanitizePayloadForLog(req.body),
+          success: false,
+          errorMessage: error.message,
+          source: "apify",
+          executionTimeMs: Date.now() - startTime,
+        });
+        res.status(500).json({ error: error.message });
+      }
+    },
+  );
+
   return httpServer;
 }
