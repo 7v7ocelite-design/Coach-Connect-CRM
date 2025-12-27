@@ -33,6 +33,7 @@ import MapView from "@/pages/MapView";
 import EligibilityCalculator from "@/pages/EligibilityCalculator";
 import PlayerProfile from "@/pages/PlayerProfile";
 import MyOpportunities from "@/pages/MyOpportunities";
+import MyBoard from "@/pages/MyBoard";
 
 function Router() {
   return (
@@ -44,6 +45,7 @@ function Router() {
       <Route path="/coaches" component={CoachDatabase} />
       <Route path="/recruiting-board" component={RecruitingBoard} />
       <Route path="/saved-coaches" component={SavedCoachesPage} />
+      <Route path="/my-board" component={MyBoard} />
       <Route path="/intel" component={Intel} />
       <Route path="/live-news" component={LiveNews} />
       <Route path="/map" component={MapView} />
