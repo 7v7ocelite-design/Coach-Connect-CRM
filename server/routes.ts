@@ -4307,6 +4307,205 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== PENDING FIELD UPDATES (Smart Merge Conflicts) =====
+
+  app.get("/api/admin/pending-field-updates", requireAdmin, async (req, res) => {
+    try {
+      const { status } = req.query;
+      const updates = await storage.getPendingFieldUpdates(status as string);
+      
+      const updatesWithCoaches = await Promise.all(updates.map(async (update) => {
+        const coach = await storage.getCoach(update.coachId);
+        return { ...update, coach };
+      }));
+      
+      res.json({ updates: updatesWithCoaches });
+    } catch (error) {
+      console.error("Error fetching pending field updates:", error);
+      res.status(500).json({ error: "Failed to fetch updates" });
+    }
+  });
+
+  app.post("/api/admin/pending-field-updates/:id/resolve", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { action } = req.body;
+      
+      if (!action || !['approved', 'rejected'].includes(action)) {
+        return res.status(400).json({ error: "Action must be 'approved' or 'rejected'" });
+      }
+
+      const adminId = (req.session as any)?.userId || 'admin';
+      const update = await storage.resolvePendingFieldUpdate(id, action, adminId);
+      
+      if (!update) {
+        return res.status(404).json({ error: "Update not found" });
+      }
+
+      res.json({ success: true, update });
+    } catch (error) {
+      console.error("Error resolving pending field update:", error);
+      res.status(500).json({ error: "Failed to resolve update" });
+    }
+  });
+
+  app.post("/api/admin/pending-field-updates/bulk-resolve", requireAdmin, async (req, res) => {
+    try {
+      const { ids, action } = req.body;
+      
+      if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "ids must be a non-empty array" });
+      }
+      
+      if (!action || !['approved', 'rejected'].includes(action)) {
+        return res.status(400).json({ error: "Action must be 'approved' or 'rejected'" });
+      }
+
+      const adminId = (req.session as any)?.userId || 'admin';
+      const count = await storage.bulkResolvePendingFieldUpdates(ids, action, adminId);
+      
+      res.json({ success: true, resolved: count });
+    } catch (error) {
+      console.error("Error bulk resolving pending field updates:", error);
+      res.status(500).json({ error: "Failed to bulk resolve updates" });
+    }
+  });
+
+  // ===== ADMIN BOARD =====
+
+  app.get("/api/admin/board", requireAdmin, async (req, res) => {
+    try {
+      const boardCoaches = await storage.getAdminBoardCoaches();
+      res.json({ coaches: boardCoaches });
+    } catch (error) {
+      console.error("Error fetching admin board:", error);
+      res.status(500).json({ error: "Failed to fetch board" });
+    }
+  });
+
+  app.post("/api/admin/board", requireAdmin, async (req, res) => {
+    try {
+      const { coachId, status, priority, notes } = req.body;
+      
+      if (!coachId) {
+        return res.status(400).json({ error: "coachId is required" });
+      }
+
+      const boardCoach = await storage.addToAdminBoard(coachId, { status, priority, notes });
+      res.json({ success: true, boardCoach });
+    } catch (error) {
+      console.error("Error adding to admin board:", error);
+      res.status(500).json({ error: "Failed to add to board" });
+    }
+  });
+
+  app.patch("/api/admin/board/:coachId", requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      const { status, priority, notes, nextFollowupAt, followupNote } = req.body;
+
+      const updated = await storage.updateAdminBoardCoach(coachId, {
+        status, priority, notes, nextFollowupAt, followupNote
+      });
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Coach not on board" });
+      }
+
+      res.json({ success: true, boardCoach: updated });
+    } catch (error) {
+      console.error("Error updating admin board coach:", error);
+      res.status(500).json({ error: "Failed to update board coach" });
+    }
+  });
+
+  app.delete("/api/admin/board/:coachId", requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      await storage.removeFromAdminBoard(coachId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from admin board:", error);
+      res.status(500).json({ error: "Failed to remove from board" });
+    }
+  });
+
+  // Admin Contact Logs
+  app.get("/api/admin/board/:coachId/contacts", requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      const logs = await storage.getContactLogs(coachId);
+      res.json({ logs });
+    } catch (error) {
+      console.error("Error fetching contact logs:", error);
+      res.status(500).json({ error: "Failed to fetch contact logs" });
+    }
+  });
+
+  app.post("/api/admin/board/:coachId/contacts", requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      const { contactType, result, notes, followupDate } = req.body;
+      
+      if (!contactType) {
+        return res.status(400).json({ error: "contactType is required" });
+      }
+
+      const log = await storage.logContact({
+        coachId,
+        contactType,
+        result,
+        notes,
+        followupDate: followupDate ? new Date(followupDate) : undefined,
+      });
+      
+      res.json({ success: true, log });
+    } catch (error) {
+      console.error("Error logging contact:", error);
+      res.status(500).json({ error: "Failed to log contact" });
+    }
+  });
+
+  // Admin Coach-User Links
+  app.get("/api/admin/board/:coachId/users", requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      const links = await storage.getLinkedUsers(coachId);
+      res.json({ links });
+    } catch (error) {
+      console.error("Error fetching linked users:", error);
+      res.status(500).json({ error: "Failed to fetch linked users" });
+    }
+  });
+
+  app.post("/api/admin/board/:coachId/users", requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      const { userId, notes } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+
+      const link = await storage.linkUserToCoach(coachId, userId, 'admin', notes);
+      res.json({ success: true, link });
+    } catch (error) {
+      console.error("Error linking user to coach:", error);
+      res.status(500).json({ error: "Failed to link user" });
+    }
+  });
+
+  app.delete("/api/admin/board/:coachId/users/:userId", requireAdmin, async (req, res) => {
+    try {
+      const { coachId, userId } = req.params;
+      await storage.unlinkUserFromCoach(coachId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unlinking user from coach:", error);
+      res.status(500).json({ error: "Failed to unlink user" });
+    }
+  });
+
   // ===== FILE UPLOAD ENDPOINT (admin only) =====
   
   app.post("/api/upload", requireAdmin, upload.single("file"), async (req, res) => {

@@ -21,6 +21,10 @@ import {
   starredCoaches,
   coachTasks,
   pendingCoachUpdates,
+  pendingFieldUpdates,
+  adminBoardCoaches,
+  adminCoachUserLinks,
+  adminContactLogs,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -55,7 +59,15 @@ import {
   type StarredCoach,
   type InsertStarredCoach,
   type PendingCoachUpdate,
-  type InsertPendingCoachUpdate
+  type InsertPendingCoachUpdate,
+  type PendingFieldUpdate,
+  type InsertPendingFieldUpdate,
+  type AdminBoardCoach,
+  type InsertAdminBoardCoach,
+  type AdminCoachUserLink,
+  type InsertAdminCoachUserLink,
+  type AdminContactLog,
+  type InsertAdminContactLog
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -1714,6 +1726,197 @@ export class DatabaseStorage implements IStorage {
       .returning();
     
     return result[0];
+  }
+
+  // Pending Field Updates (Smart Merge Conflicts)
+  async getPendingFieldUpdates(status?: string): Promise<PendingFieldUpdate[]> {
+    if (status) {
+      return this.db.select().from(pendingFieldUpdates)
+        .where(eq(pendingFieldUpdates.status, status))
+        .orderBy(desc(pendingFieldUpdates.createdAt));
+    }
+    return this.db.select().from(pendingFieldUpdates)
+      .orderBy(desc(pendingFieldUpdates.createdAt));
+  }
+
+  async getPendingFieldUpdatesByCoach(coachId: string): Promise<PendingFieldUpdate[]> {
+    return this.db.select().from(pendingFieldUpdates)
+      .where(eq(pendingFieldUpdates.coachId, coachId))
+      .orderBy(desc(pendingFieldUpdates.createdAt));
+  }
+
+  async createPendingFieldUpdate(update: InsertPendingFieldUpdate): Promise<PendingFieldUpdate> {
+    const result = await this.db.insert(pendingFieldUpdates).values(update).returning();
+    return result[0];
+  }
+
+  async resolvePendingFieldUpdate(id: string, action: 'approved' | 'rejected', resolvedBy: string): Promise<PendingFieldUpdate | undefined> {
+    const update = await this.db.select().from(pendingFieldUpdates).where(eq(pendingFieldUpdates.id, id));
+    if (!update[0]) return undefined;
+
+    const result = await this.db.update(pendingFieldUpdates)
+      .set({
+        status: action,
+        resolvedBy,
+        resolvedAt: new Date(),
+      })
+      .where(eq(pendingFieldUpdates.id, id))
+      .returning();
+
+    if (action === 'approved' && result[0]) {
+      const fieldUpdate: any = {};
+      fieldUpdate[result[0].fieldName] = result[0].incomingValue;
+      fieldUpdate.updatedAt = new Date();
+      
+      await this.db.update(coaches)
+        .set(fieldUpdate)
+        .where(eq(coaches.id, result[0].coachId));
+    }
+
+    return result[0];
+  }
+
+  async bulkResolvePendingFieldUpdates(ids: string[], action: 'approved' | 'rejected', resolvedBy: string): Promise<number> {
+    let count = 0;
+    for (const id of ids) {
+      const result = await this.resolvePendingFieldUpdate(id, action, resolvedBy);
+      if (result) count++;
+    }
+    return count;
+  }
+
+  // Admin Board Coaches
+  async getAdminBoardCoaches(): Promise<any[]> {
+    const result = await this.db.select()
+      .from(adminBoardCoaches)
+      .orderBy(desc(adminBoardCoaches.addedAt));
+    
+    const withCoaches = await Promise.all(result.map(async (item) => {
+      const coach = await this.getCoach(item.coachId);
+      return { ...item, coach };
+    }));
+    
+    return withCoaches;
+  }
+
+  async getAdminBoardCoach(coachId: string): Promise<AdminBoardCoach | undefined> {
+    const result = await this.db.select().from(adminBoardCoaches)
+      .where(eq(adminBoardCoaches.coachId, coachId));
+    return result[0];
+  }
+
+  async addToAdminBoard(coachId: string, data?: Partial<InsertAdminBoardCoach>): Promise<AdminBoardCoach> {
+    const existing = await this.getAdminBoardCoach(coachId);
+    if (existing) return existing;
+    
+    const result = await this.db.insert(adminBoardCoaches).values({
+      coachId,
+      ...data,
+    }).returning();
+    return result[0];
+  }
+
+  async updateAdminBoardCoach(coachId: string, data: Partial<InsertAdminBoardCoach>): Promise<AdminBoardCoach | undefined> {
+    const result = await this.db.update(adminBoardCoaches)
+      .set(data)
+      .where(eq(adminBoardCoaches.coachId, coachId))
+      .returning();
+    return result[0];
+  }
+
+  async removeFromAdminBoard(coachId: string): Promise<boolean> {
+    const result = await this.db.delete(adminBoardCoaches)
+      .where(eq(adminBoardCoaches.coachId, coachId));
+    return true;
+  }
+
+  // Admin Coach-User Links
+  async getLinkedUsers(coachId: string): Promise<any[]> {
+    const links = await this.db.select().from(adminCoachUserLinks)
+      .where(eq(adminCoachUserLinks.coachId, coachId))
+      .orderBy(desc(adminCoachUserLinks.linkedAt));
+    
+    const withUsers = await Promise.all(links.map(async (link) => {
+      const user = await this.getUser(link.userId);
+      return { ...link, user };
+    }));
+    
+    return withUsers;
+  }
+
+  async linkUserToCoach(coachId: string, userId: string, linkedBy?: string, notes?: string): Promise<AdminCoachUserLink> {
+    const result = await this.db.insert(adminCoachUserLinks).values({
+      coachId,
+      userId,
+      linkedBy: linkedBy || 'admin',
+      notes,
+    }).returning();
+    return result[0];
+  }
+
+  async unlinkUserFromCoach(coachId: string, userId: string): Promise<boolean> {
+    await this.db.delete(adminCoachUserLinks)
+      .where(and(
+        eq(adminCoachUserLinks.coachId, coachId),
+        eq(adminCoachUserLinks.userId, userId)
+      ));
+    return true;
+  }
+
+  // Admin Contact Logs
+  async getContactLogs(coachId: string): Promise<AdminContactLog[]> {
+    return this.db.select().from(adminContactLogs)
+      .where(eq(adminContactLogs.coachId, coachId))
+      .orderBy(desc(adminContactLogs.contactedAt));
+  }
+
+  async logContact(log: InsertAdminContactLog): Promise<AdminContactLog> {
+    const result = await this.db.insert(adminContactLogs).values(log).returning();
+    
+    await this.db.update(adminBoardCoaches)
+      .set({ lastContactAt: new Date() })
+      .where(eq(adminBoardCoaches.coachId, log.coachId));
+    
+    return result[0];
+  }
+
+  // Smart Merge Helper - checks for conflicts and creates pending updates
+  async smartMergeCoach(existingCoach: Coach, incomingData: Partial<InsertCoach>, source: string): Promise<{
+    updated: string[];
+    protected: string[];
+    conflicts: string[];
+  }> {
+    const result = { updated: [] as string[], protected: [] as string[], conflicts: [] as string[] };
+    
+    const mergableFields = ['phone', 'email', 'twitter', 'socialMedia', 'positionTitle', 'schoolName', 'conference', 'division'];
+    
+    for (const field of mergableFields) {
+      const currentValue = (existingCoach as any)[field];
+      const incomingValue = (incomingData as any)[field];
+      
+      const currentEmpty = !currentValue || currentValue.trim() === '';
+      const incomingEmpty = !incomingValue || incomingValue.trim() === '';
+      
+      if (!currentEmpty && incomingEmpty) {
+        result.protected.push(field);
+      } else if (currentEmpty && !incomingEmpty) {
+        await this.db.update(coaches)
+          .set({ [field]: incomingValue, updatedAt: new Date() })
+          .where(eq(coaches.id, existingCoach.id));
+        result.updated.push(field);
+      } else if (!currentEmpty && !incomingEmpty && currentValue !== incomingValue) {
+        await this.createPendingFieldUpdate({
+          coachId: existingCoach.id,
+          fieldName: field,
+          currentValue,
+          incomingValue,
+          source,
+        });
+        result.conflicts.push(field);
+      }
+    }
+    
+    return result;
   }
 }
 
