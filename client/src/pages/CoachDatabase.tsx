@@ -1139,10 +1139,40 @@ function CoachCard({
           {/* Header Row */}
           <div className="flex items-start justify-between mb-3">
             <div className="flex-1 min-w-0">
-              {/* Coach Name */}
-              <h3 className="font-bold text-xl text-gray-900 group-hover:text-[#8B6914] transition-colors truncate" data-testid={`text-coach-name-${coach.id}`}>
-                {coach.firstName} {coach.lastName}
-              </h3>
+              {/* Coach Name + Verification Status */}
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-xl text-gray-900 group-hover:text-[#8B6914] transition-colors truncate" data-testid={`text-coach-name-${coach.id}`}>
+                  {coach.firstName} {coach.lastName}
+                </h3>
+                {/* Verification Status Indicator */}
+                {coach.verificationStatus === 'verified' && (
+                  <span 
+                    className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-green-500 text-white text-xs" 
+                    title="Verified - Recently confirmed at this school"
+                    data-testid={`status-verified-${coach.id}`}
+                  >
+                    ✓
+                  </span>
+                )}
+                {coach.verificationStatus === 'movement_detected' && (
+                  <span 
+                    className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-red-500 text-white text-xs animate-pulse" 
+                    title="Movement Detected - Possible school change"
+                    data-testid={`status-movement-${coach.id}`}
+                  >
+                    !
+                  </span>
+                )}
+                {(coach.verificationStatus === 'unverified' || !coach.verificationStatus) && (
+                  <span 
+                    className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-yellow-400 text-white text-xs opacity-60" 
+                    title="Unverified - No recent confirmation"
+                    data-testid={`status-unverified-${coach.id}`}
+                  >
+                    ?
+                  </span>
+                )}
+              </div>
               
               {/* School + Division + Conference Badges */}
               <div className="flex items-center gap-2 mt-1 flex-wrap">

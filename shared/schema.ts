@@ -170,6 +170,95 @@ export const insertPendingCoachUpdateSchema = createInsertSchema(pendingCoachUpd
 export type InsertPendingCoachUpdate = z.infer<typeof insertPendingCoachUpdateSchema>;
 export type PendingCoachUpdate = typeof pendingCoachUpdates.$inferSelect;
 
+// Pending field updates for smart merge conflicts during sync/import
+export const pendingFieldUpdates = pgTable("pending_field_updates", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  fieldName: text("field_name").notNull(), // phone, email, twitter, position, etc.
+  currentValue: text("current_value"),
+  incomingValue: text("incoming_value"),
+  source: text("source").notNull(), // green_book, manual_import, twitter_api
+  status: text("status").default("pending"), // pending, approved, rejected
+  resolvedBy: varchar("resolved_by"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPendingFieldUpdateSchema = createInsertSchema(pendingFieldUpdates).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+});
+
+export type InsertPendingFieldUpdate = z.infer<typeof insertPendingFieldUpdateSchema>;
+export type PendingFieldUpdate = typeof pendingFieldUpdates.$inferSelect;
+
+// Admin board coaches - admin's personal outreach tracking
+export const adminBoardCoaches = pgTable("admin_board_coaches", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  status: text("status").default("to_contact"), // to_contact, to_call, to_email, to_text, to_tweet, contacted, follow_up, no_response, connected
+  priority: text("priority").default("medium"), // high, medium, low
+  notes: text("notes"),
+  addedAt: timestamp("added_at").defaultNow(),
+  lastContactAt: timestamp("last_contact_at"),
+  nextFollowupAt: timestamp("next_followup_at"),
+  followupNote: text("followup_note"),
+});
+
+export const insertAdminBoardCoachSchema = createInsertSchema(adminBoardCoaches).omit({
+  id: true,
+  addedAt: true,
+});
+
+export type InsertAdminBoardCoach = z.infer<typeof insertAdminBoardCoachSchema>;
+export type AdminBoardCoach = typeof adminBoardCoaches.$inferSelect;
+
+// Admin coach-user links - connecting athletes to coaches
+export const adminCoachUserLinks = pgTable("admin_coach_user_links", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  linkedBy: text("linked_by").default("admin"), // admin, user_saved
+  notes: text("notes"),
+  linkedAt: timestamp("linked_at").defaultNow(),
+});
+
+export const insertAdminCoachUserLinkSchema = createInsertSchema(adminCoachUserLinks).omit({
+  id: true,
+  linkedAt: true,
+});
+
+export type InsertAdminCoachUserLink = z.infer<typeof insertAdminCoachUserLinkSchema>;
+export type AdminCoachUserLink = typeof adminCoachUserLinks.$inferSelect;
+
+// Admin contact logs - tracking outreach activities
+export const adminContactLogs = pgTable("admin_contact_logs", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  contactType: text("contact_type").notNull(), // call, email, text, tweet
+  result: text("result"), // answered, voicemail, no_answer, busy, sent, delivered
+  notes: text("notes"),
+  followupDate: timestamp("followup_date"),
+  contactedAt: timestamp("contacted_at").defaultNow(),
+});
+
+export const insertAdminContactLogSchema = createInsertSchema(adminContactLogs).omit({
+  id: true,
+  contactedAt: true,
+});
+
+export type InsertAdminContactLog = z.infer<typeof insertAdminContactLogSchema>;
+export type AdminContactLog = typeof adminContactLogs.$inferSelect;
+
 // GM Discovery table for tracking discovered GMs pending review
 export const gmDiscovery = pgTable("gm_discovery", {
   id: varchar("id")

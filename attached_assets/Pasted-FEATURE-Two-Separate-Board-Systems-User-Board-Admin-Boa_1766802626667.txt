@@ -1,0 +1,234 @@
+FEATURE: Two Separate Board Systems - User Board + Admin Board
+
+====================================================
+PART A: USER BOARD (/my-board) - For Athletes
+====================================================
+
+PURPOSE: Athletes save coaches they're interested in contacting
+
+1. SAVING COACHES
+   - User clicks heart ❤️ on coach card → saves to their board
+   - Visual feedback: heart fills, toast "Saved to My Board"
+   - Saves to user_saved_coaches table
+
+2. MY BOARD PAGE (/my-board)
+   - Display all coaches user has saved
+   - Show coach cards with: Name, School, Position, Division
+   - Contact buttons: Email, Twitter, Phone
+   - Remove button (trash icon) to unsave
+
+3. ORGANIZATION
+   - Sort by: Recently Saved, School A-Z, Position
+   - Filter by: Division (FBS, FCS, D2, D3)
+   - Count badge in nav: "My Board (12)"
+
+4. EMPTY STATE
+   - "You haven't saved any coaches yet"
+   - CTA: "Browse Coach Database →"
+
+DATABASE:
+user_saved_coaches (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id),
+  coach_id INTEGER REFERENCES coaches(id),
+  saved_at TIMESTAMP DEFAULT NOW(),
+  notes TEXT,  -- optional user notes
+  UNIQUE(user_id, coach_id)
+)
+
+
+====================================================
+PART B: ADMIN BOARD (/admin/board) - For Admin Only
+====================================================
+
+PURPOSE: Admin tracks personal outreach AND links users to coaches
+
+1. ADMIN SAVING COACHES
+   - Admin can save any coach to their admin board
+   - Separate from user boards
+   - For coaches admin plans to: call, email, text, tweet
+
+2. ADMIN BOARD PAGE (/admin/board)
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────────┐
+   │ 📋 ADMIN BOARD                           [+ Add Coach] [Export] │
+   ├─────────────────────────────────────────────────────────────────┤
+   │ Filter: [All] [To Call] [To Email] [To Tweet] [Contacted]       │
+   │ Sort: [Recently Added] [Priority] [School]                      │
+   ├─────────────────────────────────────────────────────────────────┤
+   │                                                                 │
+   │ ┌─────────────────────────────────────────────────────────────┐ │
+   │ │ ⭐ Coach: Marcus Monaco                                      │ │
+   │ │ School: Montana State | Position: OL Coach                  │ │
+   │ │ Phone: 555-123-4567 | Email: marcus@montana.edu             │ │
+   │ │                                                             │ │
+   │ │ STATUS: [📞 To Call ▼]  PRIORITY: [🔴 High ▼]               │ │
+   │ │                                                             │ │
+   │ │ CONTACT ACTIONS:                                            │ │
+   │ │ [📞 Call] [📧 Email] [💬 Text] [🐦 Tweet]                   │ │
+   │ │                                                             │ │
+   │ │ LINKED USERS (3):                          [+ Link User]    │ │
+   │ │ • John Smith (WR) - interested Dec 24                       │ │
+   │ │ • Mike Johnson (DB) - interested Dec 25                     │ │
+   │ │ • Sarah Davis (K) - interested Dec 26                       │ │
+   │ │                                                             │ │
+   │ │ ADMIN NOTES:                                                │ │
+   │ │ "Called Dec 23, left voicemail. Follow up Monday."          │ │
+   │ │ [Edit Notes]                                                │ │
+   │ │                                                             │ │
+   │ │ ACTIVITY LOG:                                               │ │
+   │ │ • Dec 26 10:30am - Emailed                                  │ │
+   │ │ • Dec 24 2:15pm - Called (no answer)                        │ │
+   │ │ • Dec 23 9:00am - Added to board                            │ │
+   │ │                                                             │ │
+   │ │ REMINDERS: [Set Reminder]                                   │ │
+   │ │ ⏰ Dec 28 - "Follow up call"                                │ │
+   │ │                                                             │ │
+   │ │ [Remove from Board]                                         │ │
+   │ └─────────────────────────────────────────────────────────────┘ │
+   │                                                                 │
+   └─────────────────────────────────────────────────────────────────┘
+
+3. STATUS TRACKING
+   Dropdown options for each coach:
+   - 📋 To Contact (default)
+   - 📞 To Call
+   - 📧 To Email
+   - 💬 To Text
+   - 🐦 To Tweet
+   - ✅ Contacted
+   - 🔄 Follow Up Needed
+   - ❌ No Response
+   - 🤝 Connected
+
+4. PRIORITY LEVELS
+   - 🔴 High (Hot lead, contact today)
+   - 🟡 Medium (Contact this week)
+   - 🟢 Low (When time permits)
+
+5. LINKING USERS TO COACHES
+   
+   This is KEY - admin can connect athletes to coaches:
+   
+   [+ Link User] button opens modal:
+   ┌─────────────────────────────────────────────────┐
+   │ Link User to Coach Marcus Monaco               │
+   │                                                │
+   │ Search Users: [________________] 🔍            │
+   │                                                │
+   │ Recent Users:                                  │
+   │ ○ John Smith (WR, USC, 3.2 GPA)               │
+   │ ○ Mike Johnson (DB, Memphis, 3.5 GPA)         │
+   │ ○ Sarah Davis (K, Ohio State, 3.8 GPA)        │
+   │                                                │
+   │ Or select from users who saved this coach:    │
+   │ ☑ Tommy Brown (saved Dec 24)                  │
+   │ ☑ Alex Wilson (saved Dec 25)                  │
+   │                                                │
+   │ [Link Selected Users]  [Cancel]               │
+   └─────────────────────────────────────────────────┘
+   
+   After linking:
+   - Admin sees which athletes want this coach
+   - Can track if admin made intro
+   - Can prioritize outreach based on user interest
+
+6. CONTACT LOGGING
+   
+   When admin clicks [📞 Call], show quick log modal:
+   ┌─────────────────────────────────────────────────┐
+   │ Log Call to Coach Marcus Monaco                │
+   │                                                │
+   │ Result: [Answered ▼]                           │
+   │   Options: Answered, Voicemail, No Answer,     │
+   │            Busy, Wrong Number                  │
+   │                                                │
+   │ Notes: [Called about 3 WR prospects...]       │
+   │                                                │
+   │ Set Follow-up: [Dec 28 ▼]                     │
+   │                                                │
+   │ [Save & Close]  [Save & Call Next]            │
+   └─────────────────────────────────────────────────┘
+
+7. BULK ACTIONS
+   - Select multiple coaches with checkboxes
+   - Bulk actions: Mark as Contacted, Set Priority, Export
+
+8. ADMIN BOARD STATS (Top of page)
+   ┌──────────────┬──────────────┬──────────────┬──────────────┐
+   │ 45 Coaches   │ 12 To Call   │ 8 To Email   │ 25 Contacted │
+   │ On Board     │ Today        │ Today        │ This Week    │
+   └──────────────┴──────────────┴──────────────┴──────────────┘
+
+
+====================================================
+DATABASE TABLES FOR ADMIN BOARD
+====================================================
+
+-- Admin's saved coaches (separate from user saves)
+admin_board_coaches (
+  id SERIAL PRIMARY KEY,
+  coach_id INTEGER REFERENCES coaches(id),
+  status VARCHAR(30) DEFAULT 'to_contact',
+  priority VARCHAR(20) DEFAULT 'medium',
+  notes TEXT,
+  added_at TIMESTAMP DEFAULT NOW(),
+  last_contact_at TIMESTAMP,
+  next_followup_at TIMESTAMP,
+  followup_note TEXT
+)
+
+-- Link users to coaches (admin manages this)
+admin_coach_user_links (
+  id SERIAL PRIMARY KEY,
+  coach_id INTEGER REFERENCES coaches(id),
+  user_id INTEGER REFERENCES users(id),
+  linked_by VARCHAR(50) DEFAULT 'admin',  -- 'admin' or 'user_saved'
+  linked_at TIMESTAMP DEFAULT NOW(),
+  intro_made BOOLEAN DEFAULT FALSE,
+  intro_date TIMESTAMP,
+  notes TEXT,
+  UNIQUE(coach_id, user_id)
+)
+
+-- Admin activity log for coaches
+admin_coach_activity (
+  id SERIAL PRIMARY KEY,
+  coach_id INTEGER REFERENCES coaches(id),
+  action_type VARCHAR(30),  -- 'call', 'email', 'text', 'tweet', 'note'
+  result VARCHAR(30),       -- 'answered', 'voicemail', 'sent', etc.
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+)
+
+-- Admin reminders
+admin_reminders (
+  id SERIAL PRIMARY KEY,
+  coach_id INTEGER REFERENCES coaches(id),
+  reminder_date TIMESTAMP,
+  reminder_text TEXT,
+  completed BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMP DEFAULT NOW()
+)
+
+
+====================================================
+VIEWS THAT AUTO-POPULATE
+====================================================
+
+1. AUTO-LINK: When a user saves a coach, admin can see this:
+   - "3 users have saved this coach" indicator
+   - Option to formally link them for tracking
+
+2. PRIORITY SUGGESTIONS: If many users save same coach:
+   - Highlight in admin board
+   - "5 athletes interested - consider reaching out"
+
+3. DAILY DIGEST: Show admin:
+   - "You have 12 follow-ups scheduled today"
+   - "5 new users saved coaches on your board"
+
+
+Please implement both board systems with the admin board having full 
+contact tracking, user linking, and activity logging capabilities.

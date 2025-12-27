@@ -58,6 +58,19 @@ The Knowledge Base provides AI-powered research document management:
 - **Admin Routes**: All /api/knowledge/* routes require admin authentication
 - **Public AI Access**: /api/ai/ask, /api/ai/portal-advice, /api/ai/school-fit are public
 
+### Coach Movement Detection System
+Automated system to detect and track coach job changes:
+- **Twitter Bio Monitoring**: Weekly scans of coach Twitter bios for school name changes
+- **Twitter Tweet Analysis**: Detects movement-related keywords (e.g., "excited to join", "new role")
+- **Google News Search**: Daily searches for "[Coach Name] football hired" and coaching changes
+- **AI Analysis**: Claude AI extracts new school/position with confidence scores
+- **Pending Updates**: Creates pending_coach_updates records for admin review
+- **Admin Review Flow**: Approve (updates coach record) or Dismiss pending movements
+- **Profile Status Indicators**: 🟢 Verified, 🟡 Unverified, 🔴 Movement Detected
+- **Database Table**: pending_coach_updates (coachId, detectedSchool, detectedPosition, source, confidenceScore, status)
+- **Routes**: GET/POST /api/admin/pending-coach-updates, POST /api/admin/scan-coach-movements, POST /api/admin/coaches/:id/verify
+- **Components**: CoachMovementsAdmin.tsx, server/services/coachMovementDetection.ts
+
 ### Coach Action Center (CRM)
 The Coach Action Center provides full relationship tracking for coach outreach:
 - **Action Types**: Email, Tweet, Text, Note, Star (all logged with timestamps)
