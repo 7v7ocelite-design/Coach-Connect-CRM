@@ -62,6 +62,8 @@ export const coaches = pgTable("coaches", {
   gmPriority: integer("gm_priority").default(0),
   gmNotes: text("gm_notes"),
   featuredContact: boolean("featured_contact").default(false),
+  verificationStatus: text("verification_status").default("unverified"), // verified, unverified, movement_detected
+  lastVerifiedAt: timestamp("last_verified_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -136,6 +138,37 @@ export const insertCoachTaskSchema = createInsertSchema(coachTasks).omit({
 
 export type InsertCoachTask = z.infer<typeof insertCoachTaskSchema>;
 export type CoachTask = typeof coachTasks.$inferSelect;
+
+// Pending coach updates for movement detection
+export const pendingCoachUpdates = pgTable("pending_coach_updates", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  detectedSchool: text("detected_school"),
+  detectedPosition: text("detected_position"),
+  previousSchool: text("previous_school"),
+  previousPosition: text("previous_position"),
+  source: text("source").notNull(), // twitter_bio, twitter_tweet, google_news
+  sourceUrl: text("source_url"),
+  sourceText: text("source_text"), // The actual text that triggered detection
+  confidenceScore: real("confidence_score").default(0.5),
+  status: text("status").default("pending"), // pending, approved, dismissed
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  detectedAt: timestamp("detected_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPendingCoachUpdateSchema = createInsertSchema(pendingCoachUpdates).omit({
+  id: true,
+  createdAt: true,
+  detectedAt: true,
+  reviewedAt: true,
+});
+
+export type InsertPendingCoachUpdate = z.infer<typeof insertPendingCoachUpdateSchema>;
+export type PendingCoachUpdate = typeof pendingCoachUpdates.$inferSelect;
 
 // GM Discovery table for tracking discovered GMs pending review
 export const gmDiscovery = pgTable("gm_discovery", {
