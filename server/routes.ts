@@ -1814,7 +1814,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Coaches array is required" });
       }
 
-      let added = 0, updated = 0, unchanged = 0;
+      let added = 0, updated = 0, unchanged = 0, movementDetected = 0;
 
       for (const c of coachData) {
         if (!c.email) continue;
@@ -1829,10 +1829,11 @@ export async function registerRoutes(
           divisionLevel: c.division_level,
           state: c.state,
           socialMedia: c.social_media
-        });
+        }, "green_book");
 
         if (result.status === "added") added++;
         else if (result.status === "updated") updated++;
+        else if (result.status === "movement_detected") movementDetected++;
         else unchanged++;
       }
 
@@ -1844,7 +1845,7 @@ export async function registerRoutes(
         source: "greenbook"
       });
 
-      res.json({ added, updated, unchanged });
+      res.json({ added, updated, unchanged, movementDetected });
     } catch (error) {
       console.error("Error syncing coaches:", error);
       res.status(500).json({ error: "Failed to sync coaches" });
@@ -4368,6 +4369,95 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     } catch (error) {
       console.error("Error bulk resolving pending field updates:", error);
       res.status(500).json({ error: "Failed to bulk resolve updates" });
+    }
+  });
+
+  // ===== MOVEMENT ALERTS (School Changes from Green Book Sync) =====
+
+  app.get("/api/admin/movement-alerts", requireAdmin, async (req, res) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const alerts = await storage.getMovementAlerts(status);
+      res.json({ alerts });
+    } catch (error) {
+      console.error("Error fetching movement alerts:", error);
+      res.status(500).json({ error: "Failed to fetch movement alerts" });
+    }
+  });
+
+  app.get("/api/admin/movement-alerts/count", requireAdmin, async (req, res) => {
+    try {
+      const count = await storage.getMovementAlertsCount();
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching movement alerts count:", error);
+      res.status(500).json({ error: "Failed to get count" });
+    }
+  });
+
+  app.get("/api/admin/movement-alerts/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const alert = await storage.getMovementAlert(id);
+      if (!alert) {
+        return res.status(404).json({ error: "Alert not found" });
+      }
+      res.json({ alert });
+    } catch (error) {
+      console.error("Error fetching movement alert:", error);
+      res.status(500).json({ error: "Failed to fetch alert" });
+    }
+  });
+
+  app.post("/api/admin/movement-alerts/:id/resolve", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { action } = req.body;
+      
+      if (!action || !['confirmed', 'dismissed'].includes(action)) {
+        return res.status(400).json({ error: "Action must be 'confirmed' or 'dismissed'" });
+      }
+
+      const adminId = (req.session as any)?.userId || 'admin';
+      const alert = await storage.resolveMovementAlert(id, action, adminId);
+      
+      if (!alert) {
+        return res.status(404).json({ error: "Alert not found" });
+      }
+
+      res.json({ success: true, alert });
+    } catch (error) {
+      console.error("Error resolving movement alert:", error);
+      res.status(500).json({ error: "Failed to resolve alert" });
+    }
+  });
+
+  app.patch("/api/admin/movement-alerts/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      
+      const alert = await storage.updateMovementAlert(id, updates);
+      if (!alert) {
+        return res.status(404).json({ error: "Alert not found" });
+      }
+      
+      res.json({ success: true, alert });
+    } catch (error) {
+      console.error("Error updating movement alert:", error);
+      res.status(500).json({ error: "Failed to update alert" });
+    }
+  });
+
+  // Coach Movement History
+  app.get("/api/admin/coaches/:coachId/movement-history", requireAdmin, async (req, res) => {
+    try {
+      const { coachId } = req.params;
+      const history = await storage.getCoachMovementHistory(coachId);
+      res.json({ history });
+    } catch (error) {
+      console.error("Error fetching coach movement history:", error);
+      res.status(500).json({ error: "Failed to fetch movement history" });
     }
   });
 

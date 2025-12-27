@@ -124,7 +124,7 @@ export interface IStorage {
   // Sync operations
   getSyncLogs(limit?: number): Promise<SyncLog[]>;
   createSyncLog(log: InsertSyncLog): Promise<SyncLog>;
-  upsertCoach(coach: InsertCoach): Promise<{ status: 'added' | 'updated' | 'unchanged'; coach: Coach }>;
+  upsertCoach(coach: InsertCoach, source?: string): Promise<{ status: 'added' | 'updated' | 'unchanged' | 'movement_detected'; coach: Coach; movementAlertId?: string }>;
   getCoachByEmail(email: string): Promise<Coach | undefined>;
   
   // Opportunity alerts
@@ -665,7 +665,7 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async upsertCoach(coach: InsertCoach): Promise<{ status: 'added' | 'updated' | 'unchanged'; coach: Coach }> {
+  async upsertCoach(coach: InsertCoach, source: string = 'manual'): Promise<{ status: 'added' | 'updated' | 'unchanged' | 'movement_detected'; coach: Coach; movementAlertId?: string }> {
     // If coach has email, try to find existing by email
     const existing = coach.email ? await this.getCoachByEmail(coach.email) : undefined;
     
@@ -677,27 +677,46 @@ export class DatabaseStorage implements IStorage {
       return { status: 'added', coach: result[0] };
     }
     
-    const hasChanges = 
+    // Check for school change - this is a movement alert, NOT an auto-update
+    const existingSchool = existing.schoolName?.toLowerCase().trim() || '';
+    const incomingSchool = coach.schoolName?.toLowerCase().trim() || '';
+    
+    if (existingSchool && incomingSchool && existingSchool !== incomingSchool) {
+      // Create movement alert instead of auto-updating
+      const coachName = `${existing.firstName} ${existing.lastName}`;
+      const alert = await this.createMovementAlert({
+        coachId: existing.id,
+        coachName,
+        databaseSchool: existing.schoolName,
+        incomingSchool: coach.schoolName,
+        source,
+      });
+      
+      // Update other fields EXCEPT school (use smart merge)
+      const updateData = { ...coach };
+      delete (updateData as any).schoolName;
+      
+      // Smart merge non-school fields (never overwrite with empty)
+      await this.smartMergeCoach(existing, updateData, source);
+      
+      return { status: 'movement_detected', coach: existing, movementAlertId: alert.id };
+    }
+    
+    // No school change - use smart merge for other fields
+    const hasNonSchoolChanges = 
       existing.firstName !== coach.firstName ||
       existing.lastName !== coach.lastName ||
       existing.phone !== coach.phone ||
-      existing.schoolName !== coach.schoolName ||
       existing.positionTitle !== coach.positionTitle ||
       existing.divisionLevel !== coach.divisionLevel ||
       existing.state !== coach.state ||
       existing.socialMedia !== coach.socialMedia;
     
-    if (hasChanges) {
-      const result = await this.db
-        .update(coaches)
-        .set({
-          ...coach,
-          email: coach.email?.toLowerCase() || null,
-          updatedAt: new Date()
-        })
-        .where(eq(coaches.id, existing.id))
-        .returning();
-      return { status: 'updated', coach: result[0] };
+    if (hasNonSchoolChanges) {
+      // Smart merge: never overwrite existing data with empty values
+      await this.smartMergeCoach(existing, coach, source);
+      const updated = await this.getCoach(existing.id);
+      return { status: 'updated', coach: updated! };
     }
     
     return { status: 'unchanged', coach: existing };
