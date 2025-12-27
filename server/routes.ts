@@ -4533,7 +4533,14 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(400).json({ error: "Unsupported file format. Use CSV or Excel." });
       }
 
-      const results = { added: 0, skipped: 0, duplicates: 0, errors: [] as string[] };
+      const results = { 
+        added: 0, 
+        updated: 0, 
+        skipped: 0, 
+        protected: 0, 
+        conflicts: 0,
+        errors: [] as string[] 
+      };
 
       const getField = (row: any, ...keys: string[]): string | null => {
         for (const key of keys) {
@@ -4566,10 +4573,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
             continue;
           }
 
-          const coachData: InsertCoach = {
+          const incomingData: InsertCoach = {
             name,
             school,
-            position,
+            positionTitle: position,
+            schoolName: school,
             division,
             conference,
             email,
@@ -4580,19 +4588,38 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
             followUps: 0,
           };
 
-          await storage.createCoach(coachData);
-          results.added++;
-        } catch (err: any) {
-          if (err.message?.includes('duplicate') || err.code === '23505') {
-            results.duplicates++;
+          // Check for existing coach by name and school
+          const allCoaches = await storage.getCoaches({ search: name });
+          const existingCoach = allCoaches.find(c => 
+            c.name?.toLowerCase() === name.toLowerCase() && 
+            (c.school?.toLowerCase() === school.toLowerCase() || c.schoolName?.toLowerCase() === school.toLowerCase())
+          );
+
+          if (existingCoach) {
+            // Smart merge: protect existing data, flag conflicts
+            const mergeResult = await storage.smartMergeCoach(existingCoach, incomingData, 'manual_import');
+            
+            if (mergeResult.updated.length > 0) {
+              results.updated++;
+            }
+            results.protected += mergeResult.protected.length;
+            results.conflicts += mergeResult.conflicts.length;
           } else {
-            results.errors.push(`Row ${rowNum}: ${err.message || err}`);
+            // New coach - create with all data
+            await storage.createCoach(incomingData);
+            results.added++;
           }
+        } catch (err: any) {
+          results.errors.push(`Row ${rowNum}: ${err.message || err}`);
         }
       }
 
+      const conflictMessage = results.conflicts > 0 
+        ? ` ${results.conflicts} field conflicts need review.`
+        : '';
+
       res.json({
-        message: `Upload complete: ${results.added} coaches added`,
+        message: `Upload complete: ${results.added} new, ${results.updated} updated, ${results.protected} fields protected.${conflictMessage}`,
         totalRows: rows.length,
         ...results,
       });
