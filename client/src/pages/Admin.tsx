@@ -25,7 +25,9 @@ import {
   Settings,
   Server,
   Target,
-  ListChecks
+  ListChecks,
+  AlertTriangle,
+  ClipboardList
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
@@ -36,6 +38,8 @@ import GMDiscoveryDashboard from "@/components/GMDiscoveryDashboard";
 import PositionNeedsAdmin from "@/components/admin/PositionNeedsAdmin";
 import CoachTasksAdmin from "@/components/admin/CoachTasksAdmin";
 import { CoachMovementsAdmin } from "@/components/admin/CoachMovementsAdmin";
+import DataConflictsAdmin from "@/components/admin/DataConflictsAdmin";
+import AdminBoard from "@/components/admin/AdminBoard";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -260,6 +264,20 @@ export default function Admin() {
             >
               <ListChecks className="mr-1 h-4 w-4" /> Tasks
             </TabsTrigger>
+            <TabsTrigger 
+              value="conflicts" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              data-testid="tab-admin-conflicts"
+            >
+              <AlertTriangle className="mr-1 h-4 w-4" /> Conflicts
+            </TabsTrigger>
+            <TabsTrigger 
+              value="board" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              data-testid="tab-admin-board"
+            >
+              <ClipboardList className="mr-1 h-4 w-4" /> Board
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="intel" className="mt-6">
@@ -395,6 +413,14 @@ export default function Admin() {
 
           <TabsContent value="tasks" className="mt-6">
             <CoachTasksAdmin />
+          </TabsContent>
+
+          <TabsContent value="conflicts" className="mt-6">
+            <DataConflictsAdmin />
+          </TabsContent>
+
+          <TabsContent value="board" className="mt-6">
+            <AdminBoard />
           </TabsContent>
         </Tabs>
       </motion.div>
