@@ -25,6 +25,8 @@ import {
   adminBoardCoaches,
   adminCoachUserLinks,
   adminContactLogs,
+  movementAlerts,
+  coachMovementHistory,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -67,7 +69,11 @@ import {
   type AdminCoachUserLink,
   type InsertAdminCoachUserLink,
   type AdminContactLog,
-  type InsertAdminContactLog
+  type InsertAdminContactLog,
+  type MovementAlert,
+  type InsertMovementAlert,
+  type CoachMovementHistory,
+  type InsertCoachMovementHistory
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -201,6 +207,18 @@ export interface IStorage {
   reviewPendingCoachUpdate(id: string, status: 'approved' | 'dismissed', reviewedBy: string): Promise<any>;
   getCoachesWithTwitter(): Promise<any[]>;
   updateCoachVerificationStatus(coachId: string, status: 'verified' | 'unverified' | 'movement_detected'): Promise<any>;
+  
+  // Movement Alerts (Green Book sync school changes)
+  getMovementAlerts(status?: string): Promise<MovementAlert[]>;
+  getMovementAlert(id: string): Promise<MovementAlert | undefined>;
+  createMovementAlert(alert: InsertMovementAlert): Promise<MovementAlert>;
+  updateMovementAlert(id: string, updates: Partial<InsertMovementAlert>): Promise<MovementAlert | undefined>;
+  resolveMovementAlert(id: string, status: 'confirmed' | 'dismissed', resolvedBy: string): Promise<MovementAlert | undefined>;
+  getMovementAlertsCount(): Promise<number>;
+  
+  // Coach Movement History
+  getCoachMovementHistory(coachId: string): Promise<CoachMovementHistory[]>;
+  createCoachMovementHistory(entry: InsertCoachMovementHistory): Promise<CoachMovementHistory>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -1917,6 +1935,106 @@ export class DatabaseStorage implements IStorage {
     }
     
     return result;
+  }
+
+  // Movement Alerts (Green Book sync school changes)
+  async getMovementAlerts(status?: string): Promise<MovementAlert[]> {
+    const conditions: any[] = [];
+    if (status) {
+      conditions.push(eq(movementAlerts.status, status));
+    }
+    
+    const result = await this.db
+      .select()
+      .from(movementAlerts)
+      .where(conditions.length ? and(...conditions) : undefined)
+      .orderBy(desc(movementAlerts.detectedAt));
+    
+    return result;
+  }
+
+  async getMovementAlert(id: string): Promise<MovementAlert | undefined> {
+    const result = await this.db
+      .select()
+      .from(movementAlerts)
+      .where(eq(movementAlerts.id, id));
+    return result[0];
+  }
+
+  async createMovementAlert(alert: InsertMovementAlert): Promise<MovementAlert> {
+    const result = await this.db
+      .insert(movementAlerts)
+      .values(alert)
+      .returning();
+    return result[0];
+  }
+
+  async updateMovementAlert(id: string, updates: Partial<InsertMovementAlert>): Promise<MovementAlert | undefined> {
+    const result = await this.db
+      .update(movementAlerts)
+      .set(updates)
+      .where(eq(movementAlerts.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async resolveMovementAlert(id: string, status: 'confirmed' | 'dismissed', resolvedBy: string): Promise<MovementAlert | undefined> {
+    const alert = await this.getMovementAlert(id);
+    if (!alert) return undefined;
+
+    // If confirmed, update coach school and create history entry
+    if (status === 'confirmed' && alert.incomingSchool) {
+      const coach = await this.getCoach(alert.coachId);
+      if (coach) {
+        // Create movement history entry
+        await this.createCoachMovementHistory({
+          coachId: alert.coachId,
+          previousSchool: alert.databaseSchool,
+          newSchool: alert.incomingSchool,
+          previousPosition: coach.positionTitle,
+          newPosition: coach.positionTitle,
+          source: alert.source || 'green_book',
+        });
+
+        // Update coach's school
+        await this.db.update(coaches)
+          .set({ schoolName: alert.incomingSchool, updatedAt: new Date() })
+          .where(eq(coaches.id, alert.coachId));
+      }
+    }
+
+    const result = await this.db
+      .update(movementAlerts)
+      .set({ status, resolvedBy, resolvedAt: new Date() })
+      .where(eq(movementAlerts.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async getMovementAlertsCount(): Promise<number> {
+    const result = await this.db
+      .select({ count: count() })
+      .from(movementAlerts)
+      .where(eq(movementAlerts.status, 'pending'));
+    return Number(result[0]?.count || 0);
+  }
+
+  // Coach Movement History
+  async getCoachMovementHistory(coachId: string): Promise<CoachMovementHistory[]> {
+    const result = await this.db
+      .select()
+      .from(coachMovementHistory)
+      .where(eq(coachMovementHistory.coachId, coachId))
+      .orderBy(desc(coachMovementHistory.moveDate));
+    return result;
+  }
+
+  async createCoachMovementHistory(entry: InsertCoachMovementHistory): Promise<CoachMovementHistory> {
+    const result = await this.db
+      .insert(coachMovementHistory)
+      .values(entry)
+      .returning();
+    return result[0];
   }
 }
 
