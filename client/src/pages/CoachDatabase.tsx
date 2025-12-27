@@ -254,10 +254,14 @@ export default function CoachDatabase() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
       toast({
-        title: "Coach saved",
-        description: "Added to your saved coaches list",
+        title: "✓ Saved to My Board",
+        description: (
+          <div className="flex items-center gap-2">
+            <span>Coach added successfully.</span>
+            <a href="/my-board" className="text-[#D4A843] hover:underline font-medium">View My Board →</a>
+          </div>
+        ),
       });
-      // Update activity stats for saved count
       fetch('/api/user/update-saved-count', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -289,10 +293,9 @@ export default function CoachDatabase() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/saved-coaches/ids"] });
       toast({
-        title: "Coach removed",
-        description: "Removed from your saved coaches list",
+        title: "Removed from My Board",
+        description: "Coach has been removed from your saved list.",
       });
-      // Update activity stats for unsaved count
       fetch('/api/user/update-saved-count', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1208,11 +1211,15 @@ function CoachCard({
             <Button
               variant="ghost"
               size="icon"
-              className={`h-9 w-9 rounded-full ${isSaved ? 'text-red-500' : 'text-gray-400 hover:text-red-400'}`}
+              className={`h-9 w-9 rounded-full transition-all duration-200 active:scale-125 ${
+                isSaved 
+                  ? 'text-[#D4A843] bg-[#D4A843]/10 hover:bg-[#D4A843]/20' 
+                  : 'text-gray-400 hover:text-[#D4A843] hover:bg-gray-100'
+              }`}
               onClick={handleSaveClick}
               data-testid={`button-save-${coach.id}`}
             >
-              <Heart className={`h-5 w-5 ${isSaved ? 'fill-current' : ''}`} />
+              <Heart className={`h-5 w-5 transition-transform ${isSaved ? 'fill-current scale-110' : ''}`} />
             </Button>
           </div>
 

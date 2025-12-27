@@ -259,14 +259,14 @@ export function EASportsCoachCard({
           <button 
             onClick={onSave}
             className={cn(
-              "p-2 rounded-lg transition-all shrink-0",
+              "p-2 rounded-lg transition-all shrink-0 active:scale-125",
               isSaved 
-                ? 'bg-red-500/20 text-red-400' 
-                : 'bg-gray-700 text-gray-400 hover:text-white'
+                ? 'bg-[#D4A843]/20 text-[#D4A843]' 
+                : 'bg-gray-700 text-gray-400 hover:text-[#D4A843]'
             )}
             data-testid={`button-save-${id}`}
           >
-            <Heart className={cn("h-5 w-5", isSaved && "fill-current")} />
+            <Heart className={cn("h-5 w-5 transition-transform", isSaved && "fill-current scale-110")} />
           </button>
         </div>
       </div>
