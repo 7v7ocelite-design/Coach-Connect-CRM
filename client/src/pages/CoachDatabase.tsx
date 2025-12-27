@@ -649,6 +649,7 @@ export default function CoachDatabase() {
                 isAdmin={isAdmin}
                 isSaved={savedCoachIds.has(coach.id)}
                 isLoggedIn={isLoggedIn}
+                userProfile={userProfile}
                 onSave={() => saveMutation.mutate(coach.id)}
                 onUnsave={() => unsaveMutation.mutate(coach.id)}
                 onShowUpgradeModal={() => setShowUpgradeModal(true)}
@@ -1059,6 +1060,7 @@ function CoachCard({
   isAdmin,
   isSaved,
   isLoggedIn,
+  userProfile,
   onSave,
   onUnsave,
   onShowUpgradeModal,
@@ -1078,7 +1080,38 @@ function CoachCard({
     e.stopPropagation();
     if (canViewContacts && coach.email) {
       onTrackContact?.(coach.id);
-      window.location.href = `mailto:${coach.email}`;
+      
+      const coachName = coach.lastName || coach.firstName || 'Coach';
+      
+      if (userProfile && userProfile.firstName) {
+        const userName = `${userProfile.firstName} ${userProfile.lastName || ''}`.trim();
+        const userPosition = userProfile.position || 'Student-Athlete';
+        const userSchool = userProfile.currentSchool || 'my current program';
+        const eligibilityYears = userProfile.eligibilityYears || userProfile.eligibility;
+        const eligibilityText = eligibilityYears ? `${eligibilityYears} year${eligibilityYears > 1 ? 's' : ''} of eligibility remaining` : 'eligibility remaining';
+        
+        const subject = encodeURIComponent(`Transfer Portal Inquiry - ${userPosition} from ${userSchool}`);
+        
+        let body = `Coach ${coachName},\n\n`;
+        body += `My name is ${userName} and I am a ${userPosition} from ${userSchool} with ${eligibilityText}.\n\n`;
+        body += `I am interested in learning more about your program and would love the opportunity to discuss how I might contribute to your team.\n\n`;
+        
+        if (userProfile.filmLink) {
+          body += `Film: ${userProfile.filmLink}\n`;
+        }
+        if (userProfile.phone) {
+          body += `Phone: ${userProfile.phone}\n`;
+        }
+        if (userProfile.email) {
+          body += `Email: ${userProfile.email}\n`;
+        }
+        
+        body += `\nThank you for your time and consideration.\n\n${userName}`;
+        
+        window.location.href = `mailto:${coach.email}?subject=${subject}&body=${encodeURIComponent(body)}`;
+      } else {
+        window.location.href = `mailto:${coach.email}`;
+      }
     }
   };
 
