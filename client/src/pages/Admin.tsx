@@ -40,6 +40,7 @@ import CoachTasksAdmin from "@/components/admin/CoachTasksAdmin";
 import { CoachMovementsAdmin } from "@/components/admin/CoachMovementsAdmin";
 import DataConflictsAdmin from "@/components/admin/DataConflictsAdmin";
 import AdminBoard from "@/components/admin/AdminBoard";
+import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -68,6 +69,16 @@ export default function Admin() {
       const res = await fetch("/api/stats");
       return res.json();
     },
+  });
+
+  const { data: movementAlertsCount } = useQuery({
+    queryKey: ["/api/admin/movement-alerts/count"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/movement-alerts/count");
+      if (!res.ok) return { count: 0 };
+      return res.json();
+    },
+    refetchInterval: 60000,
   });
 
   const uploadMutation = useMutation({
@@ -229,9 +240,14 @@ export default function Admin() {
             </TabsTrigger>
             <TabsTrigger 
               value="movements" 
-              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium relative"
             >
               <ArrowRightLeft className="mr-1 h-4 w-4" /> Coaches
+              {movementAlertsCount?.count > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] flex items-center justify-center px-1">
+                  {movementAlertsCount.count}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger 
               value="import" 
@@ -293,8 +309,16 @@ export default function Admin() {
           </TabsContent>
 
           <TabsContent value="movements" className="mt-6">
-            <Tabs defaultValue="detection" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 h-10 mb-4">
+            <Tabs defaultValue="alerts" className="w-full">
+              <TabsList className="grid w-full grid-cols-3 h-10 mb-4">
+                <TabsTrigger value="alerts" data-testid="tab-movement-alerts" className="relative">
+                  Movement Alerts
+                  {movementAlertsCount?.count > 0 && (
+                    <span className="ml-2 bg-red-500 text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] inline-flex items-center justify-center px-1">
+                      {movementAlertsCount.count}
+                    </span>
+                  )}
+                </TabsTrigger>
                 <TabsTrigger value="detection" data-testid="tab-movement-detection">
                   Auto Detection
                 </TabsTrigger>
@@ -302,6 +326,9 @@ export default function Admin() {
                   Manual Tracking
                 </TabsTrigger>
               </TabsList>
+              <TabsContent value="alerts">
+                <MovementAlertsAdmin />
+              </TabsContent>
               <TabsContent value="detection">
                 <CoachMovementsAdmin />
               </TabsContent>
