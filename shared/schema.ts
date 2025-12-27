@@ -1047,3 +1047,54 @@ export const insertPlayerProfileStatsSchema = createInsertSchema(playerProfileSt
 });
 export type InsertPlayerProfileStats = z.infer<typeof insertPlayerProfileStatsSchema>;
 export type PlayerProfileStats = typeof playerProfileStats.$inferSelect;
+
+// Movement Alerts - school change detection from Green Book syncs
+export const movementAlerts = pgTable("movement_alerts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  coachName: text("coach_name").notNull(),
+  databaseSchool: text("database_school"),
+  incomingSchool: text("incoming_school"),
+  source: text("source").default("green_book"), // green_book, manual_import, api_sync
+  twitterConfirmed: boolean("twitter_confirmed").default(false),
+  twitterConfidenceScore: real("twitter_confidence_score"),
+  twitterBioText: text("twitter_bio_text"),
+  twitterEvidenceUrl: text("twitter_evidence_url"),
+  status: text("status").default("pending"), // pending, confirmed, dismissed, researching
+  resolvedBy: varchar("resolved_by"),
+  resolvedAt: timestamp("resolved_at"),
+  detectedAt: timestamp("detected_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMovementAlertSchema = createInsertSchema(movementAlerts).omit({
+  id: true,
+  detectedAt: true,
+  resolvedAt: true,
+  createdAt: true,
+});
+export type InsertMovementAlert = z.infer<typeof insertMovementAlertSchema>;
+export type MovementAlert = typeof movementAlerts.$inferSelect;
+
+// Coach Movement History - track all school changes over time
+export const coachMovementHistory = pgTable("coach_movement_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  coachId: varchar("coach_id").notNull(),
+  previousSchool: text("previous_school"),
+  newSchool: text("new_school"),
+  previousPosition: text("previous_position"),
+  newPosition: text("new_position"),
+  moveDate: timestamp("move_date").defaultNow(),
+  source: text("source"), // green_book, twitter, news, admin_entry
+  sourceUrl: text("source_url"),
+  notes: text("notes"),
+  verifiedBy: varchar("verified_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCoachMovementHistorySchema = createInsertSchema(coachMovementHistory).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertCoachMovementHistory = z.infer<typeof insertCoachMovementHistorySchema>;
+export type CoachMovementHistory = typeof coachMovementHistory.$inferSelect;
