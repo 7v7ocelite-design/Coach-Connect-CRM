@@ -4219,6 +4219,94 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== COACH MOVEMENT DETECTION ENDPOINTS =====
+  
+  // Get pending coach updates (admin only)
+  app.get("/api/admin/pending-coach-updates", requireAdmin, async (req, res) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const updates = await storage.getPendingCoachUpdates(status);
+      res.json({ updates });
+    } catch (error) {
+      console.error("Error fetching pending coach updates:", error);
+      res.status(500).json({ error: "Failed to fetch pending updates" });
+    }
+  });
+
+  // Get single pending coach update (admin only)
+  app.get("/api/admin/pending-coach-updates/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const update = await storage.getPendingCoachUpdate(id);
+      if (!update) {
+        return res.status(404).json({ error: "Update not found" });
+      }
+      res.json({ update });
+    } catch (error) {
+      console.error("Error fetching pending coach update:", error);
+      res.status(500).json({ error: "Failed to fetch update" });
+    }
+  });
+
+  // Review pending coach update (admin only) - approve or dismiss
+  app.post("/api/admin/pending-coach-updates/:id/review", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      
+      if (!status || !['approved', 'dismissed'].includes(status)) {
+        return res.status(400).json({ error: "Status must be 'approved' or 'dismissed'" });
+      }
+
+      const adminId = (req.session as any)?.userId || 'admin';
+      const update = await storage.reviewPendingCoachUpdate(id, status, adminId);
+      
+      if (!update) {
+        return res.status(404).json({ error: "Update not found" });
+      }
+
+      res.json({ success: true, update });
+    } catch (error) {
+      console.error("Error reviewing pending coach update:", error);
+      res.status(500).json({ error: "Failed to review update" });
+    }
+  });
+
+  // Manual trigger for movement detection scan (admin only)
+  app.post("/api/admin/scan-coach-movements", requireAdmin, async (req, res) => {
+    try {
+      // Import and run the movement detection service
+      const { scanCoachMovements } = await import("./services/coachMovementDetection");
+      const results = await scanCoachMovements();
+      res.json({ success: true, results });
+    } catch (error) {
+      console.error("Error scanning coach movements:", error);
+      res.status(500).json({ error: "Failed to scan coach movements" });
+    }
+  });
+
+  // Update coach verification status (admin only)
+  app.post("/api/admin/coaches/:id/verify", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      
+      if (!status || !['verified', 'unverified', 'movement_detected'].includes(status)) {
+        return res.status(400).json({ error: "Invalid verification status" });
+      }
+
+      const coach = await storage.updateCoachVerificationStatus(id, status);
+      if (!coach) {
+        return res.status(404).json({ error: "Coach not found" });
+      }
+
+      res.json({ success: true, coach });
+    } catch (error) {
+      console.error("Error updating coach verification status:", error);
+      res.status(500).json({ error: "Failed to update verification status" });
+    }
+  });
+
   // ===== FILE UPLOAD ENDPOINT (admin only) =====
   
   app.post("/api/upload", requireAdmin, upload.single("file"), async (req, res) => {
