@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -19,6 +19,32 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
+
+function NotesEditor({ savedId, initialNotes, onSave }: { 
+  savedId: string; 
+  initialNotes: string | null; 
+  onSave: (id: string, notes: string) => void;
+}) {
+  const [localNotes, setLocalNotes] = useState(initialNotes || "");
+  
+  useEffect(() => {
+    setLocalNotes(initialNotes || "");
+  }, [initialNotes]);
+  
+  return (
+    <Textarea
+      className="text-sm h-16"
+      placeholder="Add notes about this coach..."
+      value={localNotes}
+      onChange={(e) => setLocalNotes(e.target.value)}
+      onBlur={() => {
+        if (localNotes !== (initialNotes || "")) {
+          onSave(savedId, localNotes);
+        }
+      }}
+    />
+  );
+}
 
 interface SavedCoach {
   id: string;
@@ -291,14 +317,10 @@ export default function MyBoard() {
                         </div>
 
                         <div className="mt-3">
-                          <Textarea
-                            className="text-sm h-16"
-                            placeholder="Add notes about this coach..."
-                            value={saved.notes || ""}
-                            onChange={(e) => {
-                              const newNotes = e.target.value;
-                              updateMutation.mutate({ id: saved.id, data: { notes: newNotes } });
-                            }}
+                          <NotesEditor
+                            savedId={saved.id}
+                            initialNotes={saved.notes}
+                            onSave={(id, notes) => updateMutation.mutate({ id, data: { notes } })}
                           />
                         </div>
                       </CardContent>

@@ -3526,8 +3526,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const { id } = req.params;
       const { priority, status, notes } = req.body;
       
-      const validPriorities = ["dream", "target", "safety"];
-      const validStatuses = ["researching", "contacted", "responded", "meeting"];
+      const validPriorities = ["dream", "target", "backup", "safety"];
+      const validStatuses = ["researching", "contacted", "responded", "interviewing", "meeting"];
       
       if (priority && !validPriorities.includes(priority)) {
         return res.status(400).json({ error: "Invalid priority value" });
