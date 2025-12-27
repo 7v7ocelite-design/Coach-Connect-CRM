@@ -1,0 +1,55 @@
+FEATURE: AI Portal Advisor - Suggested Questions + Smart Responses
+
+CURRENT: Users unsure what to ask AI chatbot
+EXPECTED:
+
+1. SUGGESTED QUESTIONS (Show as clickable chips)
+   
+   Before user types, display:
+   ┌─────────────────────────────────────────────────┐
+   │ 💬 Try asking:                                  │
+   │                                                 │
+   │ [What's my best school match?]                  │
+   │ [Give me today's portal news]                   │
+   │ [How can I improve my profile?]                 │
+   │ [What schools need my position?]                │
+   │ [Help me write an email to a coach]             │
+   │ [What are my chances at FBS vs FCS?]            │
+   └─────────────────────────────────────────────────┘
+
+2. CLICKING SUGGESTION
+   - Auto-fills chat input
+   - Or sends immediately
+   - AI responds with personalized answer
+
+3. AI RESPONSE TYPES
+
+   "What's my best match?"
+   → AI queries user profile (position, GPA, eligibility)
+   → Queries school_position_needs table
+   → Returns: "Based on your profile as a WR with 3.2 GPA, 
+      here are your top 3 matches: Memphis (94%), UCF (87%)..."
+
+   "Give me portal news"
+   → AI queries latest portal_entries or Twitter feed
+   → Returns: "Today's portal activity: 12 new entries including 
+      3 WRs. Texas just lost their starting receiver..."
+
+   "How can I improve my profile?"
+   → AI checks profile completeness
+   → Returns: "Your profile is 70% complete. To improve matches:
+      - Add your film link (missing)
+      - Add your 40-yard dash time
+      - Select preferred regions"
+
+4. PROFILE-AWARE RESPONSES
+   - AI always has access to user's profile data
+   - Personalizes every response
+   - Example: "As a DB with 2 years eligibility, you should..."
+
+5. EMPTY PROFILE HANDLING
+   - If user hasn't completed profile:
+   - AI says: "I'd love to help, but I need to know more about you.
+     [Complete Your Profile] to get personalized recommendations."
+
+Please implement suggested questions and profile-aware AI responses.

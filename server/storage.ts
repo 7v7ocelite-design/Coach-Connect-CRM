@@ -20,6 +20,7 @@ import {
   coachInteractions,
   starredCoaches,
   coachTasks,
+  pendingCoachUpdates,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -52,7 +53,9 @@ import {
   type CoachInteraction,
   type InsertCoachInteraction,
   type StarredCoach,
-  type InsertStarredCoach
+  type InsertStarredCoach,
+  type PendingCoachUpdate,
+  type InsertPendingCoachUpdate
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -178,6 +181,14 @@ export interface IStorage {
   createCoachTask(task: { coachId: string; userId: string; taskText: string; reminderDate: Date }): Promise<any>;
   updateCoachTask(taskId: string, userId: string, updates: { completed?: boolean; taskText?: string; reminderDate?: Date }): Promise<any>;
   deleteCoachTask(taskId: string, userId: string): Promise<boolean>;
+  
+  // Pending Coach Updates (Movement Detection)
+  getPendingCoachUpdates(status?: string): Promise<any[]>;
+  getPendingCoachUpdate(id: string): Promise<any>;
+  createPendingCoachUpdate(update: { coachId: string; detectedSchool?: string; detectedPosition?: string; previousSchool?: string; previousPosition?: string; source: string; sourceUrl?: string; sourceText?: string; confidenceScore?: number }): Promise<any>;
+  reviewPendingCoachUpdate(id: string, status: 'approved' | 'dismissed', reviewedBy: string): Promise<any>;
+  getCoachesWithTwitter(): Promise<any[]>;
+  updateCoachVerificationStatus(coachId: string, status: 'verified' | 'unverified' | 'movement_detected'): Promise<any>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -1570,6 +1581,139 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     return result.length > 0;
+  }
+
+  // Pending Coach Updates (Movement Detection)
+  async getPendingCoachUpdates(status?: string): Promise<any[]> {
+    const conditions: any[] = [];
+    if (status) {
+      conditions.push(eq(pendingCoachUpdates.status, status));
+    }
+    
+    const updates = await this.db.select()
+      .from(pendingCoachUpdates)
+      .leftJoin(coaches, eq(pendingCoachUpdates.coachId, coaches.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(pendingCoachUpdates.detectedAt));
+    
+    return updates.map(row => ({
+      ...row.pending_coach_updates,
+      coach: row.coaches
+    }));
+  }
+
+  async getPendingCoachUpdate(id: string): Promise<any> {
+    const result = await this.db.select()
+      .from(pendingCoachUpdates)
+      .leftJoin(coaches, eq(pendingCoachUpdates.coachId, coaches.id))
+      .where(eq(pendingCoachUpdates.id, id))
+      .limit(1);
+    
+    if (result.length === 0) return undefined;
+    return {
+      ...result[0].pending_coach_updates,
+      coach: result[0].coaches
+    };
+  }
+
+  async createPendingCoachUpdate(update: { 
+    coachId: string; 
+    detectedSchool?: string; 
+    detectedPosition?: string; 
+    previousSchool?: string; 
+    previousPosition?: string; 
+    source: string; 
+    sourceUrl?: string; 
+    sourceText?: string; 
+    confidenceScore?: number 
+  }): Promise<any> {
+    const result = await this.db.insert(pendingCoachUpdates).values({
+      coachId: update.coachId,
+      detectedSchool: update.detectedSchool,
+      detectedPosition: update.detectedPosition,
+      previousSchool: update.previousSchool,
+      previousPosition: update.previousPosition,
+      source: update.source,
+      sourceUrl: update.sourceUrl,
+      sourceText: update.sourceText,
+      confidenceScore: update.confidenceScore || 0.5,
+    }).returning();
+    
+    // Mark coach as movement_detected
+    await this.updateCoachVerificationStatus(update.coachId, 'movement_detected');
+    
+    return result[0];
+  }
+
+  async reviewPendingCoachUpdate(id: string, status: 'approved' | 'dismissed', reviewedBy: string): Promise<any> {
+    const update = await this.getPendingCoachUpdate(id);
+    if (!update) return undefined;
+
+    const result = await this.db.update(pendingCoachUpdates)
+      .set({
+        status,
+        reviewedBy,
+        reviewedAt: new Date(),
+      })
+      .where(eq(pendingCoachUpdates.id, id))
+      .returning();
+
+    if (status === 'approved' && result[0]) {
+      // Update the coach's school and position
+      const coachUpdate: any = {};
+      if (update.detectedSchool) coachUpdate.schoolName = update.detectedSchool;
+      if (update.detectedPosition) coachUpdate.positionTitle = update.detectedPosition;
+      coachUpdate.updatedAt = new Date();
+      
+      await this.db.update(coaches)
+        .set(coachUpdate)
+        .where(eq(coaches.id, update.coachId));
+      
+      // Mark coach as verified
+      await this.updateCoachVerificationStatus(update.coachId, 'verified');
+    } else if (status === 'dismissed') {
+      // Check if there are other pending updates for this coach
+      const otherPending = await this.db.select()
+        .from(pendingCoachUpdates)
+        .where(and(
+          eq(pendingCoachUpdates.coachId, update.coachId),
+          eq(pendingCoachUpdates.status, 'pending')
+        ));
+      
+      // If no other pending updates, mark as unverified
+      if (otherPending.length === 0) {
+        await this.updateCoachVerificationStatus(update.coachId, 'unverified');
+      }
+    }
+
+    return result[0];
+  }
+
+  async getCoachesWithTwitter(): Promise<any[]> {
+    return this.db.select()
+      .from(coaches)
+      .where(or(
+        sql`${coaches.twitter} IS NOT NULL AND ${coaches.twitter} != ''`,
+        sql`${coaches.socialMedia} IS NOT NULL AND ${coaches.socialMedia} != ''`
+      ));
+  }
+
+  async updateCoachVerificationStatus(coachId: string, status: 'verified' | 'unverified' | 'movement_detected'): Promise<any> {
+    const updateData: any = {
+      verificationStatus: status,
+      updatedAt: new Date(),
+    };
+    
+    if (status === 'verified') {
+      updateData.lastVerifiedAt = new Date();
+    }
+    
+    const result = await this.db.update(coaches)
+      .set(updateData)
+      .where(eq(coaches.id, coachId))
+      .returning();
+    
+    return result[0];
   }
 }
 
