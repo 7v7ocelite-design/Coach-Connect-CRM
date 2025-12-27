@@ -1,0 +1,129 @@
+CRITICAL: Protect Existing Data During Coach Sync/Import
+
+PROBLEM: 
+When syncing from Green Book or importing coaches, existing data 
+(especially phone numbers I manually added) gets overwritten with 
+NULL or blank values. This destroys valuable contact info.
+
+SOLUTION: Smart Merge Logic + Admin Approval
+
+=== RULE 1: NEVER OVERWRITE WITH EMPTY ===
+If existing field has data AND incoming field is NULL/empty:
+→ KEEP existing data
+→ Do NOT replace with blank
+
+Example:
+- Database: phone = "555-123-4567"
+- Green Book: phone = NULL
+- Result: phone = "555-123-4567" (KEEP)
+
+=== RULE 2: CONFLICT DETECTION ===
+If existing field has data AND incoming field has DIFFERENT data:
+→ Flag for admin review
+→ Do NOT auto-overwrite
+
+Example:
+- Database: phone = "555-123-4567"
+- Green Book: phone = "555-999-8888"
+- Result: Create pending_update for admin approval
+
+=== RULE 3: SAFE TO UPDATE ===
+If existing field is NULL/empty AND incoming has data:
+→ Auto-update (this adds new info, doesn't remove)
+
+Example:
+- Database: phone = NULL
+- Green Book: phone = "555-123-4567"
+- Result: phone = "555-123-4567" (ADD)
+
+=== ADMIN APPROVAL UI ===
+
+In Admin Panel, add "Pending Updates" section:
+
+┌─────────────────────────────────────────────────────────────┐
+│ ⚠️ PENDING DATA CHANGES (5 coaches need review)            │
+├─────────────────────────────────────────────────────────────┤
+│ Coach: John Smith - Montana State                           │
+│                                                             │
+│ FIELD      CURRENT (yours)     INCOMING (Green Book)       │
+│ ─────────────────────────────────────────────────────────── │
+│ Phone      555-123-4567        555-999-8888                │
+│            [Keep Mine]         [Use New]                    │
+│                                                             │
+│ Email      john@montana.edu    jsmith@athletics.montana.edu│
+│            [Keep Mine]         [Use New]                    │
+│                                                             │
+│ Twitter    @CoachJohn          (empty)                      │
+│            [Keep Mine]         ← Auto-keeping (incoming empty)│
+│                                                             │
+│ [Apply Selected Changes]  [Keep All Current]  [Skip Coach]  │
+└─────────────────────────────────────────────────────────────┘
+
+=== DATABASE TABLE ===
+
+CREATE TABLE pending_coach_updates (
+  id SERIAL PRIMARY KEY,
+  coach_id INTEGER REFERENCES coaches(id),
+  field_name VARCHAR(50),      -- 'phone', 'email', 'twitter', etc.
+  current_value TEXT,          -- What's in database now
+  incoming_value TEXT,         -- What sync wants to change to
+  source VARCHAR(50),          -- 'green_book', 'manual', 'twitter_api'
+  status VARCHAR(20) DEFAULT 'pending',  -- 'pending', 'approved', 'rejected'
+  created_at TIMESTAMP DEFAULT NOW(),
+  resolved_at TIMESTAMP,
+  resolved_by VARCHAR(100)     -- Admin who approved/rejected
+);
+
+=== SYNC LOGIC PSEUDOCODE ===
+
+for each coach in incoming_data:
+  existing = get_coach_from_database(coach.name, coach.school)
+  
+  if existing is NULL:
+    # New coach - insert all data
+    insert_coach(coach)
+  else:
+    # Existing coach - smart merge
+    for each field in [phone, email, twitter, position, etc.]:
+      
+      if existing[field] is NOT EMPTY and incoming[field] is EMPTY:
+        # PROTECT: Keep existing, don't overwrite with blank
+        continue
+        
+      elif existing[field] is EMPTY and incoming[field] is NOT EMPTY:
+        # SAFE: Add new data
+        update_field(existing.id, field, incoming[field])
+        
+      elif existing[field] != incoming[field] and both NOT EMPTY:
+        # CONFLICT: Queue for admin review
+        create_pending_update(existing.id, field, existing[field], incoming[field])
+        
+      else:
+        # Same value - no action needed
+        continue
+
+=== ADMIN NOTIFICATIONS ===
+
+After sync completes, show:
+- "Sync complete: 47 coaches updated"
+- "⚠️ 5 coaches have conflicts needing your review"
+- Link to Pending Updates page
+
+=== BULK ACTIONS ===
+
+For efficiency, add bulk options:
+- [Keep All My Data] - Reject all incoming changes
+- [Accept All New] - Accept all incoming changes
+- [Review One by One] - Go through each
+
+=== FIELD PRIORITY SETTING (Optional) ===
+
+Let admin mark certain fields as "protected":
+- Phone: PROTECTED (never overwrite)
+- Email: PROTECTED
+- Twitter: AUTO-UPDATE (trust incoming)
+- Position: AUTO-UPDATE
+
+This way, phone numbers you manually entered are ALWAYS safe.
+
+Please implement this smart merge system with admin approval UI.

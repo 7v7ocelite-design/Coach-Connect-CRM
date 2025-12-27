@@ -35,6 +35,7 @@ import KnowledgeBaseAdmin from "@/components/admin/KnowledgeBaseAdmin";
 import GMDiscoveryDashboard from "@/components/GMDiscoveryDashboard";
 import PositionNeedsAdmin from "@/components/admin/PositionNeedsAdmin";
 import CoachTasksAdmin from "@/components/admin/CoachTasksAdmin";
+import { CoachMovementsAdmin } from "@/components/admin/CoachMovementsAdmin";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -274,7 +275,22 @@ export default function Admin() {
           </TabsContent>
 
           <TabsContent value="movements" className="mt-6">
-            <CoachMovementManager />
+            <Tabs defaultValue="detection" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 h-10 mb-4">
+                <TabsTrigger value="detection" data-testid="tab-movement-detection">
+                  Auto Detection
+                </TabsTrigger>
+                <TabsTrigger value="manual" data-testid="tab-movement-manual">
+                  Manual Tracking
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="detection">
+                <CoachMovementsAdmin />
+              </TabsContent>
+              <TabsContent value="manual">
+                <CoachMovementManager />
+              </TabsContent>
+            </Tabs>
           </TabsContent>
 
           <TabsContent value="import" className="mt-6">
