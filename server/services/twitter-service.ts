@@ -473,3 +473,78 @@ export async function updateAccountStats(username: string, newTweets: number) {
       .where(eq(twitterMonitoredAccounts.id, account.id));
   }
 }
+
+// Cross-reference Twitter bio for movement detection confirmation
+export async function checkTwitterBioForSchool(username: string, targetSchool: string): Promise<{
+  confirmed: boolean;
+  confidenceScore: number;
+  bioText: string | null;
+  evidenceUrl: string | null;
+}> {
+  if (!TWITTER_BEARER_TOKEN) {
+    console.error('[Twitter] TWITTER_BEARER_TOKEN not set');
+    return { confirmed: false, confidenceScore: 0, bioText: null, evidenceUrl: null };
+  }
+
+  try {
+    const cleanUsername = username.replace('@', '').trim();
+    
+    const response = await fetch(
+      `${TWITTER_API_BASE}/users/by/username/${cleanUsername}?user.fields=description,location`,
+      {
+        headers: {
+          'Authorization': `Bearer ${TWITTER_BEARER_TOKEN}`,
+        },
+      }
+    );
+    
+    if (!response.ok) {
+      console.error(`[Twitter] Failed to get user profile for ${cleanUsername}: ${response.status}`);
+      return { confirmed: false, confidenceScore: 0, bioText: null, evidenceUrl: null };
+    }
+    
+    const data = await response.json();
+    const user = data.data;
+    
+    if (!user) {
+      return { confirmed: false, confidenceScore: 0, bioText: null, evidenceUrl: null };
+    }
+
+    const bioText = user.description || '';
+    const location = user.location || '';
+    const combinedText = `${bioText} ${location}`.toLowerCase();
+    const targetSchoolLower = targetSchool.toLowerCase();
+    
+    // Check for school name in bio/location
+    let confidenceScore = 0;
+    let confirmed = false;
+    
+    // Direct match of school name
+    if (combinedText.includes(targetSchoolLower)) {
+      confidenceScore = 0.95;
+      confirmed = true;
+    } else {
+      // Check for partial matches (e.g., "Texas Tech" matches "Texas Tech Red Raiders")
+      const schoolWords = targetSchoolLower.split(' ').filter(w => w.length > 2);
+      const matchingWords = schoolWords.filter(word => combinedText.includes(word));
+      
+      if (matchingWords.length >= 2) {
+        confidenceScore = 0.75;
+        confirmed = true;
+      } else if (matchingWords.length === 1 && schoolWords.length === 1) {
+        confidenceScore = 0.60;
+        confirmed = true;
+      }
+    }
+
+    return {
+      confirmed,
+      confidenceScore,
+      bioText: user.description || null,
+      evidenceUrl: `https://twitter.com/${cleanUsername}`,
+    };
+  } catch (error) {
+    console.error(`[Twitter] Error checking bio for ${username}:`, error);
+    return { confirmed: false, confidenceScore: 0, bioText: null, evidenceUrl: null };
+  }
+}

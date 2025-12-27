@@ -4461,6 +4461,51 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // Twitter Cross-Reference for Movement Alert
+  app.post("/api/admin/movement-alerts/:id/twitter-check", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const alert = await storage.getMovementAlert(id);
+      
+      if (!alert) {
+        return res.status(404).json({ error: "Alert not found" });
+      }
+
+      // Get coach's Twitter handle
+      const coach = await storage.getCoach(alert.coachId);
+      if (!coach?.twitter) {
+        return res.status(400).json({ error: "Coach has no Twitter handle" });
+      }
+
+      // Import and use the Twitter cross-reference function
+      const { checkTwitterBioForSchool } = await import("./services/twitter-service");
+      
+      const targetSchool = alert.incomingSchool || '';
+      const result = await checkTwitterBioForSchool(coach.twitter, targetSchool);
+
+      // Update the alert with Twitter confirmation data
+      if (result.confirmed || result.bioText) {
+        await storage.updateMovementAlert(id, {
+          twitterConfirmed: result.confirmed,
+          twitterConfidenceScore: result.confidenceScore,
+          twitterBioText: result.bioText,
+          twitterEvidenceUrl: result.evidenceUrl,
+        });
+      }
+
+      res.json({
+        success: true,
+        twitterConfirmed: result.confirmed,
+        confidenceScore: result.confidenceScore,
+        bioText: result.bioText,
+        evidenceUrl: result.evidenceUrl,
+      });
+    } catch (error) {
+      console.error("Error checking Twitter for movement alert:", error);
+      res.status(500).json({ error: "Failed to check Twitter" });
+    }
+  });
+
   // ===== ADMIN BOARD =====
 
   app.get("/api/admin/board", requireAdmin, async (req, res) => {
