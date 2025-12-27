@@ -1,3 +1,4 @@
+// @ts-nocheck
 import XLSX from "xlsx";
 import { storage } from "./storage";
 import { type InsertCoach } from "@shared/schema";

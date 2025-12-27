@@ -136,7 +136,7 @@ export default function MyBoard() {
       return 0;
     });
 
-  const divisions = [...new Set(savedCoaches.map(sc => sc.coach?.division).filter(Boolean))];
+  const divisions = Array.from(new Set(savedCoaches.map(sc => sc.coach?.division).filter(Boolean)));
 
   if (isLoading) {
     return (

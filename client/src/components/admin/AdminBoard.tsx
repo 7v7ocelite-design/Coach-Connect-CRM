@@ -314,7 +314,7 @@ export function AdminBoard() {
                             variant="outline"
                             onClick={(e) => {
                               e.stopPropagation();
-                              window.open(`https://twitter.com/${item.coach.twitter.replace('@', '')}`, '_blank');
+                              window.open(`https://twitter.com/${item.coach.twitter?.replace('@', '')}`, '_blank');
                             }}
                           >
                             <Twitter className="h-4 w-4" />

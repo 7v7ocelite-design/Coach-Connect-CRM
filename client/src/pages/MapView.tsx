@@ -282,9 +282,9 @@ export default function MapView() {
                           className="p-3 hover:bg-gray-50 transition-colors"
                           data-testid={`coach-preview-${coach.id}`}
                         >
-                          <p className="font-medium text-sm">{coach.name}</p>
-                          <p className="text-xs text-muted-foreground">{coach.school}</p>
-                          <p className="text-xs text-muted-foreground">{coach.position}</p>
+                          <p className="font-medium text-sm">{`${coach.firstName} ${coach.lastName}`}</p>
+                          <p className="text-xs text-muted-foreground">{coach.schoolName}</p>
+                          <p className="text-xs text-muted-foreground">{coach.positionTitle}</p>
                         </div>
                       ))}
                       {coaches.length > 10 && (
