@@ -27,6 +27,8 @@ import {
   adminContactLogs,
   movementAlerts,
   coachMovementHistory,
+  portalEntries,
+  automationLogs,
   type Coach,
   type InsertCoach,
   type CoachingChange,
@@ -73,7 +75,11 @@ import {
   type MovementAlert,
   type InsertMovementAlert,
   type CoachMovementHistory,
-  type InsertCoachMovementHistory
+  type InsertCoachMovementHistory,
+  type PortalEntry,
+  type InsertPortalEntry,
+  type AutomationLog,
+  type InsertAutomationLog
 } from "@shared/schema";
 
 const { Pool } = pg;
@@ -219,6 +225,14 @@ export interface IStorage {
   // Coach Movement History
   getCoachMovementHistory(coachId: string): Promise<CoachMovementHistory[]>;
   createCoachMovementHistory(entry: InsertCoachMovementHistory): Promise<CoachMovementHistory>;
+  
+  // Automation API (n8n/Apify integration)
+  createPortalEntry(entry: InsertPortalEntry): Promise<PortalEntry>;
+  getPortalEntries(filters?: { status?: string; position?: string }): Promise<PortalEntry[]>;
+  getPortalEntryByPlayerAndSchool(playerName: string, fromSchool: string): Promise<PortalEntry | undefined>;
+  createAutomationLog(log: InsertAutomationLog): Promise<AutomationLog>;
+  getAutomationLogs(limit?: number): Promise<AutomationLog[]>;
+  createPendingCoachUpdateFromAutomation(data: { coachName: string; field: string; oldValue?: string; newValue: string; source: string }): Promise<any>;
   
   // Health check
   healthCheck(): Promise<boolean>;
@@ -2054,6 +2068,91 @@ export class DatabaseStorage implements IStorage {
       .values(entry)
       .returning();
     return result[0];
+  }
+
+  // Automation API methods (n8n/Apify integration)
+  async createPortalEntry(entry: InsertPortalEntry): Promise<PortalEntry> {
+    const result = await this.db
+      .insert(portalEntries)
+      .values(entry)
+      .returning();
+    return result[0];
+  }
+
+  async getPortalEntries(filters?: { status?: string; position?: string }): Promise<PortalEntry[]> {
+    const conditions: any[] = [];
+    
+    if (filters?.status) {
+      conditions.push(eq(portalEntries.status, filters.status));
+    }
+    if (filters?.position) {
+      conditions.push(ilike(portalEntries.position, `%${filters.position}%`));
+    }
+    
+    const query = conditions.length > 0
+      ? this.db.select().from(portalEntries).where(and(...conditions)).orderBy(desc(portalEntries.createdAt))
+      : this.db.select().from(portalEntries).orderBy(desc(portalEntries.createdAt));
+    
+    return await query;
+  }
+
+  async getPortalEntryByPlayerAndSchool(playerName: string, fromSchool: string): Promise<PortalEntry | undefined> {
+    const result = await this.db
+      .select()
+      .from(portalEntries)
+      .where(and(
+        ilike(portalEntries.playerName, playerName),
+        ilike(portalEntries.fromSchool, fromSchool)
+      ));
+    return result[0];
+  }
+
+  async createAutomationLog(log: InsertAutomationLog): Promise<AutomationLog> {
+    const result = await this.db
+      .insert(automationLogs)
+      .values(log)
+      .returning();
+    return result[0];
+  }
+
+  async getAutomationLogs(limit: number = 100): Promise<AutomationLog[]> {
+    return await this.db
+      .select()
+      .from(automationLogs)
+      .orderBy(desc(automationLogs.createdAt))
+      .limit(limit);
+  }
+
+  async createPendingCoachUpdateFromAutomation(data: { coachName: string; field: string; oldValue?: string; newValue: string; source: string }): Promise<any> {
+    // Find the coach by name
+    const coachResults = await this.db
+      .select()
+      .from(coaches)
+      .where(or(
+        ilike(sql`${coaches.firstName} || ' ' || ${coaches.lastName}`, `%${data.coachName}%`),
+        ilike(coaches.lastName, `%${data.coachName}%`)
+      ));
+    
+    if (coachResults.length === 0) {
+      return { success: false, error: 'Coach not found' };
+    }
+    
+    const coach = coachResults[0];
+    
+    // Create pending field update for admin review
+    const result = await this.db
+      .insert(pendingFieldUpdates)
+      .values({
+        coachId: coach.id,
+        fieldName: data.field,
+        currentValue: data.oldValue,
+        suggestedValue: data.newValue,
+        source: data.source,
+        status: 'pending',
+      })
+      .returning();
+    
+    return { success: true, pending_review: true, updateId: result[0]?.id };
   }
 }
 
