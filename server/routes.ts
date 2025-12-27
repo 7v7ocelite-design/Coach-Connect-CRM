@@ -7015,5 +7015,218 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     }
   });
 
+  // ===== AUTOMATION API ENDPOINTS (n8n/Apify Integration) =====
+  // These endpoints are secured with x-automation-key header authentication
+  
+  // Middleware to verify automation API key
+  const requireAutomationKey = (req: Request, res: Response, next: NextFunction) => {
+    const apiKey = req.headers['x-automation-key'] as string;
+    const expectedKey = process.env.AUTOMATION_SECRET_KEY;
+    
+    if (!expectedKey) {
+      console.error('AUTOMATION_SECRET_KEY is not configured');
+      return res.status(500).json({ error: 'Automation API is not configured' });
+    }
+    
+    if (!apiKey || apiKey !== expectedKey) {
+      return res.status(401).json({ error: 'Invalid or missing automation API key' });
+    }
+    
+    next();
+  };
+
+  // Rate limiting for automation endpoints
+  const automationLimiter = rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 100, // 100 requests per minute
+    message: { error: 'Too many automation requests. Please slow down.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  // Health check for automation API
+  app.get('/api/automation/health', requireAutomationKey, (req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  // Create portal entry from automation
+  app.post('/api/automation/portal-entry', requireAutomationKey, automationLimiter, async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const { playerName, fromSchool, position, status, year, sourceUrl, source } = req.body;
+      
+      if (!playerName || !fromSchool) {
+        return res.status(400).json({ error: 'playerName and fromSchool are required' });
+      }
+      
+      // Check for duplicate
+      const existing = await storage.getPortalEntryByPlayerAndSchool(playerName, fromSchool);
+      if (existing) {
+        await storage.createAutomationLog({
+          endpoint: '/api/automation/portal-entry',
+          payload: req.body,
+          success: true,
+          errorMessage: null,
+          source: source || 'unknown',
+          executionTimeMs: Date.now() - startTime,
+        });
+        return res.json({ success: true, action: 'exists', entry: existing });
+      }
+      
+      // Create new entry
+      const entry = await storage.createPortalEntry({
+        playerName,
+        fromSchool,
+        position: position || null,
+        status: status || 'in_portal',
+        year: year || null,
+        sourceUrl: sourceUrl || null,
+      });
+      
+      await storage.createAutomationLog({
+        endpoint: '/api/automation/portal-entry',
+        payload: req.body,
+        success: true,
+        errorMessage: null,
+        source: source || 'unknown',
+        executionTimeMs: Date.now() - startTime,
+      });
+      
+      res.json({ success: true, action: 'created', entry });
+    } catch (error: any) {
+      await storage.createAutomationLog({
+        endpoint: '/api/automation/portal-entry',
+        payload: req.body,
+        success: false,
+        errorMessage: error.message,
+        source: req.body?.source || 'unknown',
+        executionTimeMs: Date.now() - startTime,
+      });
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Batch create portal entries from automation
+  app.post('/api/automation/portal-entries/batch', requireAutomationKey, automationLimiter, async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const { entries, source } = req.body;
+      
+      if (!Array.isArray(entries)) {
+        return res.status(400).json({ error: 'entries must be an array' });
+      }
+      
+      const results = { created: 0, existing: 0, errors: 0 };
+      
+      for (const entry of entries) {
+        try {
+          const existing = await storage.getPortalEntryByPlayerAndSchool(entry.playerName, entry.fromSchool);
+          if (existing) {
+            results.existing++;
+          } else {
+            await storage.createPortalEntry({
+              playerName: entry.playerName,
+              fromSchool: entry.fromSchool,
+              position: entry.position || null,
+              status: entry.status || 'in_portal',
+              year: entry.year || null,
+              sourceUrl: entry.sourceUrl || null,
+            });
+            results.created++;
+          }
+        } catch (e) {
+          results.errors++;
+        }
+      }
+      
+      await storage.createAutomationLog({
+        endpoint: '/api/automation/portal-entries/batch',
+        payload: { count: entries.length, source },
+        success: true,
+        errorMessage: null,
+        source: source || 'unknown',
+        executionTimeMs: Date.now() - startTime,
+      });
+      
+      res.json({ success: true, results });
+    } catch (error: any) {
+      await storage.createAutomationLog({
+        endpoint: '/api/automation/portal-entries/batch',
+        payload: req.body,
+        success: false,
+        errorMessage: error.message,
+        source: req.body?.source || 'unknown',
+        executionTimeMs: Date.now() - startTime,
+      });
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Submit coach update for admin review
+  app.post('/api/automation/coach-update', requireAutomationKey, automationLimiter, async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const { coachName, field, oldValue, newValue, source } = req.body;
+      
+      if (!coachName || !field || !newValue) {
+        return res.status(400).json({ error: 'coachName, field, and newValue are required' });
+      }
+      
+      const result = await storage.createPendingCoachUpdateFromAutomation({
+        coachName,
+        field,
+        oldValue,
+        newValue,
+        source: source || 'automation',
+      });
+      
+      await storage.createAutomationLog({
+        endpoint: '/api/automation/coach-update',
+        payload: req.body,
+        success: result.success,
+        errorMessage: result.success ? null : result.error,
+        source: source || 'unknown',
+        executionTimeMs: Date.now() - startTime,
+      });
+      
+      res.json(result);
+    } catch (error: any) {
+      await storage.createAutomationLog({
+        endpoint: '/api/automation/coach-update',
+        payload: req.body,
+        success: false,
+        errorMessage: error.message,
+        source: req.body?.source || 'unknown',
+        executionTimeMs: Date.now() - startTime,
+      });
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get portal entries (for external tools)
+  app.get('/api/automation/portal-entries', requireAutomationKey, async (req, res) => {
+    try {
+      const { status, position } = req.query;
+      const entries = await storage.getPortalEntries({
+        status: status as string | undefined,
+        position: position as string | undefined,
+      });
+      res.json({ success: true, entries });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get automation logs (for debugging)
+  app.get('/api/automation/logs', requireAutomationKey, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const logs = await storage.getAutomationLogs(limit);
+      res.json({ success: true, logs });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }
