@@ -1098,3 +1098,25 @@ export const insertCoachMovementHistorySchema = createInsertSchema(coachMovement
 });
 export type InsertCoachMovementHistory = z.infer<typeof insertCoachMovementHistorySchema>;
 export type CoachMovementHistory = typeof coachMovementHistory.$inferSelect;
+
+// Automation Logs - Track all n8n/Apify API calls
+export const automationLogs = pgTable("automation_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  endpoint: text("endpoint").notNull(),
+  method: text("method").default("POST"),
+  payload: jsonb("payload"),
+  success: boolean("success").default(true),
+  errorMessage: text("error_message"),
+  responseData: jsonb("response_data"),
+  source: text("source").default("n8n"), // n8n, apify, manual
+  ipAddress: text("ip_address"),
+  executionTimeMs: integer("execution_time_ms"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAutomationLogSchema = createInsertSchema(automationLogs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAutomationLog = z.infer<typeof insertAutomationLogSchema>;
+export type AutomationLog = typeof automationLogs.$inferSelect;
