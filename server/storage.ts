@@ -2146,7 +2146,7 @@ export class DatabaseStorage implements IStorage {
         coachId: coach.id,
         fieldName: data.field,
         currentValue: data.oldValue,
-        suggestedValue: data.newValue,
+        incomingValue: data.newValue,
         source: data.source,
         status: 'pending',
       })

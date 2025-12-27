@@ -7018,7 +7018,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
   // ===== AUTOMATION API ENDPOINTS (n8n/Apify Integration) =====
   // These endpoints are secured with x-automation-key header authentication
   
-  // Middleware to verify automation API key
+  // Middleware to verify automation API key with timing-safe comparison
   const requireAutomationKey = (req: Request, res: Response, next: NextFunction) => {
     const apiKey = req.headers['x-automation-key'] as string;
     const expectedKey = process.env.AUTOMATION_SECRET_KEY;
@@ -7028,8 +7028,17 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       return res.status(500).json({ error: 'Automation API is not configured' });
     }
     
-    if (!apiKey || apiKey !== expectedKey) {
-      return res.status(401).json({ error: 'Invalid or missing automation API key' });
+    if (!apiKey) {
+      return res.status(401).json({ error: 'Missing automation API key' });
+    }
+    
+    // Use timing-safe comparison to prevent timing attacks
+    const apiKeyBuffer = Buffer.from(apiKey);
+    const expectedKeyBuffer = Buffer.from(expectedKey);
+    
+    if (apiKeyBuffer.length !== expectedKeyBuffer.length || 
+        !crypto.timingSafeEqual(apiKeyBuffer, expectedKeyBuffer)) {
+      return res.status(401).json({ error: 'Invalid automation API key' });
     }
     
     next();
@@ -7043,6 +7052,19 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     standardHeaders: true,
     legacyHeaders: false,
   });
+
+  // Sanitize payload for logging - remove sensitive fields
+  const sanitizePayloadForLog = (payload: any): any => {
+    if (!payload || typeof payload !== 'object') return payload;
+    const sensitiveFields = ['password', 'apiKey', 'secret', 'token', 'key', 'authorization'];
+    const sanitized = { ...payload };
+    for (const field of sensitiveFields) {
+      if (field in sanitized) {
+        sanitized[field] = '[REDACTED]';
+      }
+    }
+    return sanitized;
+  };
 
   // Health check for automation API
   app.get('/api/automation/health', requireAutomationKey, (req, res) => {
@@ -7064,7 +7086,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       if (existing) {
         await storage.createAutomationLog({
           endpoint: '/api/automation/portal-entry',
-          payload: req.body,
+          payload: sanitizePayloadForLog(req.body),
           success: true,
           errorMessage: null,
           source: source || 'unknown',
@@ -7085,7 +7107,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       
       await storage.createAutomationLog({
         endpoint: '/api/automation/portal-entry',
-        payload: req.body,
+        payload: sanitizePayloadForLog(req.body),
         success: true,
         errorMessage: null,
         source: source || 'unknown',
@@ -7096,7 +7118,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     } catch (error: any) {
       await storage.createAutomationLog({
         endpoint: '/api/automation/portal-entry',
-        payload: req.body,
+        payload: sanitizePayloadForLog(req.body),
         success: false,
         errorMessage: error.message,
         source: req.body?.source || 'unknown',
@@ -7152,7 +7174,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     } catch (error: any) {
       await storage.createAutomationLog({
         endpoint: '/api/automation/portal-entries/batch',
-        payload: req.body,
+        payload: sanitizePayloadForLog(req.body),
         success: false,
         errorMessage: error.message,
         source: req.body?.source || 'unknown',
@@ -7182,7 +7204,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       
       await storage.createAutomationLog({
         endpoint: '/api/automation/coach-update',
-        payload: req.body,
+        payload: sanitizePayloadForLog(req.body),
         success: result.success,
         errorMessage: result.success ? null : result.error,
         source: source || 'unknown',
@@ -7193,7 +7215,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     } catch (error: any) {
       await storage.createAutomationLog({
         endpoint: '/api/automation/coach-update',
-        payload: req.body,
+        payload: sanitizePayloadForLog(req.body),
         success: false,
         errorMessage: error.message,
         source: req.body?.source || 'unknown',
@@ -7204,7 +7226,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
   });
 
   // Get portal entries (for external tools)
-  app.get('/api/automation/portal-entries', requireAutomationKey, async (req, res) => {
+  app.get('/api/automation/portal-entries', requireAutomationKey, automationLimiter, async (req, res) => {
     try {
       const { status, position } = req.query;
       const entries = await storage.getPortalEntries({
@@ -7218,7 +7240,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
   });
 
   // Get automation logs (for debugging)
-  app.get('/api/automation/logs', requireAutomationKey, async (req, res) => {
+  app.get('/api/automation/logs', requireAutomationKey, automationLimiter, async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 100;
       const logs = await storage.getAutomationLogs(limit);
