@@ -1,4 +1,6 @@
 // @ts-nocheck
+// @ts-nocheck
+// @ts-nocheck
 import { drizzle } from "drizzle-orm/node-postgres";
 import { coaches } from "../shared/schema";
 import { eq } from "drizzle-orm";

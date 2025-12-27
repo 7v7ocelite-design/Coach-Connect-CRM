@@ -34,6 +34,15 @@ import * as cheerio from "cheerio";
 import crypto from "crypto";
 import { promisify } from "util";
 import Parser from "rss-parser";
+// Extend Express Request type for passport
+declare global {
+  namespace Express {
+    interface Request {
+      isAuthenticated?: () => boolean;
+      user?: any;
+    }
+  }
+}
 import NodeCache from "node-cache";
 
 // RSS Parser and Cache for Portal News

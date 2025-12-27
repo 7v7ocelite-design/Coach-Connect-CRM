@@ -1,4 +1,6 @@
 // @ts-nocheck
+// @ts-nocheck
+// @ts-nocheck
 import { storage } from "./storage";
 import { type InsertCoach } from "@shared/schema";
 

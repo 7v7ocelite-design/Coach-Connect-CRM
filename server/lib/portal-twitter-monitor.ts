@@ -1,4 +1,6 @@
 // @ts-nocheck
+// @ts-nocheck
+// @ts-nocheck
 import Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db';
 import { schoolPositionNeeds, portalEntries, schools } from '../../shared/schema';
