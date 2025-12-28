@@ -1,0 +1,121 @@
+Bug Fix Request: Heart Icon Save Functionality Not Working
+Current State (Broken)
+
+Coach Database displays 1,690 coaches with heart icons on each card
+Clicking the heart icon does nothing / doesn't persist
+"My Recruiting Board" and "My Saved Coaches" both remain empty
+The "SAVED 0" counter in the header never increments
+
+Expected Behavior
+When I click the heart icon on any coach card (e.g., Kirby Moore, Matt Miller):
+
+Heart should toggle to filled/active state
+Coach should immediately appear in "My Saved Coaches" and "My Recruiting Board"
+"SAVED" counter in header should increment
+Save should persist on page refresh
+
+
+Debugging Checklist for Replit
+1. Check the Heart Click Handler
+javascript// Is there an onClick handler attached to the heart icon?
+// It should look something like:
+const handleSaveCoach = async (coachId) => {
+  try {
+    await api.post('/saved-coaches', { coachId });
+    // Update local state
+    setSavedCoaches(prev => [...prev, coachId]);
+  } catch (error) {
+    console.error('Failed to save coach:', error);
+  }
+};
+2. Verify API Endpoint Exists
+
+Does POST /api/saved-coaches exist and work?
+Test in console: fetch('/api/saved-coaches', { method: 'POST', body: JSON.stringify({ coachId: 'test-id' }) })
+
+3. Check Database Table
+
+Is there a saved_coaches table?
+Does it have the correct foreign key relationships?
+
+4. Verify State Management
+
+Is the saved coaches state being read on the "My Saved Coaches" page?
+Is there a GET /api/saved-coaches endpoint being called on page load?
+
+
+Likely Root Causes (Check These First)
+
+Missing onClick handler — Heart icon is just a visual element with no event listener
+API endpoint not implemented — The route exists in frontend but backend returns 404
+No database table — The saved_coaches table was never created
+Auth issue — User ID not being passed, so saves aren't associated with the user
+State not refreshing — Save works but the UI doesn't re-fetch/update
+
+
+Quick Fix Implementation
+If the endpoint doesn't exist, add this:
+javascript// Backend: routes/savedCoaches.js
+router.post('/saved-coaches', async (req, res) => {
+  const { coachId } = req.body;
+  const userId = req.user.id; // from auth middleware
+  
+  const saved = await db.savedCoach.create({
+    userId,
+    coachId,
+  });
+  
+  res.json(saved);
+});
+
+router.get('/saved-coaches', async (req, res) => {
+  const userId = req.user.id;
+  
+  const savedCoaches = await db.savedCoach.findMany({
+    where: { userId },
+    include: { coach: true }
+  });
+  
+  res.json(savedCoaches);
+});
+
+router.delete('/saved-coaches/:coachId', async (req, res) => {
+  const { coachId } = req.params;
+  const userId = req.user.id;
+  
+  await db.savedCoach.delete({
+    where: { userId, coachId }
+  });
+  
+  res.json({ success: true });
+});
+Frontend heart component fix:
+jsxconst CoachCard = ({ coach }) => {
+  const [isSaved, setIsSaved] = useState(false);
+  const { savedCoaches, saveCoach, unsaveCoach } = useSavedCoaches();
+  
+  useEffect(() => {
+    setIsSaved(savedCoaches.includes(coach.id));
+  }, [savedCoaches, coach.id]);
+  
+  const handleHeartClick = async () => {
+    if (isSaved) {
+      await unsaveCoach(coach.id);
+    } else {
+      await saveCoach(coach.id);
+    }
+    setIsSaved(!isSaved);
+  };
+  
+  return (
+    <div className="coach-card">
+      {/* ... other content ... */}
+      <button onClick={handleHeartClick}>
+        {isSaved ? <HeartFilled /> : <HeartOutline />}
+      </button>
+    </div>
+  );
+};
+
+Also: Consolidate the Two "Saved" Views
+You currently have both "My Recruiting Board" and "My Saved Coaches" — these appear to serve the same purpose. Either merge them into one view, or clarify the distinction (e.g., Saved = watchlist, Recruiting Board = actively pursuing with contact tracking).
