@@ -1,0 +1,102 @@
+Save to Board Functionality
+Current Problem
+The heart icon on coach cards appears to be non-functional or doesn't connect to a usable "saved coaches" workflow. There's no way to bookmark coaches of interest and track contact information or outreach status.
+Desired Behavior
+Heart Icon Click Action:
+
+Toggles coach as "saved" (filled heart) or "unsaved" (outline heart)
+Saved coaches appear in a dedicated "Saved Coaches" board on the Admin tab
+Visual feedback on save (toast notification, heart fill animation)
+
+Saved Coaches Board (Admin Tab) Should Include:
+
+List/table view of all saved coaches
+Editable contact fields per coach:
+
+Phone number
+Email address
+Twitter/X handle
+
+
+Outreach tracking columns:
+
+Status (Not Contacted / Contacted / Responded / Meeting Scheduled)
+Last contact date
+Notes field
+
+
+Ability to unsave/remove from board
+Sort and filter options (by school, position, status)
+
+Technical Implementation Suggestions
+Database Schema Addition:
+sqlCREATE TABLE saved_coaches (
+  id UUID PRIMARY KEY,
+  user_id UUID REFERENCES users(id),
+  coach_id UUID REFERENCES coaches(id),
+  phone VARCHAR(20),
+  email VARCHAR(255),
+  twitter_handle VARCHAR(100),
+  outreach_status ENUM('not_contacted', 'contacted', 'responded', 'meeting_scheduled'),
+  last_contact_date TIMESTAMP,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP
+);
+API Endpoints Needed:
+
+POST /api/saved-coaches — Save a coach to board
+DELETE /api/saved-coaches/:id — Remove from board
+PATCH /api/saved-coaches/:id — Update contact info/status
+GET /api/saved-coaches — Fetch user's saved coaches list
+
+Frontend Components:
+
+Update heart icon to check saved_coaches table for current user
+Create SavedCoachesBoard component for Admin tab
+Inline editing or modal for contact fields
+Real-time UI update on save/unsave
+
+
+2. Duplicate Detection & Coaching Movement Alerts
+Current Problem
+When uploading coach data, the system creates duplicate records instead of recognizing existing coaches who have changed schools/positions. This results in:
+
+Multiple entries for the same person
+Outdated records remaining in system
+No visibility into coaching movement trends
+
+Desired Behavior
+On Data Upload/Import:
+
+System parses incoming coach name
+Runs fuzzy match against existing database (accounting for name variations, typos)
+If match confidence > threshold (e.g., 85%):
+
+Block automatic creation of new record
+Route to "Coaching Movement Alerts" queue
+
+
+If no match found:
+
+Create new coach record as normal
+
+
+
+Coaching Movement Alerts Queue (Admin Tab):
+
+Displays all flagged potential duplicates
+Side-by-side comparison view:
+
+Left panel: Existing record (current school, position, contact info)
+Right panel: Incoming data (new school, position, etc.)
+
+
+Action buttons:
+
+"Update Existing Record" — Merges new data into existing record, logs the change
+"Create New Record" — Override and create separate entry (for cases like father/son same name)
+"Dismiss" — Ignore the incoming data
+
+
+Change history log showing all coaching movements over time

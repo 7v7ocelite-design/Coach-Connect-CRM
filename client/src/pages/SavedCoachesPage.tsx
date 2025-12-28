@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Trash2, Search, Users, ArrowUpDown, GraduationCap, Heart } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { Trash2, Search, Users, ArrowUpDown, GraduationCap, Heart, MessageSquare, Clock, CheckCircle2, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { formatDistanceToNow, format } from 'date-fns';
 import { Link } from 'wouter';
 import Layout from '@/components/Layout';
 import CoachContactButtons from '@/components/CoachContactButtons';
@@ -22,9 +24,21 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const STATUS_OPTIONS = [
+  { value: 'researching', label: 'Researching', color: 'bg-gray-100 text-gray-700' },
+  { value: 'not_contacted', label: 'Not Contacted', color: 'bg-blue-100 text-blue-700' },
+  { value: 'contacted', label: 'Contacted', color: 'bg-yellow-100 text-yellow-700' },
+  { value: 'responded', label: 'Responded', color: 'bg-green-100 text-green-700' },
+  { value: 'meeting_scheduled', label: 'Meeting Scheduled', color: 'bg-purple-100 text-purple-700' },
+];
+
 interface SavedCoach {
   id: string;
   coachId: string;
+  status?: string;
+  notes?: string;
+  priority?: string;
+  lastContact?: string;
   coach: {
     id: string;
     name: string;
@@ -48,7 +62,10 @@ export default function SavedCoachesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [coachToRemove, setCoachToRemove] = useState<SavedCoach | null>(null);
+  const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
+  const [editingNotes, setEditingNotes] = useState<{ [key: string]: string }>({});
 
   const { data: savedCoaches, isLoading } = useQuery({
     queryKey: ['saved-coaches'],
@@ -56,6 +73,25 @@ export default function SavedCoachesPage() {
       const res = await fetch('/api/saved-coaches', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch saved coaches');
       return res.json();
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ coachId, updates }: { coachId: string; updates: { status?: string; notes?: string } }) => {
+      const res = await fetch(`/api/saved-coaches/${coachId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(updates),
+      });
+      if (!res.ok) throw new Error('Failed to update');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['saved-coaches'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to update coach', variant: 'destructive' });
     },
   });
 
@@ -87,6 +123,39 @@ export default function SavedCoachesPage() {
   const getSchool = (coach: SavedCoach['coach']) => coach.school || coach.schoolName || 'Unknown School';
   const getPosition = (coach: SavedCoach['coach']) => coach.position || coach.positionTitle || 'Staff';
 
+  const getStatusInfo = (status?: string) => {
+    return STATUS_OPTIONS.find(s => s.value === status) || STATUS_OPTIONS[0];
+  };
+
+  const toggleNotes = (id: string) => {
+    setExpandedNotes(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleStatusChange = (coachId: string, newStatus: string) => {
+    updateMutation.mutate({ coachId, updates: { status: newStatus } });
+    toast({ title: 'Status updated' });
+  };
+
+  const handleNotesBlur = (coachId: string) => {
+    const notes = editingNotes[coachId];
+    if (notes !== undefined) {
+      updateMutation.mutate({ coachId, updates: { notes } });
+      setEditingNotes(prev => {
+        const next = { ...prev };
+        delete next[coachId];
+        return next;
+      });
+    }
+  };
+
   const filteredAndSorted = () => {
     if (!savedCoaches || !Array.isArray(savedCoaches)) return [];
     
@@ -94,7 +163,10 @@ export default function SavedCoachesPage() {
       const name = getCoachName(saved.coach).toLowerCase();
       const school = getSchool(saved.coach).toLowerCase();
       const query = searchQuery.toLowerCase();
-      return name.includes(query) || school.includes(query);
+      const matchesSearch = name.includes(query) || school.includes(query);
+      const coachStatus = saved.status || 'researching';
+      const matchesStatus = statusFilter === 'all' || coachStatus === statusFilter;
+      return matchesSearch && matchesStatus;
     });
 
     filtered.sort((a: SavedCoach, b: SavedCoach) => {
@@ -113,6 +185,11 @@ export default function SavedCoachesPage() {
         case 'position':
           compareA = getPosition(a.coach).toLowerCase();
           compareB = getPosition(b.coach).toLowerCase();
+          break;
+        case 'status':
+          const statusOrder = STATUS_OPTIONS.map(s => s.value);
+          compareA = statusOrder.indexOf(a.status || 'researching');
+          compareB = statusOrder.indexOf(b.status || 'researching');
           break;
         case 'date':
           compareA = new Date(a.savedAt || a.createdAt).getTime();
@@ -154,7 +231,18 @@ export default function SavedCoachesPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[180px]" data-testid="select-status-filter">
+              <SelectValue placeholder="Filter by status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              {STATUS_OPTIONS.map(opt => (
+                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={sortBy} onValueChange={setSortBy}>
             <SelectTrigger className="w-[180px]" data-testid="select-sort-by">
               <SelectValue placeholder="Sort by" />
@@ -163,6 +251,7 @@ export default function SavedCoachesPage() {
               <SelectItem value="name">Name</SelectItem>
               <SelectItem value="school">School</SelectItem>
               <SelectItem value="position">Position</SelectItem>
+              <SelectItem value="status">Status</SelectItem>
               <SelectItem value="date">Date Saved</SelectItem>
             </SelectContent>
           </Select>
@@ -216,58 +305,112 @@ export default function SavedCoachesPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {coaches.map((saved: SavedCoach) => (
-              <Card 
-                key={saved.id} 
-                className="group hover:shadow-md transition-shadow"
-                data-testid={`card-saved-coach-${saved.coachId}`}
-              >
-                <CardContent className="p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-lg font-bold truncate" data-testid={`text-coach-name-${saved.coachId}`}>
-                        {getCoachName(saved.coach)}
-                      </h3>
-                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <GraduationCap className="h-3.5 w-3.5 flex-shrink-0" />
-                        <span className="truncate">{getSchool(saved.coach)}</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {coaches.map((saved: SavedCoach) => {
+              const statusInfo = getStatusInfo(saved.status);
+              const isExpanded = expandedNotes.has(saved.id);
+              return (
+                <Card 
+                  key={saved.id} 
+                  className="group hover:shadow-md transition-shadow"
+                  data-testid={`card-saved-coach-${saved.coachId}`}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex justify-between items-start mb-3">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-lg font-bold truncate" data-testid={`text-coach-name-${saved.coachId}`}>
+                          {getCoachName(saved.coach)}
+                        </h3>
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                          <GraduationCap className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="truncate">{getSchool(saved.coach)}</span>
+                        </div>
+                        <p className="text-sm text-[#D4A843] font-medium mt-1">
+                          {getPosition(saved.coach)}
+                        </p>
                       </div>
-                      <p className="text-sm text-[#D4A843] font-medium mt-1">
-                        {getPosition(saved.coach)}
-                      </p>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-red-500 hover:bg-red-50"
+                        onClick={() => setCoachToRemove(saved)}
+                        data-testid={`btn-remove-${saved.coachId}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-red-500 hover:bg-red-50"
-                      onClick={() => setCoachToRemove(saved)}
-                      data-testid={`btn-remove-${saved.coachId}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
 
-                  <div className="flex items-center gap-2 mt-4 pt-3 border-t">
-                    <CoachContactButtons 
-                      coach={{
-                        firstName: saved.coach.firstName || saved.coach.name?.split(' ')[0] || '',
-                        lastName: saved.coach.lastName || saved.coach.name?.split(' ').slice(1).join(' ') || '',
-                        email: saved.coach.email,
-                        twitter: saved.coach.twitter,
-                        phone: saved.coach.phone,
-                        schoolName: saved.coach.school || saved.coach.schoolName,
-                      }}
-                      size="sm"
-                      showLabels={false}
-                    />
-                    <span className="text-xs text-muted-foreground ml-auto">
-                      Saved {formatDistanceToNow(new Date(saved.savedAt || saved.createdAt), { addSuffix: true })}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    <div className="flex items-center gap-2 mb-3">
+                      <Select 
+                        value={saved.status || 'researching'} 
+                        onValueChange={(val) => handleStatusChange(saved.coachId, val)}
+                      >
+                        <SelectTrigger className="w-[160px] h-8 text-xs" data-testid={`select-status-${saved.coachId}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STATUS_OPTIONS.map(opt => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              <span className={`px-2 py-0.5 rounded text-xs ${opt.color}`}>{opt.label}</span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {saved.lastContact && (
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Clock className="h-3 w-3" />
+                          <span>Last: {formatDistanceToNow(new Date(saved.lastContact), { addSuffix: true })}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mb-3">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-muted-foreground w-full justify-between"
+                        onClick={() => toggleNotes(saved.id)}
+                        data-testid={`btn-notes-${saved.coachId}`}
+                      >
+                        <span className="flex items-center gap-1">
+                          <MessageSquare className="h-3 w-3" />
+                          {saved.notes ? 'View Notes' : 'Add Notes'}
+                        </span>
+                        {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                      </Button>
+                      {isExpanded && (
+                        <Textarea
+                          placeholder="Add notes about this coach..."
+                          className="mt-2 text-sm min-h-[80px]"
+                          value={editingNotes[saved.coachId] ?? saved.notes ?? ''}
+                          onChange={(e) => setEditingNotes({ ...editingNotes, [saved.coachId]: e.target.value })}
+                          onBlur={() => handleNotesBlur(saved.coachId)}
+                          data-testid={`textarea-notes-${saved.coachId}`}
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-3 border-t">
+                      <CoachContactButtons 
+                        coach={{
+                          firstName: saved.coach.firstName || saved.coach.name?.split(' ')[0] || '',
+                          lastName: saved.coach.lastName || saved.coach.name?.split(' ').slice(1).join(' ') || '',
+                          email: saved.coach.email,
+                          twitter: saved.coach.twitter,
+                          phone: saved.coach.phone,
+                          schoolName: saved.coach.school || saved.coach.schoolName,
+                        }}
+                        size="sm"
+                        showLabels={false}
+                      />
+                      <span className="text-xs text-muted-foreground ml-auto">
+                        Saved {formatDistanceToNow(new Date(saved.savedAt || saved.createdAt), { addSuffix: true })}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
 
