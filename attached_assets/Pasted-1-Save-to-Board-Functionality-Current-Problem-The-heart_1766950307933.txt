@@ -1,0 +1,200 @@
+1. Save to Board Functionality
+Current Problem
+The heart icon on coach cards appears to be non-functional or doesn't connect to a usable "saved coaches" workflow. There's no way to bookmark coaches of interest and track contact information or outreach status.
+Desired Behavior
+Heart Icon Click Action:
+
+Toggles coach as "saved" (filled heart) or "unsaved" (outline heart)
+Saved coaches appear in a dedicated "Saved Coaches" board on the Admin tab
+Visual feedback on save (toast notification, heart fill animation)
+
+Saved Coaches Board (Admin Tab) Should Include:
+
+List/table view of all saved coaches
+Editable contact fields per coach:
+
+Phone number
+Email address
+Twitter/X handle
+
+
+Outreach tracking columns:
+
+Status (Not Contacted / Contacted / Responded / Meeting Scheduled)
+Last contact date
+Notes field
+
+
+Ability to unsave/remove from board
+Sort and filter options (by school, position, status)
+
+Technical Implementation Suggestions
+Database Schema Addition:
+sqlCREATE TABLE saved_coaches (
+  id UUID PRIMARY KEY,
+  user_id UUID REFERENCES users(id),
+  coach_id UUID REFERENCES coaches(id),
+  phone VARCHAR(20),
+  email VARCHAR(255),
+  twitter_handle VARCHAR(100),
+  outreach_status ENUM('not_contacted', 'contacted', 'responded', 'meeting_scheduled'),
+  last_contact_date TIMESTAMP,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP
+);
+API Endpoints Needed:
+
+POST /api/saved-coaches — Save a coach to board
+DELETE /api/saved-coaches/:id — Remove from board
+PATCH /api/saved-coaches/:id — Update contact info/status
+GET /api/saved-coaches — Fetch user's saved coaches list
+
+Frontend Components:
+
+Update heart icon to check saved_coaches table for current user
+Create SavedCoachesBoard component for Admin tab
+Inline editing or modal for contact fields
+Real-time UI update on save/unsave
+
+
+2. Duplicate Detection & Coaching Movement Alerts
+Current Problem
+When uploading coach data, the system creates duplicate records instead of recognizing existing coaches who have changed schools/positions. This results in:
+
+Multiple entries for the same person
+Outdated records remaining in system
+No visibility into coaching movement trends
+
+Desired Behavior
+On Data Upload/Import:
+
+System parses incoming coach name
+Runs fuzzy match against existing database (accounting for name variations, typos)
+If match confidence > threshold (e.g., 85%):
+
+Block automatic creation of new record
+Route to "Coaching Movement Alerts" queue
+
+
+If no match found:
+
+Create new coach record as normal
+
+
+
+Coaching Movement Alerts Queue (Admin Tab):
+
+Displays all flagged potential duplicates
+Side-by-side comparison view:
+
+Left panel: Existing record (current school, position, contact info)
+Right panel: Incoming data (new school, position, etc.)
+
+
+Action buttons:
+
+"Update Existing Record" — Merges new data into existing record, logs the change
+"Create New Record" — Override and create separate entry (for cases like father/son same name)
+"Dismiss" — Ignore the incoming data
+
+
+Change history log showing all coaching movements over time
+
+Technical Implementation Suggestions
+Database Schema Additions:
+sql-- Queue for flagged potential duplicates
+CREATE TABLE coaching_movement_alerts (
+  id UUID PRIMARY KEY,
+  existing_coach_id UUID REFERENCES coaches(id),
+  incoming_data JSONB, -- Store raw incoming data
+  match_confidence DECIMAL(5,2),
+  status ENUM('pending', 'merged', 'created_new', 'dismissed'),
+  resolved_by UUID REFERENCES users(id),
+  resolved_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Historical log of coaching changes
+CREATE TABLE coaching_history (
+  id UUID PRIMARY KEY,
+  coach_id UUID REFERENCES coaches(id),
+  previous_school VARCHAR(255),
+  previous_position VARCHAR(255),
+  new_school VARCHAR(255),
+  new_position VARCHAR(255),
+  change_date DATE,
+  source VARCHAR(100), -- 'manual_update', 'import', etc.
+  created_at TIMESTAMP DEFAULT NOW()
+);
+Fuzzy Matching Logic:
+javascript// Use a library like fuzz.js or string-similarity
+const stringSimilarity = require('string-similarity');
+
+function findPotentialDuplicate(incomingName, existingCoaches) {
+  const threshold = 0.85;
+  
+  for (const coach of existingCoaches) {
+    const similarity = stringSimilarity.compareTwoStrings(
+      incomingName.toLowerCase(),
+      coach.name.toLowerCase()
+    );
+    
+    if (similarity >= threshold) {
+      return {
+        match: coach,
+        confidence: similarity
+      };
+    }
+  }
+  return null;
+}
+```
+
+**Enhanced Matching Considerations:**
+- Normalize names (remove Jr., Sr., III, etc. for comparison)
+- Handle nickname variations (Bill/William, Mike/Michael)
+- Consider school + name combination for higher confidence
+- Weight recent records higher (coach active in last 2 years)
+
+**API Endpoints Needed:**
+- `GET /api/coaching-movement-alerts` — Fetch pending alerts
+- `POST /api/coaching-movement-alerts/:id/merge` — Update existing record with new data
+- `POST /api/coaching-movement-alerts/:id/create-new` — Force create new record
+- `POST /api/coaching-movement-alerts/:id/dismiss` — Dismiss alert
+- `GET /api/coaches/:id/history` — View coaching movement history for a coach
+
+**Import Process Flow:**
+```
+Upload CSV/Data
+      ↓
+Parse Each Row
+      ↓
+Run Fuzzy Match Against DB
+      ↓
+┌─────────────────┬─────────────────┐
+│  Match Found    │   No Match      │
+│  (>85%)         │                 │
+└────────┬────────┴────────┬────────┘
+         ↓                 ↓
+  Create Alert        Create New
+  in Queue            Coach Record
+         ↓
+  Manual Review
+  in Admin Panel
+         ↓
+  Merge / Create / Dismiss
+
+3. Admin Tab UI Updates
+The Admin tab should have clear navigation to:
+
+Saved Coaches Board — Your bookmarked coaches with contact management
+Coaching Movement Alerts — Pending duplicate reviews
+Movement History — Timeline/feed of all coaching changes in the database
+
+
+Priority Recommendation
+
+Phase 1: Duplicate detection + alerts queue (fixes data integrity issue)
+Phase 2: Save to board functionality (improves workflow)
+Phase 3: Movement history dashboard (adds analytics value)
