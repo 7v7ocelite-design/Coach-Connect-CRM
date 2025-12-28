@@ -7083,7 +7083,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
                   }
                   if (!name) name = parts[1];
 
-                  // Look for phone in remaining columns
+                  // Look for phone and Twitter in remaining columns
                   for (let i = 2; i < parts.length; i++) {
                     const part = parts[i];
                     if (
@@ -7091,8 +7091,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
                         part.replace(/\s/g, ""),
                       )
                     ) {
-                      phone = part;
-                      break;
+                      phone = phone || part;
+                    } else if (/^@[A-Za-z][A-Za-z0-9_]{1,19}$/.test(part)) {
+                      // Twitter handle with @ prefix - strip the @
+                      twitter = part.substring(1);
+                    } else if (/^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(part)) {
+                      // Likely Twitter handle without @
+                      const skipWords = ["None", "Yes", "No", "Cell", "Phone", "Coach", "Staff", "Director"];
+                      if (!skipWords.includes(part) && !isAssignCode(part)) {
+                        twitter = part;
+                      }
                     }
                   }
                 }
@@ -7194,19 +7202,32 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
                   }
                 }
               } else {
-                // No email in non-tabulated line - use right-to-left name extraction
+                // No email in non-tabulated line - use right-to-left parsing
                 const words = line
                   .split(/\s+/)
                   .filter((w: string) => w.length > 0);
                 if (words.length >= 2) {
-                  // Check for suffix
+                  // Check if last word looks like a Twitter handle (starts with letter, alphanumeric)
                   const lastWord = words[words.length - 1];
-                  const hasSuffix = /^(Jr\.?|Sr\.?|II|III|IV)$/i.test(lastWord);
+                  const skipWords = ["None", "Yes", "No", "Cell", "Phone", "Coach", "Staff", "Director", "Jr", "Sr", "II", "III", "IV"];
+                  const isTwitterHandle = /^@?[A-Za-z][A-Za-z0-9_]{2,19}$/.test(lastWord) && 
+                                          !skipWords.some(s => lastWord.toLowerCase() === s.toLowerCase()) &&
+                                          !/^(Jr\.?|Sr\.?|II|III|IV)$/i.test(lastWord);
+                  
+                  if (isTwitterHandle) {
+                    twitter = lastWord.startsWith('@') ? lastWord.substring(1) : lastWord;
+                    // Remove Twitter from words for name parsing
+                    words.pop();
+                  }
+
+                  // Check for suffix
+                  const nameLastWord = words[words.length - 1];
+                  const hasSuffix = /^(Jr\.?|Sr\.?|II|III|IV)$/i.test(nameLastWord);
 
                   if (hasSuffix && words.length >= 3) {
                     name = words.slice(-3).join(" ");
                     title = words.slice(0, -3).join(" ") || "Staff";
-                  } else {
+                  } else if (words.length >= 2) {
                     name = words.slice(-2).join(" ");
                     title = words.slice(0, -2).join(" ") || "Staff";
                   }
