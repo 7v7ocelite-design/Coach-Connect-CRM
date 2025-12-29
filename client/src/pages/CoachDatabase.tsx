@@ -1149,13 +1149,17 @@ function CoachCard({
 
   const handleSaveClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    console.log('[SaveClick] isLoggedIn:', isLoggedIn, 'isSaved:', isSaved, 'isAdmin:', isAdmin);
     if (!isLoggedIn) {
+      console.log('[SaveClick] Not logged in, redirecting to login');
       window.location.href = "/login";
       return;
     }
     if (isSaved) {
+      console.log('[SaveClick] Unsaving coach');
       onUnsave();
     } else {
+      console.log('[SaveClick] Saving coach');
       onSave();
     }
   };
