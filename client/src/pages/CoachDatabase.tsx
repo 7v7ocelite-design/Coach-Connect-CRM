@@ -1250,6 +1250,7 @@ function CoachCard({
                   : 'text-gray-400 hover:text-[#D4A843] hover:bg-gray-100'
               }`}
               onClick={handleSaveClick}
+              title={isLoggedIn ? (isSaved ? "Remove from saved" : "Save coach") : "Log in to save coaches"}
               data-testid={`button-save-${coach.id}`}
             >
               <Heart className={`h-5 w-5 transition-transform ${isSaved ? 'fill-current scale-110' : ''}`} />
