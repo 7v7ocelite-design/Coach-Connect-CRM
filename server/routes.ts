@@ -8874,5 +8874,19 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     },
   );
 
+  // GET /api/depth-charts - returns distinct schools
+  app.get("/api/depth-charts", async (req, res) => {
+    try {
+      const result = await db
+        .selectDistinct({ school: depthChartPlayers.school })
+        .from(depthChartPlayers)
+        .orderBy(depthChartPlayers.school);
+      res.json(result.map((r) => r.school));
+    } catch (error: any) {
+      console.error("[DepthChart] Error fetching schools:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }
