@@ -1124,16 +1124,17 @@ export type AutomationLog = typeof automationLogs.$inferSelect;
 
 // Depth chart players
 export const depthChartPlayers = pgTable("depth_chart_players", {
-    id: uuid("id").primaryKey().defaultRandom(),
-    school: varchar("school", { length: 255 }).notNull(),
-    position: varchar("position", { length: 20 }).notNull(),
-    playerName: varchar("player_name", { length: 255 }).notNull(),
-    depthPosition: integer("depth_position").default(1),
-    isTransfer: boolean("is_transfer").default(false),
-    isFreshman: boolean("is_freshman").default(false),
-    sourceUrl: text("source_url"),
-    scrapedAt: timestamp("scraped_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  school: varchar("school", { length: 255 }).notNull(),
+  position: varchar("position", { length: 20 }).notNull(),
+  playerName: varchar("player_name", { length: 255 }).notNull(),
+  depthPosition: integer("depth_position").default(1),
+  isTransfer: boolean("is_transfer").default(false),
+  isFreshman: boolean("is_freshman").default(false),
+  sourceUrl: text("source_url"),
+  scrapedAt: timestamp("scraped_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
-})

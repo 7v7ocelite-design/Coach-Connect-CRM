@@ -8458,8 +8458,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
 
   // Create portal entry from automation
   app.post(
-    "/ingest-tweets
-    /portal-entry",
+    "/api/automation/portal-entry",
     requireAutomationKey,
     automationLimiter,
     async (req, res) => {
