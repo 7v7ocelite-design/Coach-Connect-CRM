@@ -8789,5 +8789,91 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     },
   );
 
+  // ===== DEPTH CHART ENDPOINTS =====
+
+  // POST /api/automation/ingest-depth-charts - webhook to receive depth chart data from Apify
+  app.post(
+    "/api/automation/ingest-depth-charts",
+    automationLimiter,
+    async (req, res) => {
+      const startTime = Date.now();
+      try {
+        const authHeader = req.headers["x-apify-token"];
+        if (authHeader !== "cfb_portal_webhook_2025_secure_key") {
+          return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const players = req.body;
+        if (!Array.isArray(players)) {
+          return res.status(400).json({ error: "Expected array of players" });
+        }
+
+        let upserted = 0;
+        let skipped = 0;
+
+        for (const player of players) {
+          try {
+            const { school, position, playerName, depthPosition, isTransfer, isFreshman, sourceUrl } = player;
+            
+            if (!school || !position || !playerName) {
+              skipped++;
+              continue;
+            }
+
+            await db
+              .insert(depthChartPlayers)
+              .values({
+                school,
+                position,
+                playerName,
+                depthPosition: depthPosition || 1,
+                isTransfer: isTransfer || false,
+                isFreshman: isFreshman || false,
+                sourceUrl: sourceUrl || null,
+                scrapedAt: new Date(),
+              })
+              .onConflictDoUpdate({
+                target: [depthChartPlayers.school, depthChartPlayers.position, depthChartPlayers.playerName],
+                set: {
+                  depthPosition: depthPosition || 1,
+                  isTransfer: isTransfer || false,
+                  isFreshman: isFreshman || false,
+                  sourceUrl: sourceUrl || null,
+                  scrapedAt: new Date(),
+                  updatedAt: new Date(),
+                },
+              });
+            upserted++;
+          } catch (e) {
+            console.error("[DepthChart] Error upserting player:", e);
+            skipped++;
+          }
+        }
+
+        await storage.createAutomationLog({
+          endpoint: "/api/automation/ingest-depth-charts",
+          payload: { count: players.length, upserted, skipped },
+          success: true,
+          errorMessage: null,
+          source: "apify_depth_charts",
+          executionTimeMs: Date.now() - startTime,
+        });
+
+        res.json({ success: true, upserted, skipped });
+      } catch (error: any) {
+        console.error("[DepthChart] Webhook error:", error);
+        await storage.createAutomationLog({
+          endpoint: "/api/automation/ingest-depth-charts",
+          payload: req.body,
+          success: false,
+          errorMessage: error.message,
+          source: "apify_depth_charts",
+          executionTimeMs: Date.now() - startTime,
+        });
+        res.status(500).json({ error: error.message });
+      }
+    },
+  );
+
   return httpServer;
 }
