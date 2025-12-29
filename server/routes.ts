@@ -4,7 +4,7 @@ import rateLimit from "express-rate-limit";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
-import { eq, and, or, like, desc, inArray, gte, sql } from "drizzle-orm";
+import { eq, and, or, like, ilike, desc, inArray, gte, sql } from "drizzle-orm";
 import {
   insertCoachSchema,
   insertCoachingChangeSchema,
@@ -8884,6 +8884,32 @@ If tweet is not about transfer portal, set isRelevant: false.`,
       res.json(result.map((r) => r.school));
     } catch (error: any) {
       console.error("[DepthChart] Error fetching schools:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // GET /api/depth-charts/:school - returns players grouped by position
+  app.get("/api/depth-charts/:school", async (req, res) => {
+    try {
+      const { school } = req.params;
+      const players = await db
+        .select()
+        .from(depthChartPlayers)
+        .where(ilike(depthChartPlayers.school, `%${school}%`))
+        .orderBy(depthChartPlayers.position, depthChartPlayers.depthPosition);
+
+      // Group by position
+      const grouped: Record<string, typeof players> = {};
+      for (const player of players) {
+        if (!grouped[player.position]) {
+          grouped[player.position] = [];
+        }
+        grouped[player.position].push(player);
+      }
+
+      res.json(grouped);
+    } catch (error: any) {
+      console.error("[DepthChart] Error fetching school depth chart:", error);
       res.status(500).json({ error: error.message });
     }
   });
