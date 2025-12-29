@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Phone, 
   Mail, 
@@ -21,7 +22,9 @@ import {
   CheckCircle,
   AlertCircle,
   Star,
-  Filter
+  Filter,
+  Search,
+  Heart
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -74,10 +77,13 @@ const PRIORITY_OPTIONS = [
 
 export function AdminBoard() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [filter, setFilter] = useState<string>("all");
   const [selectedCoach, setSelectedCoach] = useState<AdminBoardCoach | null>(null);
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [logData, setLogData] = useState({ contactType: "call", result: "", notes: "" });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showAddModal, setShowAddModal] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["/api/admin/board"],
@@ -98,6 +104,38 @@ export function AdminBoard() {
     },
     enabled: !!selectedCoach,
   });
+
+  const { data: searchResults } = useQuery({
+    queryKey: ["/api/coaches", "search", searchQuery],
+    queryFn: async () => {
+      if (!searchQuery || searchQuery.length < 2) return { coaches: [] };
+      const res = await fetch(`/api/coaches?search=${encodeURIComponent(searchQuery)}&limit=10`);
+      if (!res.ok) throw new Error("Failed to search coaches");
+      return res.json();
+    },
+    enabled: searchQuery.length >= 2 && showAddModal,
+  });
+
+  const addToBoard = useMutation({
+    mutationFn: async (coachId: string) => {
+      const res = await fetch("/api/admin/board", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coachId, status: "to_contact", priority: "medium" }),
+      });
+      if (!res.ok) throw new Error("Failed to add to board");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Coach Added", description: "Coach added to your board" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/board"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add coach", variant: "destructive" });
+    },
+  });
+
+  const boardCoachIds = new Set((data?.coaches || []).map((c: AdminBoardCoach) => c.coachId));
 
   const updateMutation = useMutation({
     mutationFn: async ({ coachId, data }: { coachId: string; data: any }) => {
@@ -244,6 +282,10 @@ export function AdminBoard() {
               <Button variant="outline" size="sm" onClick={() => refetch()}>
                 <RefreshCw className="h-4 w-4" />
               </Button>
+              <Button size="sm" onClick={() => setShowAddModal(true)} data-testid="btn-add-coach-to-board">
+                <Plus className="h-4 w-4 mr-1" />
+                Add Coach
+              </Button>
             </div>
           </div>
         </CardHeader>
@@ -252,7 +294,11 @@ export function AdminBoard() {
             <div className="text-center py-8 text-muted-foreground">
               <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No coaches on your board yet.</p>
-              <p className="text-sm">Add coaches from the Coach Database.</p>
+              <p className="text-sm mb-4">Click "Add Coach" above to search and add coaches to your board.</p>
+              <Button onClick={() => setShowAddModal(true)} data-testid="btn-add-coach-empty">
+                <Plus className="h-4 w-4 mr-1" />
+                Add Your First Coach
+              </Button>
             </div>
           ) : (
             <div className="space-y-3">
@@ -513,6 +559,82 @@ export function AdminBoard() {
               disabled={logContactMutation.isPending}
             >
               Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add Coach to Board</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search coaches by name or school..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+                data-testid="input-search-coach"
+              />
+            </div>
+            
+            <div className="max-h-80 overflow-y-auto space-y-2">
+              {searchQuery.length < 2 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  Type at least 2 characters to search
+                </p>
+              ) : searchResults?.coaches?.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No coaches found
+                </p>
+              ) : (
+                searchResults?.coaches?.map((coach: any) => {
+                  const isOnBoard = boardCoachIds.has(coach.id);
+                  return (
+                    <div 
+                      key={coach.id} 
+                      className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
+                      data-testid={`search-result-${coach.id}`}
+                    >
+                      <div>
+                        <p className="font-medium">
+                          {coach.firstName} {coach.lastName}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {coach.schoolName} • {coach.positionTitle || 'Staff'}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={isOnBoard ? "secondary" : "default"}
+                        disabled={isOnBoard || addToBoard.isPending}
+                        onClick={() => addToBoard.mutate(coach.id)}
+                        data-testid={`btn-add-${coach.id}`}
+                      >
+                        {isOnBoard ? (
+                          <>
+                            <CheckCircle className="h-4 w-4 mr-1" />
+                            On Board
+                          </>
+                        ) : (
+                          <>
+                            <Heart className="h-4 w-4 mr-1" />
+                            Add
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowAddModal(false); setSearchQuery(""); }}>
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>
