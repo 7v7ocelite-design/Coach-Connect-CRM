@@ -21,6 +21,7 @@ import {
   userWatchlist,
   schools,
   coaches,
+    depthChartPlayers,
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
@@ -8457,7 +8458,8 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
 
   // Create portal entry from automation
   app.post(
-    "/api/automation/portal-entry",
+    "/ingest-tweets
+    /portal-entry",
     requireAutomationKey,
     automationLimiter,
     async (req, res) => {
