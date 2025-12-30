@@ -28,6 +28,15 @@ export const users = pgTable("users", {
   subscriptionStatus: text("subscription_status").default("inactive"), // active, inactive, canceled, past_due
   subscriptionPriceId: text("subscription_price_id"),
   subscriptionCurrentPeriodEnd: timestamp("subscription_current_period_end"),
+  position: text("position"),
+  gpa: decimal("gpa", { precision: 3, scale: 2 }),
+  eligibilityYears: integer("eligibility_years"),
+  levelOfPlay: text("level_of_play"),
+  stats: jsonb("stats"),
+  twitterHandle: text("twitter_handle"),
+  phone: text("phone"),
+  highlightsUrl: text("highlights_url"),
+  profileCompleted: boolean("profile_completed").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

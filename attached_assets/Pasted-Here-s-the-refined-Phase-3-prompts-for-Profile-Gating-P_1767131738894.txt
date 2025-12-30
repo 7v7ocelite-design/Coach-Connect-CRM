@@ -1,0 +1,143 @@
+Here's the refined Phase 3 prompts for Profile & Gating:
+
+PHASE 3: PROFILE & GATING
+Step 3.1: Enhanced Player Profile Schema
+1. Add columns to users table (in shared/schema.ts):
+typescript// Add to users table definition:
+position: text('position'),  // QB, RB, WR, LB, etc.
+gpa: decimal('gpa', { precision: 3, scale: 2 }),  // 2.50 - 4.00
+eligibility_years: integer('eligibility_years'),  // 1-5
+level_of_play: text('level_of_play'),  // FBS, FCS, D2, D3, NAIA, JUCO
+stats: jsonb('stats'),  // { passing_yards, touchdowns, tackles, etc. }
+twitter_handle: text('twitter_handle'),
+phone: varchar('phone', { length: 20 }),
+highlights_url: text('highlights_url'),  // Hudl/YouTube link
+profile_completed: boolean('profile_completed').default(false),
+2. Run migration:
+bashnpx drizzle-kit generate
+npx drizzle-kit migrate
+
+Step 3.2: Profile Wizard UI
+Create client/src/pages/ProfileWizard.tsx:
+typescriptconst POSITIONS = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K', 'P'];
+const LEVELS = ['FBS', 'FCS', 'D2', 'D3', 'NAIA', 'JUCO'];
+
+// Position-specific stats fields
+const STATS_BY_POSITION: Record<string, string[]> = {
+  QB: ['passing_yards', 'touchdowns', 'interceptions', 'completion_pct'],
+  RB: ['rushing_yards', 'rushing_tds', 'receptions', 'receiving_yards'],
+  WR: ['receptions', 'receiving_yards', 'receiving_tds'],
+  LB: ['tackles', 'sacks', 'interceptions', 'forced_fumbles'],
+  // ... etc
+};
+
+export function ProfileWizard() {
+  const [step, setStep] = useState(1);  // 1: Basic, 2: Stats, 3: Contact
+  const [formData, setFormData] = useState({
+    position: '',
+    gpa: '',
+    eligibility_years: '',
+    level_of_play: '',
+    stats: {},
+    twitter_handle: '',
+    phone: '',
+    highlights_url: ''
+  });
+
+  // Step 1: Position, GPA, Eligibility, Level
+  // Step 2: Position-specific stats (show fields based on position)
+  // Step 3: Contact info (Twitter, phone, Hudl link)
+  
+  const handleSubmit = async () => {
+    await fetch('/api/user/profile', {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...formData, profile_completed: true })
+    });
+  };
+}
+
+Step 3.3: Profile Completion Check
+Add to AuthContext.tsx:
+typescriptinterface User {
+  // ... existing fields
+  profile_completed: boolean;
+}
+Add banner component for incomplete profiles:
+typescript// client/src/components/ProfileBanner.tsx
+export function ProfileBanner() {
+  const { user } = useAuth();
+  
+  if (user?.profile_completed) return null;
+  
+  return (
+    <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4">
+      <div className="flex items-center justify-between">
+        <p className="text-yellow-700">
+          Complete your profile to unlock personalized coach recommendations
+        </p>
+        <Link to="/profile/wizard" className="bg-primary text-white px-4 py-2 rounded">
+          Complete Profile
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+Step 3.4: Premium Gating
+1. In CoachDatabase.tsx - Gate email button:
+typescriptconst { user } = useAuth();
+const isPremium = user?.subscription_status === 'active';
+
+// In CoachCard or parent:
+const handleEmailCoach = (coach: Coach) => {
+  if (!isPremium) {
+    // Show upgrade modal instead
+    setShowUpgradeModal(true);
+    return;
+  }
+  
+  if (coach.email) {
+    window.location.href = `mailto:${coach.email}`;
+    fetch(`/api/user/track-contact/${coach.id}`, {
+      method: 'POST',
+      credentials: 'include'
+    });
+  }
+};
+
+// Email button shows lock for free users:
+<button onClick={() => handleEmailCoach(coach)}>
+  {isPremium ? (
+    <Mail className="w-4 h-4" />
+  ) : (
+    <Lock className="w-4 h-4 text-gray-400" />
+  )}
+</button>
+2. In Map View - Limit free users:
+typescriptconst { user } = useAuth();
+const isPremium = user?.subscription_status === 'active';
+
+// Limit pins for free users
+const visibleCoaches = isPremium 
+  ? coaches 
+  : coaches.slice(0, 5);  // Only 5 pins for free
+
+// Show upgrade prompt
+{!isPremium && coaches.length > 5 && (
+  <div className="absolute bottom-4 left-4 bg-white p-3 rounded shadow">
+    <p className="text-sm">Showing 5 of {coaches.length} coaches</p>
+    <button onClick={() => setShowUpgradeModal(true)} className="text-primary text-sm">
+      Upgrade to see all →
+    </button>
+  </div>
+)}
+3. Gate state filtering for free users:
+typescriptconst handleStateClick = (stateCode: string) => {
+  if (!isPremium) {
+    setShowUpgradeModal(true);
+    return;
+  }
+  // ... normal filter logic
+};
