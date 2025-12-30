@@ -684,8 +684,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertCoach(coach: InsertCoach, source: string = 'manual'): Promise<{ status: 'added' | 'updated' | 'unchanged' | 'movement_detected'; coach: Coach; movementAlertId?: string }> {
-    // If coach has email, try to find existing by email
-    const existing = coach.email ? await this.getCoachByEmail(coach.email) : undefined;
+    // First try to find existing by email
+    let existing = coach.email ? await this.getCoachByEmail(coach.email) : undefined;
+    
+    // If no email match, try to find by first_name + last_name (detect coaching moves)
+    if (!existing && coach.firstName && coach.lastName) {
+      const nameMatches = await this.db.select()
+        .from(coaches)
+        .where(and(
+          ilike(coaches.firstName, coach.firstName),
+          ilike(coaches.lastName, coach.lastName),
+          or(eq(coaches.isArchived, false), sql`is_archived IS NULL`)
+        ))
+        .limit(1);
+      
+      if (nameMatches.length > 0) {
+        existing = nameMatches[0];
+        console.log(`[Upsert] Found existing coach by name: ${coach.firstName} ${coach.lastName}`);
+      }
+    }
     
     if (!existing) {
       const result = await this.db.insert(coaches).values({

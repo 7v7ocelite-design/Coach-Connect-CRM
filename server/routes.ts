@@ -8352,6 +8352,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       const { id } = req.params;
       const { gmDiscovery } = await import("@shared/schema");
       const { determineGMPriority } = await import("./services/gm-discovery");
+      const { detectCoachingMove, handleCoachingMove } = await import("./services/coach-dedup");
 
       // Get the discovery record
       const [discovery] = await db
@@ -8364,24 +8365,83 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       }
 
       const priority = determineGMPriority(discovery.gmTitle || "");
+      const firstName = discovery.gmName?.split(" ")[0] || "";
+      const lastName = discovery.gmName?.split(" ").slice(1).join(" ") || "";
 
-      // Create or update coach record
-      const newCoach = await db
-        .insert(coaches)
-        .values({
-          firstName: discovery.gmName?.split(" ")[0] || "",
-          lastName: discovery.gmName?.split(" ").slice(1).join(" ") || "",
-          schoolName: discovery.schoolName,
-          positionTitle: discovery.gmTitle,
-          twitter: discovery.gmTwitter,
-          email: discovery.gmEmail,
-          phone: discovery.gmPhone,
-          isGM: true,
-          gmVerified: true,
-          gmPriority: priority,
-          featuredContact: priority === 1,
-        })
-        .returning();
+      // Check for existing coach with same name (detect coaching move)
+      const { isMove, existingCoach } = await detectCoachingMove(
+        firstName,
+        lastName,
+        discovery.schoolName || "",
+        discovery.gmTitle || ""
+      );
+
+      let resultCoach;
+      
+      if (isMove && existingCoach) {
+        // Coach moved schools - update existing record with history
+        console.log(`[GM Approve] Coaching move detected: ${firstName} ${lastName}`);
+        await handleCoachingMove(existingCoach.id, discovery.schoolName || "", discovery.gmTitle || "");
+        
+        // Update GM fields on existing record
+        const [updated] = await db
+          .update(coaches)
+          .set({
+            twitter: discovery.gmTwitter || existingCoach.twitter,
+            email: discovery.gmEmail || existingCoach.email,
+            phone: discovery.gmPhone || existingCoach.phone,
+            isGM: true,
+            gmVerified: true,
+            gmPriority: priority,
+            featuredContact: priority === 1,
+            updatedAt: new Date(),
+          })
+          .where(eq(coaches.id, existingCoach.id))
+          .returning();
+        
+        resultCoach = updated;
+      } else if (existingCoach) {
+        // Same school, just update GM fields
+        console.log(`[GM Approve] Updating existing coach: ${firstName} ${lastName}`);
+        const [updated] = await db
+          .update(coaches)
+          .set({
+            positionTitle: discovery.gmTitle,
+            twitter: discovery.gmTwitter || existingCoach.twitter,
+            email: discovery.gmEmail || existingCoach.email,
+            phone: discovery.gmPhone || existingCoach.phone,
+            isGM: true,
+            gmVerified: true,
+            gmPriority: priority,
+            featuredContact: priority === 1,
+            updatedAt: new Date(),
+          })
+          .where(eq(coaches.id, existingCoach.id))
+          .returning();
+        
+        resultCoach = updated;
+      } else {
+        // New coach - insert
+        console.log(`[GM Approve] Creating new coach: ${firstName} ${lastName}`);
+        const [newCoach] = await db
+          .insert(coaches)
+          .values({
+            firstName,
+            lastName,
+            schoolName: discovery.schoolName,
+            positionTitle: discovery.gmTitle,
+            twitter: discovery.gmTwitter,
+            email: discovery.gmEmail,
+            phone: discovery.gmPhone,
+            isGM: true,
+            gmVerified: true,
+            gmPriority: priority,
+            featuredContact: priority === 1,
+          })
+          .returning();
+        
+        resultCoach = newCoach;
+      }
 
       // Update discovery status
       await db
@@ -8393,7 +8453,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
         })
         .where(eq(gmDiscovery.id, id));
 
-      res.json({ success: true, coach: newCoach[0] });
+      res.json({ success: true, coach: resultCoach });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

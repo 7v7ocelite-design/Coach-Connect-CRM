@@ -1,0 +1,47 @@
+## INTENT: FIX BUG #2 - DUPLICATE COACHES & MOVEMENT TRACKING
+# Ref: CFB Portal Improvement Plan [Source 10, 11]
+# Context: We have duplicates (e.g., Samie Parker x3) because the system treats school changes as new coaches.
+# Goal: Transition to a "Single Identity" model where we track career history in JSONB columns.
+
+# STEP 1: DATABASE MIGRATION
+# Modify the 'coaches' table schema to support history tracking.
+# Run this SQL (or creating a migration file):
+
+ALTER TABLE coaches
+ADD COLUMN IF NOT EXISTS previous_schools JSONB DEFAULT '[]',
+ADD COLUMN IF NOT EXISTS move_history JSONB DEFAULT '[]',
+ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT false,
+ADD COLUMN IF NOT EXISTS last_verified TIMESTAMP DEFAULT NOW();
+
+# STEP 2: UPDATE BACKEND LOGIC (Smart Upsert)
+# Locate the coach import/sync logic (likely in 'server/services' or 'server/routes.ts').
+# Refactor the "Upsert" logic to follow this flow:
+
+1. Search for coach by `first_name` + `last_name`.
+2. IF match found AND `school` is DIFFERENT:
+   - This is a COACHING MOVE (not a new coach).
+   - Push the current `school` + `year` into the `previous_schools` JSON array.
+   - Create a record in `move_history`: { from: old_school, to: new_school, date: now() }.
+   - UPDATE the existing record with the new `school` and `title`.
+   - Set `updated_at` to now.
+3. IF match found AND `school` is SAME:
+   - Just update fields (email, twitter, phone) if they changed.
+4. IF no match:
+   - Create new record (standard insert).
+
+# STEP 3: BUILD ADMIN DUPLICATE MANAGER
+# Create a new page: `client/src/pages/AdminDuplicates.tsx`
+# Features:
+1. Fetch all coaches where `first_name` + `last_name` appears > 1 time.
+2. Display them in groups (e.g., "Samie Parker (3 records)").
+3. detailed "Merge" UI:
+   - Allow me to select the "Master" record (usually the newest school).
+   - Button: "Merge & Archive Others".
+   - Logic: Copy old schools from duplicates into the Master's `previous_schools`, then set `is_archived = true` on the duplicates (soft delete).
+
+# STEP 4: CLEAN UP DATA
+# Create a specific backend route `POST /api/admin/fix-duplicates` that I can trigger once to clean up the existing Samie Parker records specifically as a test case.
+🧠 Strategic Context for You
+1. Why JSONB? [Source 11] explicitly requests previous_schools and move_history as JSONB. This is "Future-Proof" [Source 88] because it allows you to store complex tenure data (e.g., "Rice: 2020-2022") without creating a heavy relational table for every job change.
+2. The "Merge" Strategy: Since you already have bad data (duplicates), simply changing the import logic won't fix the past. Step 3 (Admin UI) gives you a "Control Knob" [Source 90] to manually resolve conflicts when the AI isn't 100% sure.
+3. Samie Parker Logic: By setting is_archived = true instead of DELETE, you preserve the database integrity in case a user had "Saved" the old version of Samie Parker to their board [Source 9, 10]. The frontend will just filter out archived coaches.

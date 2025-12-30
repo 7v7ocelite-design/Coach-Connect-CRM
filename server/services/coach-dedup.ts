@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { coaches } from '../../shared/schema';
-import { eq, and, sql, inArray } from 'drizzle-orm';
+import { eq, and, sql, inArray, ilike } from 'drizzle-orm';
 
 interface MoveHistoryEntry {
   from: string;
@@ -92,11 +92,16 @@ export async function detectCoachingMove(
   newSchool: string,
   newPosition: string
 ) {
+  // Normalize inputs for case-insensitive comparison
+  const normalizedFirst = firstName.trim();
+  const normalizedLast = lastName.trim();
+  const normalizedSchool = newSchool.trim().toLowerCase();
+  
   const existing = await db.select()
     .from(coaches)
     .where(and(
-      eq(coaches.firstName, firstName),
-      eq(coaches.lastName, lastName),
+      ilike(coaches.firstName, normalizedFirst),
+      ilike(coaches.lastName, normalizedLast),
       sql`(is_archived = false OR is_archived IS NULL)`
     ))
     .limit(1);
@@ -106,8 +111,10 @@ export async function detectCoachingMove(
   }
   
   const coach = existing[0];
+  const existingSchool = (coach.schoolName || '').trim().toLowerCase();
   
-  if (coach.schoolName === newSchool) {
+  // Compare schools case-insensitively
+  if (existingSchool === normalizedSchool) {
     return { isMove: false, existingCoach: coach };
   }
   
