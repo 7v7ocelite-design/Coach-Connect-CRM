@@ -584,13 +584,14 @@ export async function registerRoutes(
 
   // Get user activity stats
   app.get("/api/user/activity-stats", async (req, res) => {
-    if (!req.isAuthenticated?.() || !req.user) {
+    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+    
+    if (!userId) {
       return res.json({ viewedCount: 0, savedCount: 0, contactedCount: 0 });
     }
 
     try {
       const { userActivityStats } = await import("@shared/schema");
-      const userId = (req.user as any).id;
 
       const stats = await db
         .select()
@@ -615,13 +616,14 @@ export async function registerRoutes(
 
   // Track coach view
   app.post("/api/user/track-view/:coachId", async (req, res) => {
-    if (!req.isAuthenticated?.() || !req.user) {
+    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+    
+    if (!userId) {
       return res.json({ success: false });
     }
 
     try {
       const { userActivityStats } = await import("@shared/schema");
-      const userId = (req.user as any).id;
       const { coachId } = req.params;
 
       const existing = await db
@@ -662,13 +664,14 @@ export async function registerRoutes(
 
   // Track coach contact
   app.post("/api/user/track-contact/:coachId", async (req, res) => {
-    if (!req.isAuthenticated?.() || !req.user) {
+    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+    
+    if (!userId) {
       return res.json({ success: false });
     }
 
     try {
       const { userActivityStats } = await import("@shared/schema");
-      const userId = (req.user as any).id;
       const { coachId } = req.params;
 
       const existing = await db
@@ -709,13 +712,14 @@ export async function registerRoutes(
 
   // Update saved count (called when saving/unsaving)
   app.post("/api/user/update-saved-count", async (req, res) => {
-    if (!req.isAuthenticated?.() || !req.user) {
+    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+    
+    if (!userId) {
       return res.json({ success: false });
     }
 
     try {
       const { userActivityStats } = await import("@shared/schema");
-      const userId = (req.user as any).id;
       const { delta } = req.body; // +1 or -1
 
       const existing = await db
