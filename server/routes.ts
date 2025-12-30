@@ -4050,14 +4050,22 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Save a coach
   app.post("/api/saved-coaches", async (req, res) => {
     try {
+      console.log('[SaveCoach] Session:', { 
+        userId: req.session?.userId, 
+        isAdmin: req.session?.isAdmin, 
+        adminId: req.session?.adminId,
+        sessionId: req.sessionID 
+      });
       const userId =
         req.session?.userId ||
         (req.session?.isAdmin ? req.session?.adminId : null);
       if (!userId) {
+        console.log('[SaveCoach] No userId found, returning 401');
         return res
           .status(401)
           .json({ error: "Not authenticated", requiresLogin: true });
       }
+      console.log('[SaveCoach] Using userId:', userId);
       const { coachId, priority, status } = req.body;
 
       if (!coachId) {
