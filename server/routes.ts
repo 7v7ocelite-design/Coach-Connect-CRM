@@ -4066,34 +4066,67 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   // Save a coach
   app.post("/api/saved-coaches", async (req, res) => {
+    console.log('=== [POST /api/saved-coaches] START ===');
+    
     try {
+      // Get user ID from session
+      const sessionUserId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+      console.log('[SaveCoach] Session user ID:', sessionUserId);
       console.log('[SaveCoach] Session:', { 
         userId: req.session?.userId, 
         isAdmin: req.session?.isAdmin, 
         adminId: req.session?.adminId,
         sessionId: req.sessionID 
       });
-      const userId =
-        req.session?.userId ||
-        (req.session?.isAdmin ? req.session?.adminId : null);
-      if (!userId) {
+      
+      if (!sessionUserId) {
         console.log('[SaveCoach] No userId found, returning 401');
-        return res
-          .status(401)
-          .json({ error: "Not authenticated", requiresLogin: true });
+        return res.status(401).json({ error: 'Not authenticated', requiresLogin: true });
       }
-      console.log('[SaveCoach] Using userId:', userId);
+      
       const { coachId, priority, status } = req.body;
-
+      console.log('[SaveCoach] Coach ID from body:', coachId);
+      
       if (!coachId) {
-        return res.status(400).json({ error: "Coach ID is required" });
+        return res.status(400).json({ error: 'Coach ID required' });
       }
-
-      const saved = await storage.saveCoach(userId, coachId, priority, status);
-      res.status(201).json(saved);
-    } catch (error) {
-      console.error("Error saving coach:", error);
-      res.status(500).json({ error: "Failed to save coach" });
+      
+      // Verify user exists in users table (foreign key constraint)
+      const userExists = await storage.getUser(sessionUserId);
+      console.log('[SaveCoach] User exists check:', userExists ? 'found' : 'not found');
+      
+      if (!userExists) {
+        console.log('[SaveCoach] ERROR: User not found in users table');
+        return res.status(400).json({ error: 'User not found' });
+      }
+      
+      // Verify coach exists
+      const coachExists = await storage.getCoach(coachId);
+      console.log('[SaveCoach] Coach exists check:', coachExists ? 'found' : 'not found');
+      
+      if (!coachExists) {
+        console.log('[SaveCoach] ERROR: Coach not found in coaches table');
+        return res.status(400).json({ error: 'Coach not found' });
+      }
+      
+      const saved = await storage.saveCoach(sessionUserId, coachId, priority, status);
+      console.log('[SaveCoach] Insert successful:', saved);
+      res.status(201).json({ success: true, savedCoach: saved });
+    } catch (error: any) {
+      console.error('=== [SaveCoach] ERROR ===');
+      console.error('Name:', error.name);
+      console.error('Message:', error.message);
+      console.error('Stack:', error.stack);
+      
+      // Check for specific constraint errors
+      if (error.message?.includes('foreign key constraint')) {
+        return res.status(400).json({ 
+          error: 'Invalid user or coach ID',
+          details: 'The user or coach does not exist in the database'
+        });
+      }
+      
+      res.status(500).json({ error: 'Failed to save coach', details: error.message });
     }
   });
 
