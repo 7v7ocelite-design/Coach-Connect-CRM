@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -20,17 +21,6 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import ChatWidget from "@/components/ChatWidget";
 
-let PLUS_PRICE_ID = "price_1Se5NlFfJcxG7QvgBCJ4CypQ";
-let PRO_PRICE_ID = "price_1SfpCCFfJcxG7QvglfkG0n5C";
-
-fetch("/api/stripe/config")
-  .then(res => res.json())
-  .then(config => {
-    if (config.prices?.plus) PLUS_PRICE_ID = config.prices.plus;
-    if (config.prices?.pro) PRO_PRICE_ID = config.prices.pro;
-  })
-  .catch(() => {});
-
 interface PlanFeature {
   text: string;
   included: boolean;
@@ -49,84 +39,102 @@ interface PricingPlan {
   buttonVariant: "default" | "outline" | "secondary";
 }
 
-const plans: PricingPlan[] = [
-  {
-    id: "free",
-    name: "Free",
-    tagline: "Get Started",
-    price: "$0",
-    period: "",
-    features: [
-      { text: "Limited coach database access (no contact info)", included: true },
-      { text: "See total coaches by division (FBS, FCS, etc.)", included: true },
-      { text: "3 free AI Portal Advisor questions", included: true },
-      { text: "Full coach contacts", included: false },
-      { text: "Match results", included: false },
-      { text: "Unlimited AI Assistant", included: false },
-    ],
-    buttonText: "Sign up free",
-    buttonVariant: "outline",
-  },
-  {
-    id: "weekly",
-    name: "Weekly Pass",
-    tagline: "Try It Out",
-    price: "$8.99",
-    period: "/week",
-    priceId: PLUS_PRICE_ID,
-    features: [
-      { text: "Full coach contact info (emails & phones)", included: true },
-      { text: "Transfer Portal Intel", included: true },
-      { text: "View all match results", included: true },
-      { text: "AI Portal Advisor (unlimited)", included: true },
-      { text: "Email support", included: true },
-      { text: "Cancel anytime", included: true },
-    ],
-    buttonText: "Start Weekly – $8.99",
-    buttonVariant: "default",
-  },
-  {
-    id: "monthly",
-    name: "Monthly",
-    tagline: "Best Value",
-    price: "$29.99",
-    period: "/month",
-    priceId: PRO_PRICE_ID,
-    popular: true,
-    features: [
-      { text: "Everything in Weekly, plus:", included: true },
-      { text: "Save 17% vs weekly", included: true },
-      { text: "Priority match notifications", included: true },
-      { text: "Advanced school fit analysis", included: true },
-      { text: "Priority support", included: true },
-      { text: "Full portal window coverage", included: true },
-    ],
-    buttonText: "Start Monthly – $29.99",
-    buttonVariant: "default",
-  },
-  {
-    id: "portal",
-    name: "Portal Pass",
-    tagline: "Full Window Access",
-    price: "$49.99",
-    period: "one-time",
-    features: [
-      { text: "Everything in Monthly", included: true },
-      { text: "Access through entire Jan 2-16 window", included: true },
-      { text: "Unlimited coach contacts", included: true },
-      { text: "Unlimited AI assistance", included: true },
-      { text: "One-on-one strategy session", included: true },
-      { text: "No recurring charges", included: true },
-    ],
-    buttonText: "Get Portal Pass – $49.99",
-    buttonVariant: "secondary",
-  },
-];
+interface StripeConfig {
+  publishableKey: string;
+  prices: {
+    plus: string | null;
+    pro: string | null;
+  };
+}
 
 export default function Pricing() {
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+
+  const { data: stripeConfig } = useQuery<StripeConfig>({
+    queryKey: ["/api/stripe/config"],
+    queryFn: async () => {
+      const res = await fetch("/api/stripe/config", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch Stripe config");
+      return res.json();
+    },
+    staleTime: 1000 * 60 * 60,
+  });
+
+  const plans: PricingPlan[] = useMemo(() => [
+    {
+      id: "free",
+      name: "Free",
+      tagline: "Get Started",
+      price: "$0",
+      period: "",
+      features: [
+        { text: "Limited coach database access (no contact info)", included: true },
+        { text: "See total coaches by division (FBS, FCS, etc.)", included: true },
+        { text: "3 free AI Portal Advisor questions", included: true },
+        { text: "Full coach contacts", included: false },
+        { text: "Match results", included: false },
+        { text: "Unlimited AI Assistant", included: false },
+      ],
+      buttonText: "Sign up free",
+      buttonVariant: "outline",
+    },
+    {
+      id: "weekly",
+      name: "Weekly Pass",
+      tagline: "Try It Out",
+      price: "$8.99",
+      period: "/week",
+      priceId: stripeConfig?.prices?.plus || undefined,
+      features: [
+        { text: "Full coach contact info (emails & phones)", included: true },
+        { text: "Transfer Portal Intel", included: true },
+        { text: "View all match results", included: true },
+        { text: "AI Portal Advisor (unlimited)", included: true },
+        { text: "Email support", included: true },
+        { text: "Cancel anytime", included: true },
+      ],
+      buttonText: "Start Weekly – $8.99",
+      buttonVariant: "default",
+    },
+    {
+      id: "monthly",
+      name: "Monthly",
+      tagline: "Best Value",
+      price: "$29.99",
+      period: "/month",
+      priceId: stripeConfig?.prices?.pro || undefined,
+      popular: true,
+      features: [
+        { text: "Everything in Weekly, plus:", included: true },
+        { text: "Save 17% vs weekly", included: true },
+        { text: "Priority match notifications", included: true },
+        { text: "Advanced school fit analysis", included: true },
+        { text: "Priority support", included: true },
+        { text: "Full portal window coverage", included: true },
+      ],
+      buttonText: "Start Monthly – $29.99",
+      buttonVariant: "default",
+    },
+    {
+      id: "portal",
+      name: "Portal Pass",
+      tagline: "Full Window Access",
+      price: "$49.99",
+      period: "one-time",
+      features: [
+        { text: "Everything in Monthly", included: true },
+        { text: "Access through entire Jan 2-16 window", included: true },
+        { text: "Unlimited coach contacts", included: true },
+        { text: "Unlimited AI assistance", included: true },
+        { text: "One-on-one strategy session", included: true },
+        { text: "No recurring charges", included: true },
+      ],
+      buttonText: "Get Portal Pass – $49.99",
+      buttonVariant: "secondary",
+    },
+  ], [stripeConfig]);
 
   const handlePlanSelect = async (plan: PricingPlan) => {
     if (plan.id === "free") {
