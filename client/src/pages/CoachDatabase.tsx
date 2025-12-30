@@ -28,6 +28,8 @@ import {
   Loader2,
   Zap,
   Gamepad2,
+  List,
+  Map,
 } from "lucide-react";
 import { HeaderStatPill } from "@/components/ncaa";
 import CoachContactButtons from "@/components/CoachContactButtons";
@@ -59,6 +61,7 @@ import ChatWidget from "@/components/ChatWidget";
 import RosterAnalysisModal from "@/components/RosterAnalysisModal";
 import UpgradeModal from "@/components/UpgradeModal";
 import SchoolProfileModal from "@/components/SchoolProfileModal";
+import SchoolMapView from "@/components/SchoolMapView";
 import { useToast } from "@/hooks/use-toast";
 
 const FREE_SAVE_LIMIT = 3;
@@ -78,16 +81,31 @@ const cleanSchoolName = (name: string | null | undefined): string => {
 };
 
 export default function CoachDatabase() {
+  const [location, setLocation] = useLocation();
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
   const initialState = urlParams.get("state") || "";
   const initialSearch = urlParams.get("search") || "";
+  const initialView = urlParams.get("view") === "map" ? "map" : "list";
   
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [stateFilter, setStateFilter] = useState(initialState);
   const [divisionFilter, setDivisionFilter] = useState("");
   const [positionFilter, setPositionFilter] = useState("");
   const [gmOnlyFilter, setGmOnlyFilter] = useState(false);
+  const [viewMode, setViewModeState] = useState<"list" | "map">(initialView);
+
+  const setViewMode = (mode: "list" | "map") => {
+    setViewModeState(mode);
+    const params = new URLSearchParams(searchString);
+    if (mode === "map") {
+      params.set("view", "map");
+    } else {
+      params.delete("view");
+    }
+    const newSearch = params.toString();
+    setLocation(`/database${newSearch ? `?${newSearch}` : ""}`);
+  };
   const [editCoach, setEditCoach] = useState<Coach | null>(null);
   const [deleteCoach, setDeleteCoach] = useState<Coach | null>(null);
   const [rosterCoach, setRosterCoach] = useState<Coach | null>(null);
@@ -106,12 +124,14 @@ export default function CoachDatabase() {
     const params = new URLSearchParams(searchString);
     const stateFromUrl = params.get("state");
     const searchFromUrl = params.get("search");
+    const viewFromUrl = params.get("view");
     if (stateFromUrl) {
       setStateFilter(stateFromUrl);
     }
     if (searchFromUrl !== null) {
       setSearchTerm(searchFromUrl);
     }
+    setViewModeState(viewFromUrl === "map" ? "map" : "list");
   }, [searchString]);
 
   // Fetch user activity stats
@@ -621,18 +641,47 @@ export default function CoachDatabase() {
               Clear
             </Button>
           )}
+          
+          {/* View Toggle */}
+          <div className="flex gap-2 ml-auto">
+            <Button
+              variant={viewMode === "list" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setViewMode("list")}
+              className={viewMode === "list" ? "bg-primary text-white" : ""}
+              data-testid="button-view-list"
+            >
+              <List className="h-4 w-4 mr-1" />
+              List
+            </Button>
+            <Button
+              variant={viewMode === "map" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setViewMode("map")}
+              className={viewMode === "map" ? "bg-primary text-white" : ""}
+              data-testid="button-view-map"
+            >
+              <Map className="h-4 w-4 mr-1" />
+              Map
+            </Button>
+          </div>
         </div>
 
         {/* Results Count */}
-        {!isLoading && (
+        {!isLoading && viewMode === "list" && (
           <div className="text-sm text-muted-foreground">
             Showing <span className="font-semibold text-foreground">{totalCount.toLocaleString()}</span> coaches
             {(searchTerm || stateFilter || divisionFilter || positionFilter) && " matching your criteria"}
           </div>
         )}
 
-        {/* Coach Grid */}
-        {isLoading ? (
+        {/* Map View */}
+        {viewMode === "map" ? (
+          <SchoolMapView 
+            onSelectState={(abbr) => setStateFilter(abbr)} 
+            currentStateFilter={stateFilter}
+          />
+        ) : isLoading ? (
           <div className="text-center py-12 text-muted-foreground">
             Loading coaches...
           </div>

@@ -77,7 +77,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Saved Coaches", icon: Heart, href: "/saved-coaches" },
     { label: "My Board", icon: ClipboardList, href: "/recruiting-board" },
     { label: "Live News", icon: Radio, href: "/live-news" },
-    { label: "School Map", icon: MapPin, href: "/map" },
+    { label: "School Map", icon: MapPin, href: "/database?view=map" },
     { label: "My Profile", icon: UserCircle, href: "/profile" },
     ...(isAdmin ? [{ label: "Settings", icon: Settings, href: "/admin" }] : []),
   ];
