@@ -21,7 +21,10 @@ import {
   Gamepad2,
   MapPin,
   Calculator,
-  UserCircle
+  UserCircle,
+  ChevronLeft,
+  ChevronRight,
+  Lightbulb
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,7 +37,9 @@ import { CountdownBanner } from "@/components/CountdownTimer";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState("");
   const { user, hasActiveSubscription, signOut, loading: authLoading } = useAuth();
 
   const { data: adminStatus } = useQuery({
@@ -57,20 +62,24 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     return user.email.charAt(0).toUpperCase();
   };
 
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (globalSearch.trim()) {
+      setLocation(`/database?search=${encodeURIComponent(globalSearch.trim())}`);
+    }
+  };
+
   const navItems = [
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+    { label: "QB Opportunities", icon: Target, href: "/my-opportunities" },
     { label: "Coach Database", icon: Users, href: "/database" },
+    { label: "Research Insights", icon: Lightbulb, href: "/intel" },
     { label: "Saved Coaches", icon: Heart, href: "/saved-coaches" },
     { label: "My Board", icon: ClipboardList, href: "/recruiting-board" },
-    { label: "My Matches", icon: Target, href: "/my-opportunities" },
-    { label: "Opportunities", icon: Flame, href: "/opportunities" },
-    { label: "Portal Intel", icon: Zap, href: "/intel" },
     { label: "Live News", icon: Radio, href: "/live-news" },
     { label: "School Map", icon: MapPin, href: "/map" },
-    { label: "Find Your Fit", icon: Search, href: "/find-fit" },
-    { label: "Eligibility Calculator", icon: Calculator, href: "/eligibility" },
     { label: "My Profile", icon: UserCircle, href: "/profile" },
-    ...(isAdmin ? [{ label: "Admin & AI", icon: Settings, href: "/admin" }] : []),
+    ...(isAdmin ? [{ label: "Settings", icon: Settings, href: "/admin" }] : []),
   ];
 
   return (
@@ -82,21 +91,24 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Sidebar */}
       <aside 
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar border-r border-sidebar-border transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-auto",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          "fixed inset-y-0 left-0 z-50 bg-white border-r border-border transition-all duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-auto shadow-sm",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+          sidebarCollapsed ? "w-16" : "w-64"
         )}
       >
         <div className="h-full flex flex-col">
           {/* Logo */}
-          <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
+          <div className="h-16 flex items-center px-4 border-b border-border/50">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#D4A843] to-[#b58d33] flex items-center justify-center shadow-md">
-                <Trophy className="h-5 w-5 text-white" />
+              <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shadow-md flex-shrink-0">
+                <Trophy className="h-5 w-5 text-primary-foreground" />
               </div>
-              <div className="font-heading text-xl font-bold tracking-wider">
-                <span className="text-gray-900">CFB</span>
-                <span className="text-[#8B6914]">PIPELINE</span>
-              </div>
+              {!sidebarCollapsed && (
+                <div className="font-heading text-xl font-bold tracking-wider">
+                  <span className="text-foreground">CFB</span>
+                  <span className="text-primary">PIPELINE</span>
+                </div>
+              )}
             </div>
             <Button 
               variant="ghost" 
@@ -109,70 +121,88 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Nav */}
-          <nav className="flex-1 px-3 py-6 space-y-1">
+          <nav className="flex-1 px-2 py-4 space-y-1">
             {navItems.map((item) => {
               const isActive = location === item.href;
               return (
                 <Link key={item.href} href={item.href}>
                   <div 
                     className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors cursor-pointer group",
+                      "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer group",
                       isActive 
-                        ? "bg-[#D4A843]/15 text-[#8B6914] border-l-4 border-[#D4A843]" 
-                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                        ? "bg-primary text-primary-foreground shadow-sm" 
+                        : "text-muted-foreground hover:bg-secondary hover:text-primary",
+                      sidebarCollapsed && "justify-center px-2"
                     )}
+                    title={sidebarCollapsed ? item.label : undefined}
                   >
-                    <item.icon className={cn("h-5 w-5", isActive ? "text-[#8B6914]" : "text-gray-400 group-hover:text-gray-700")} />
-                    {item.label}
+                    <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary")} />
+                    {!sidebarCollapsed && item.label}
                   </div>
                 </Link>
               );
             })}
           </nav>
 
+          {/* Collapse Toggle - Desktop Only */}
+          <div className="hidden lg:block px-2 py-2 border-t border-border/50">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="w-full justify-center text-muted-foreground hover:text-primary hover:bg-secondary"
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            >
+              {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            </Button>
+          </div>
+
           {/* User Profile */}
-          <div className="p-4 border-t border-sidebar-border">
+          <div className="p-3 border-t border-border/50">
             {user ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-9 w-9 border border-border">
-                    <AvatarFallback className={hasActiveSubscription ? "bg-[#D4A843] text-white" : "bg-gray-200 text-gray-600"}>
+              <div className={cn("space-y-2", sidebarCollapsed && "flex flex-col items-center")}>
+                <div className={cn("flex items-center gap-3", sidebarCollapsed && "justify-center")}>
+                  <Avatar className="h-9 w-9 border-2 border-primary/20">
+                    <AvatarFallback className={hasActiveSubscription ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}>
                       {getUserInitials()}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">{user.email}</p>
-                    <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
-                      {hasActiveSubscription ? (
-                        <>
-                          <Crown className="h-3 w-3 text-yellow-400" />
-                          <span className="text-yellow-400">Premium</span>
-                        </>
-                      ) : 'Free Plan'}
-                    </p>
-                  </div>
+                  {!sidebarCollapsed && (
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">{user.email}</p>
+                      <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                        {hasActiveSubscription ? (
+                          <>
+                            <Crown className="h-3 w-3 text-primary" />
+                            <span className="text-primary">Premium</span>
+                          </>
+                        ) : 'Free Plan'}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="w-full justify-start text-muted-foreground hover:text-foreground hover:bg-secondary"
-                  onClick={handleSignOut}
-                  data-testid="button-signout"
-                >
-                  <LogOut className="h-4 w-4 mr-2" />
-                  Sign Out
-                </Button>
+                {!sidebarCollapsed && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="w-full justify-start text-muted-foreground hover:text-primary hover:bg-secondary"
+                    onClick={handleSignOut}
+                    data-testid="button-signout"
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Sign Out
+                  </Button>
+                )}
               </div>
             ) : (
               <Link href="/login">
                 <Button 
                   variant="outline" 
                   size="sm" 
-                  className="w-full justify-start border-border hover:bg-secondary"
+                  className={cn("w-full border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground", sidebarCollapsed && "px-2")}
                   data-testid="button-sidebar-signin"
                 >
-                  <LogIn className="h-4 w-4 mr-2" />
-                  Sign In
+                  <LogIn className="h-4 w-4" />
+                  {!sidebarCollapsed && <span className="ml-2">Sign In</span>}
                 </Button>
               </Link>
             )}
@@ -182,31 +212,44 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Header */}
-        <header className="h-16 border-b border-gray-200 bg-white/90 backdrop-blur-md sticky top-0 z-40 px-6 flex items-center justify-between shadow-sm">
+        {/* Header with Global Search */}
+        <header className="h-16 border-b border-border bg-card sticky top-0 z-40 px-4 lg:px-6 flex items-center gap-4 shadow-sm">
           <Button 
             variant="ghost" 
             size="icon" 
-            className="lg:hidden -ml-2 mr-2"
+            className="lg:hidden -ml-2"
             onClick={() => setSidebarOpen(true)}
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-5 w-5 text-muted-foreground" />
           </Button>
 
-          <div className="flex-1" />
+          {/* Global Search */}
+          <form onSubmit={handleGlobalSearch} className="flex-1 max-w-xl">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Search coaches, schools, players..."
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                className="pl-10 bg-secondary border-border focus:border-primary focus:ring-primary/20"
+                data-testid="input-global-search"
+              />
+            </div>
+          </form>
 
           <div className="flex items-center gap-3">
             {user && <NotificationBell />}
             
             {user ? (
               hasActiveSubscription ? (
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-[#D4A843]/20 to-[#D4A843]/5 rounded-full border border-[#D4A843]/30">
-                  <Crown className="h-4 w-4 text-[#8B6914]" />
-                  <span className="text-sm font-medium text-[#8B6914]" data-testid="badge-premium">Premium</span>
+                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-primary/10 rounded-full border border-primary/20">
+                  <Crown className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-medium text-primary" data-testid="badge-premium">Premium</span>
                 </div>
               ) : (
                 <Link href="/pricing">
-                  <Button size="sm" className="bg-[#D4A843] hover:bg-[#b58d33] text-white shadow-md" data-testid="button-upgrade-header">
+                  <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-md" data-testid="button-upgrade-header">
                     <Crown className="h-3.5 w-3.5 mr-1.5" />
                     Upgrade
                   </Button>
@@ -214,7 +257,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               )
             ) : (
               <Link href="/login">
-                <Button size="sm" variant="outline" data-testid="button-signin-header">
+                <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" data-testid="button-signin-header">
                   Sign In
                 </Button>
               </Link>
@@ -223,7 +266,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-6 overflow-y-auto">
+        <main className="flex-1 p-4 lg:p-6 overflow-y-auto">
           {children}
         </main>
       </div>

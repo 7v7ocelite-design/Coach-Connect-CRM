@@ -59,58 +59,70 @@
 }
 
 :root {
-  /* Light theme - White, Gold (#D4A843), Gray */
-  --background: 0 0% 100%;
-  --foreground: 0 0% 10%;
+  /* Live Green Design System - Field Grey (#F4F7F6) + Live Green (#2D6A4F) */
+  --background: 150 14% 96%;
+  --foreground: 160 10% 15%;
 
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 10%;
+  --card-foreground: 160 10% 15%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 10%;
+  --popover-foreground: 160 10% 15%;
 
-  --primary: 43 65% 55%;
+  --primary: 153 45% 30%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 220 14% 96%;
-  --secondary-foreground: 0 0% 20%;
+  --secondary: 150 10% 92%;
+  --secondary-foreground: 160 10% 20%;
 
-  --muted: 220 14% 96%;
-  --muted-foreground: 220 10% 45%;
+  --muted: 150 10% 92%;
+  --muted-foreground: 160 8% 45%;
 
-  --accent: 43 65% 55%;
+  --accent: 153 45% 30%;
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 220 14% 90%;
-  --input: 220 14% 94%;
-  --ring: 43 65% 55%;
+  --border: 150 10% 88%;
+  --input: 150 10% 92%;
+  --ring: 153 45% 30%;
 
   --radius: 0.625rem;
 
-  --sidebar: 0 0% 98%;
-  --sidebar-foreground: 0 0% 15%;
-  --sidebar-primary: 43 65% 55%;
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 160 10% 15%;
+  --sidebar-primary: 153 45% 30%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 220 14% 94%;
-  --sidebar-accent-foreground: 0 0% 15%;
-  --sidebar-border: 220 14% 90%;
-  --sidebar-ring: 43 65% 55%;
+  --sidebar-accent: 150 14% 96%;
+  --sidebar-accent-foreground: 160 10% 15%;
+  --sidebar-border: 150 10% 88%;
+  --sidebar-ring: 153 45% 30%;
   
-  --chart-1: 43 65% 55%;
+  --chart-1: 153 45% 30%;
   --chart-2: 142 71% 45%;
   --chart-3: 280 65% 60%;
   --chart-4: 199 89% 48%;
   --chart-5: 0 72% 51%;
   
-  --ncaa-green: 142 71% 45%;
+  --ncaa-green: 153 45% 30%;
   --ncaa-gold: 43 65% 55%;
   --ncaa-purple: 280 65% 60%;
   --ncaa-blue: 199 89% 48%;
   --ncaa-red: 0 72% 51%;
+  
+  --live-green: 153 45% 30%;
+  --live-green-hover: 153 45% 24%;
+  --live-green-light: 153 45% 95%;
+  --field-grey: 150 14% 96%;
 }
+
+/* Tailwind-friendly color utilities for Live Green system */
+.bg-live-green { background-color: #2D6A4F; }
+.text-live-green { color: #2D6A4F; }
+.border-live-green { border-color: #2D6A4F; }
+.bg-field-grey { background-color: #F4F7F6; }
+.hover\:bg-live-green-dark:hover { background-color: #1e4d3a; }
 
 .dark {
   --background: 220 20% 7%;
@@ -173,6 +185,17 @@
 .bg-ncaa-purple { background-color: hsl(280 65% 60%); }
 .bg-ncaa-blue { background-color: hsl(199 89% 48%); }
 
+/* Live Green Card System */
+.card-live-border {
+  @apply bg-white rounded-lg shadow-sm border border-gray-100;
+  border-top: 3px solid #2D6A4F;
+}
+
+.card-live-border:hover {
+  @apply shadow-md;
+  transition: all 0.2s ease;
+}
+
 .ovr-badge {
   @apply relative flex items-center justify-center rounded-lg font-heading text-white font-bold;
   text-shadow: 0 2px 4px rgba(0,0,0,0.3);
@@ -211,28 +234,27 @@
 }
 
 .game-card {
-  @apply relative bg-card border border-border rounded-xl overflow-hidden transition-all duration-300;
-  background: linear-gradient(180deg, hsl(220 18% 12%) 0%, hsl(220 18% 9%) 100%);
+  @apply relative bg-white border border-gray-100 rounded-xl overflow-hidden transition-all duration-300 shadow-sm;
+  border-top: 3px solid #2D6A4F;
 }
 
 .game-card:hover {
-  @apply border-primary/50;
-  box-shadow: 0 0 30px rgba(34, 197, 94, 0.15);
+  @apply shadow-md;
+  border-color: #2D6A4F20;
   transform: translateY(-2px);
 }
 
 .game-card-header {
-  @apply p-4 border-b border-border/50;
+  @apply p-4 border-b border-gray-100;
 }
 
 .game-card-body {
   @apply p-4;
 }
 
+/* Legacy hud-stat-card classes - now using inline component styles */
 .hud-stat-card {
-  @apply relative overflow-hidden rounded-xl p-5;
-  background: linear-gradient(135deg, hsl(220 18% 14%) 0%, hsl(220 18% 10%) 100%);
-  border: 1px solid hsl(220 14% 20%);
+  @apply relative overflow-hidden rounded-xl p-5 bg-white border border-gray-100 shadow-sm;
 }
 
 .hud-stat-card::before {
@@ -242,41 +264,43 @@
   left: 0;
   right: 0;
   height: 3px;
+  background: #2D6A4F;
 }
 
-.hud-stat-card.green::before { background: linear-gradient(90deg, hsl(142 71% 45%), hsl(142 71% 35%)); }
-.hud-stat-card.gold::before { background: linear-gradient(90deg, hsl(45 93% 47%), hsl(45 93% 37%)); }
-.hud-stat-card.purple::before { background: linear-gradient(90deg, hsl(280 65% 60%), hsl(280 65% 50%)); }
-.hud-stat-card.blue::before { background: linear-gradient(90deg, hsl(199 89% 48%), hsl(199 89% 38%)); }
+.hud-stat-card.green::before { background: #2D6A4F; }
+.hud-stat-card.gold::before { background: #D4A843; }
+.hud-stat-card.purple::before { background: #8B5CF6; }
+.hud-stat-card.blue::before { background: #0EA5E9; }
 
 .progress-bar-ncaa {
   @apply h-2 rounded-full overflow-hidden;
-  background: hsl(220 14% 20%);
+  background: hsl(150 14% 92%);
 }
 
 .progress-bar-ncaa-fill {
   @apply h-full rounded-full transition-all duration-500;
 }
 
-.progress-bar-ncaa-fill.green { background: linear-gradient(90deg, hsl(142 71% 45%), hsl(142 60% 55%)); }
-.progress-bar-ncaa-fill.gold { background: linear-gradient(90deg, hsl(45 93% 47%), hsl(45 80% 55%)); }
-.progress-bar-ncaa-fill.purple { background: linear-gradient(90deg, hsl(280 65% 60%), hsl(280 55% 70%)); }
+.progress-bar-ncaa-fill.green { background: linear-gradient(90deg, #2D6A4F, #40916C); }
+.progress-bar-ncaa-fill.gold { background: linear-gradient(90deg, #D4A843, #E0B858); }
+.progress-bar-ncaa-fill.purple { background: linear-gradient(90deg, #8B5CF6, #A78BFA); }
 
 .filter-chip {
   @apply px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer;
-  background: hsl(220 16% 16%);
-  border: 1px solid hsl(220 14% 22%);
-  color: hsl(220 10% 70%);
+  background: white;
+  border: 1px solid hsl(150 10% 88%);
+  color: hsl(160 10% 40%);
 }
 
 .filter-chip:hover {
-  background: hsl(220 16% 20%);
-  border-color: hsl(220 14% 28%);
+  background: hsl(150 14% 96%);
+  border-color: #2D6A4F;
+  color: #2D6A4F;
 }
 
 .filter-chip.active {
-  background: hsl(142 71% 45%);
-  border-color: hsl(142 71% 45%);
+  background: #2D6A4F;
+  border-color: #2D6A4F;
   color: white;
 }
 
@@ -289,40 +313,40 @@
 }
 
 .star-rating .star.filled {
-  color: hsl(45 93% 47%);
+  color: #D4A843;
 }
 
 .star-rating .star.empty {
-  color: hsl(220 14% 25%);
+  color: #E5E7EB;
 }
 
 .position-badge {
-  @apply inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider;
+  @apply inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider;
 }
 
-.position-badge.offense { background: hsl(142 71% 20%); color: hsl(142 71% 60%); }
-.position-badge.defense { background: hsl(0 72% 20%); color: hsl(0 72% 65%); }
-.position-badge.special { background: hsl(280 65% 20%); color: hsl(280 65% 70%); }
+.position-badge.offense { background: #2D6A4F15; color: #2D6A4F; border: 1px solid #2D6A4F30; }
+.position-badge.defense { background: #DC262615; color: #DC2626; border: 1px solid #DC262630; }
+.position-badge.special { background: #8B5CF615; color: #7C3AED; border: 1px solid #8B5CF630; }
 
 .division-badge {
-  @apply inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider;
+  @apply inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider;
 }
 
-.division-badge.fbs { background: hsl(142 71% 20%); color: hsl(142 71% 60%); }
-.division-badge.fcs { background: hsl(45 93% 20%); color: hsl(45 93% 60%); }
-.division-badge.d2 { background: hsl(199 89% 20%); color: hsl(199 89% 60%); }
-.division-badge.d3 { background: hsl(280 65% 20%); color: hsl(280 65% 60%); }
+.division-badge.fbs { background: #2D6A4F15; color: #2D6A4F; border: 1px solid #2D6A4F30; }
+.division-badge.fcs { background: #D4A84315; color: #B8922F; border: 1px solid #D4A84330; }
+.division-badge.d2 { background: #0EA5E915; color: #0284C7; border: 1px solid #0EA5E930; }
+.division-badge.d3 { background: #8B5CF615; color: #7C3AED; border: 1px solid #8B5CF630; }
 
 .glow-green {
-  box-shadow: 0 0 20px rgba(34, 197, 94, 0.3), 0 0 40px rgba(34, 197, 94, 0.1);
+  box-shadow: 0 0 15px rgba(45, 106, 79, 0.25);
 }
 
 .glow-gold {
-  box-shadow: 0 0 20px rgba(234, 179, 8, 0.3), 0 0 40px rgba(234, 179, 8, 0.1);
+  box-shadow: 0 0 15px rgba(212, 168, 67, 0.25);
 }
 
 .glow-purple {
-  box-shadow: 0 0 20px rgba(168, 85, 247, 0.3), 0 0 40px rgba(168, 85, 247, 0.1);
+  box-shadow: 0 0 15px rgba(139, 92, 246, 0.25);
 }
 
 .text-gold-gradient {
@@ -352,15 +376,57 @@
 }
 
 .scrollbar-ncaa::-webkit-scrollbar-track {
-  background: hsl(220 18% 10%);
+  background: hsl(150 14% 96%);
   border-radius: 3px;
 }
 
 .scrollbar-ncaa::-webkit-scrollbar-thumb {
-  background: hsl(220 14% 25%);
+  background: hsl(150 10% 80%);
   border-radius: 3px;
 }
 
 .scrollbar-ncaa::-webkit-scrollbar-thumb:hover {
-  background: hsl(220 14% 35%);
+  background: #2D6A4F;
+}
+
+/* Floating Action Button */
+.fab {
+  @apply fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-lg flex items-center justify-center transition-all z-50;
+  background: #2D6A4F;
+  color: white;
+}
+
+.fab:hover {
+  transform: scale(1.1);
+  box-shadow: 0 8px 25px rgba(45, 106, 79, 0.4);
+}
+
+/* Global Search Bar */
+.global-search {
+  @apply w-full max-w-md bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm;
+  transition: all 0.2s ease;
+}
+
+.global-search:focus {
+  @apply outline-none ring-2;
+  border-color: #2D6A4F;
+  ring-color: rgba(45, 106, 79, 0.2);
+}
+
+/* Data Table Styles */
+.data-table {
+  @apply w-full bg-white rounded-lg overflow-hidden;
+  border-top: 3px solid #2D6A4F;
+}
+
+.data-table th {
+  @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider bg-gray-50 text-gray-600;
+}
+
+.data-table td {
+  @apply px-4 py-3 text-sm text-gray-700 border-b border-gray-100;
+}
+
+.data-table tr:hover td {
+  @apply bg-gray-50 cursor-pointer;
 }
