@@ -164,7 +164,7 @@ export default function ProfileWizard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       toast({ title: "Profile saved!", description: "Your profile has been updated." });
-      setLocation("/database");
+      setLocation("/portal-advisor?welcome=true");
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to save profile.", variant: "destructive" });

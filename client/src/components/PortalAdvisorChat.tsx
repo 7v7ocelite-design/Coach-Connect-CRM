@@ -15,11 +15,13 @@ interface ChatMessage {
 
 interface PortalAdvisorChatProps {
   onClose?: () => void;
+  welcomeMessage?: string;
 }
 
-export function PortalAdvisorChat({ onClose }: PortalAdvisorChatProps) {
+export function PortalAdvisorChat({ onClose, welcomeMessage }: PortalAdvisorChatProps) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [input, setInput] = useState('');
+  const [welcomeSent, setWelcomeSent] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
@@ -74,6 +76,14 @@ export function PortalAdvisorChat({ onClose }: PortalAdvisorChatProps) {
       createSession.mutate();
     }
   }, []);
+
+  // Auto-send welcome message when session is ready
+  useEffect(() => {
+    if (sessionId && welcomeMessage && !welcomeSent && !sendMessage.isPending) {
+      setWelcomeSent(true);
+      sendMessage.mutate(welcomeMessage);
+    }
+  }, [sessionId, welcomeMessage, welcomeSent]);
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {

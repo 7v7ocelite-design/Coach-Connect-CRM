@@ -1,8 +1,26 @@
 import { PortalAdvisorChat } from '@/components/PortalAdvisorChat';
 import { ArrowLeft, BookOpen, TrendingUp, Users, GraduationCap } from 'lucide-react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
+import { useQuery } from '@tanstack/react-query';
 
 export default function PortalAdvisor() {
+  const searchString = useSearch();
+  const params = new URLSearchParams(searchString);
+  const isWelcome = params.get('welcome') === 'true';
+
+  const { data: userData } = useQuery({
+    queryKey: ['/api/me'],
+    queryFn: async () => {
+      const res = await fetch('/api/me', { credentials: 'include' });
+      return res.json();
+    },
+  });
+
+  const user = userData?.user;
+  const welcomeMessage = isWelcome && user?.position
+    ? `I just completed my profile as a ${user.position} with ${user.eligibilityYears || 'some'} years of eligibility left. What should I focus on first?`
+    : undefined;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       <div className="container mx-auto px-4 py-8">
@@ -25,7 +43,7 @@ export default function PortalAdvisor() {
 
         <div className="grid lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2">
-            <PortalAdvisorChat />
+            <PortalAdvisorChat welcomeMessage={welcomeMessage} />
           </div>
 
           <div className="space-y-4">
