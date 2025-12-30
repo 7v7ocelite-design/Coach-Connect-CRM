@@ -160,3 +160,39 @@ export async function handleCoachingMove(
   console.log(`[Dedup] Recorded coaching move: ${coach.firstName} ${coach.lastName} from ${coach.schoolName} to ${newSchool}`);
   return { success: true };
 }
+
+export async function batchMergeAllDuplicates() {
+  const duplicates = await findPotentialDuplicates();
+  
+  const results = {
+    processed: 0,
+    merged: 0,
+    archived: 0,
+    errors: [] as string[]
+  };
+
+  for (const row of duplicates) {
+    const ids = row.ids as string[];
+    const firstName = row.first_name as string;
+    const lastName = row.last_name as string;
+
+    if (ids.length < 2) continue;
+
+    const keepId = ids[0];
+    const archiveIds = ids.slice(1);
+
+    try {
+      const result = await mergeCoachRecords(keepId, archiveIds);
+      results.processed++;
+      results.archived += result.merged;
+      results.merged++;
+      console.log(`[BatchMerge] Merged ${firstName} ${lastName}: kept ${keepId}, archived ${archiveIds.length}`);
+    } catch (error: any) {
+      results.errors.push(`${firstName} ${lastName}: ${error.message}`);
+      console.error(`[BatchMerge] Failed to merge ${firstName} ${lastName}:`, error.message);
+    }
+  }
+
+  console.log(`[BatchMerge] Complete: ${results.merged} groups merged, ${results.archived} records archived, ${results.errors.length} errors`);
+  return results;
+}

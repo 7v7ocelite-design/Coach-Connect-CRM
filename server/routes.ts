@@ -1629,6 +1629,22 @@ export async function registerRoutes(
     }
   });
 
+  // POST /api/admin/batch-merge-duplicates - Merge ALL duplicate coaches at once
+  app.post('/api/admin/batch-merge-duplicates', async (req, res) => {
+    if (!req.session?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    
+    try {
+      const { batchMergeAllDuplicates } = await import('./services/coach-dedup');
+      const result = await batchMergeAllDuplicates();
+      return res.json(result);
+    } catch (error) {
+      console.error('[Admin] Error batch merging duplicates:', error);
+      return res.status(500).json({ error: 'Failed to batch merge duplicates' });
+    }
+  });
+
   // Admin dashboard stats
   app.get("/api/admin/stats", async (req, res) => {
     try {
