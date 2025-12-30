@@ -526,7 +526,11 @@ export class DatabaseStorage implements IStorage {
         priority: savedCoaches.priority,
         status: savedCoaches.status,
         notes: savedCoaches.notes,
-        savedAt: savedCoaches.savedAt,
+        positionOrder: savedCoaches.positionOrder,
+        contactedAt: savedCoaches.contactedAt,
+        respondedAt: savedCoaches.respondedAt,
+        createdAt: savedCoaches.createdAt,
+        updatedAt: savedCoaches.updatedAt,
         coach: {
           id: coaches.id,
           firstName: coaches.firstName,
@@ -543,7 +547,7 @@ export class DatabaseStorage implements IStorage {
       .from(savedCoaches)
       .leftJoin(coaches, eq(savedCoaches.coachId, coaches.id))
       .where(eq(savedCoaches.userId, userId))
-      .orderBy(desc(savedCoaches.savedAt));
+      .orderBy(desc(savedCoaches.createdAt));
     return result;
   }
 

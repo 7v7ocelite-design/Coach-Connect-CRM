@@ -9,6 +9,7 @@ import {
   real,
   decimal,
   jsonb,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -359,20 +360,23 @@ export type Message = typeof messages.$inferSelect;
 
 // Saved coaches table for users to save coaches they're interested in
 export const savedCoaches = pgTable("saved_coaches", {
-  id: varchar("id")
-    .primaryKey()
-    .default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(),
-  coachId: varchar("coach_id").notNull(),
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  coachId: uuid("coach_id").notNull(),
   priority: text("priority").default("target"), // target, backup, dream
   status: text("status").default("researching"), // researching, contacted, responded, interviewing
   notes: text("notes"),
-  savedAt: timestamp("saved_at").defaultNow(),
+  positionOrder: integer("position_order").default(0),
+  contactedAt: timestamp("contacted_at", { withTimezone: true }),
+  respondedAt: timestamp("responded_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
 export const insertSavedCoachSchema = createInsertSchema(savedCoaches).omit({
   id: true,
-  savedAt: true,
+  createdAt: true,
+  updatedAt: true,
 });
 export type InsertSavedCoach = z.infer<typeof insertSavedCoachSchema>;
 export type SavedCoach = typeof savedCoaches.$inferSelect;

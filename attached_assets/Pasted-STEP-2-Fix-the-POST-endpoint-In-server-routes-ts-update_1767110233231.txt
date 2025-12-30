@@ -1,0 +1,79 @@
+STEP 2: Fix the POST endpoint
+
+In server/routes.ts, update the POST /api/saved-coaches endpoint:
+```typescript
+app.post('/api/saved-coaches', async (req, res) => {
+  console.log('=== [POST /api/saved-coaches] START ===');
+  
+  try {
+    // Get user ID from session
+    const sessionUserId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
+    console.log('Session user ID:', sessionUserId);
+    
+    if (!sessionUserId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    const { coachId } = req.body;
+    console.log('Coach ID from body:', coachId);
+    
+    if (!coachId) {
+      return res.status(400).json({ error: 'Coach ID required' });
+    }
+    
+    // Verify user exists in users table (foreign key constraint)
+    const userExists = await db.select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, sessionUserId))
+      .limit(1);
+    
+    console.log('User exists check:', userExists);
+    
+    if (userExists.length === 0) {
+      console.log('ERROR: User not found in users table');
+      return res.status(400).json({ error: 'User not found' });
+    }
+    
+    // Check if already saved
+    const existing = await db.select()
+      .from(savedCoaches)
+      .where(and(
+        eq(savedCoaches.userId, sessionUserId),
+        eq(savedCoaches.coachId, coachId)
+      ))
+      .limit(1);
+    
+    if (existing.length > 0) {
+      return res.json({ success: true, message: 'Already saved', savedCoach: existing[0] });
+    }
+    
+    // Insert - use the Drizzle schema property names (camelCase)
+    // Drizzle will automatically map to snake_case based on schema definition
+    const result = await db.insert(savedCoaches).values({
+      userId: sessionUserId,
+      coachId: coachId,
+      status: 'researching',
+      priority: 'target',
+    }).returning();
+    
+    console.log('Insert successful:', result[0]);
+    return res.json({ success: true, savedCoach: result[0] });
+    
+  } catch (error) {
+    console.error('=== ERROR ===');
+    console.error('Name:', error.name);
+    console.error('Message:', error.message);
+    console.error('Stack:', error.stack);
+    
+    // Check for specific constraint errors
+    if (error.message?.includes('foreign key constraint')) {
+      return res.status(400).json({ 
+        error: 'Invalid user or coach ID',
+        details: 'The user or coach does not exist in the database'
+      });
+    }
+    
+    return res.status(500).json({ error: 'Failed to save coach', details: error.message });
+  }
+});
+```
