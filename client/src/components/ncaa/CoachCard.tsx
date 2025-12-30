@@ -20,6 +20,7 @@ interface CoachCardProps {
   onSave?: () => void;
   onViewProfile?: () => void;
   onRecruit?: () => void;
+  onEmail?: () => void;
   className?: string;
 }
 
@@ -38,8 +39,18 @@ export function CoachCard({
   onSave,
   onViewProfile,
   onRecruit,
+  onEmail,
   className
 }: CoachCardProps) {
+  const handleEmailClick = () => {
+    if (onEmail) {
+      onEmail();
+    } else if (onRecruit) {
+      onRecruit();
+    } else if (email) {
+      window.location.href = `mailto:${email}`;
+    }
+  };
   const defaultStats = [
     { label: "EXP", value: "-" },
     { label: "NET", value: email ? "+" : "-" },
@@ -100,12 +111,13 @@ export function CoachCard({
           
           <Button
             size="sm"
-            onClick={onRecruit}
-            className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground"
-            data-testid={`button-recruit-${id}`}
+            onClick={handleEmailClick}
+            disabled={!email && !onEmail && !onRecruit}
+            className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50"
+            data-testid={`button-email-${id}`}
           >
             <Mail className="h-4 w-4 mr-1" />
-            Recruit
+            {email ? "Email" : "Recruit"}
           </Button>
         </div>
       </div>
