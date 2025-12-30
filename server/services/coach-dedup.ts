@@ -1,0 +1,149 @@
+import { db } from '../db';
+import { coaches } from '../../shared/schema';
+import { eq, and, sql } from 'drizzle-orm';
+
+interface MoveHistoryEntry {
+  from: string;
+  to: string;
+  date: string;
+  role: string;
+}
+
+export async function findPotentialDuplicates() {
+  const duplicates = await db.execute(sql`
+    SELECT 
+      first_name, 
+      last_name, 
+      COUNT(*) as count,
+      ARRAY_AGG(id) as ids,
+      ARRAY_AGG(school_name) as schools
+    FROM coaches
+    WHERE is_archived = false OR is_archived IS NULL
+    GROUP BY first_name, last_name
+    HAVING COUNT(*) > 1
+    ORDER BY count DESC
+    LIMIT 100
+  `);
+  
+  return duplicates.rows;
+}
+
+export async function mergeCoachRecords(keepId: string, archiveIds: string[]) {
+  console.log(`[Dedup] Merging coaches - Keep: ${keepId}, Archive: ${archiveIds.join(', ')}`);
+  
+  try {
+    const [keepRecord] = await db.select().from(coaches).where(eq(coaches.id, keepId));
+    
+    if (!keepRecord) {
+      throw new Error(`Coach with id ${keepId} not found`);
+    }
+    
+    const archiveRecords = await db.select().from(coaches).where(
+      sql`id = ANY(ARRAY[${sql.raw(archiveIds.map(id => `'${id}'`).join(','))}]::varchar[])`
+    );
+    
+    const previousSchools: string[] = [
+      ...((keepRecord.previousSchools as string[]) || []),
+      ...archiveRecords.map(r => r.schoolName).filter(Boolean) as string[]
+    ];
+    
+    const moveHistory: MoveHistoryEntry[] = [
+      ...((keepRecord.moveHistory as MoveHistoryEntry[]) || []),
+      ...archiveRecords.map(r => ({
+        from: r.schoolName || 'Unknown',
+        to: keepRecord.schoolName || 'Current',
+        date: new Date().toISOString().slice(0, 7),
+        role: r.positionTitle || 'Unknown'
+      }))
+    ];
+    
+    await db.update(coaches)
+      .set({
+        previousSchools: previousSchools,
+        moveHistory: moveHistory,
+        lastVerifiedAt: new Date(),
+      })
+      .where(eq(coaches.id, keepId));
+    
+    for (const id of archiveIds) {
+      await db.update(coaches)
+        .set({ isArchived: true })
+        .where(eq(coaches.id, id));
+    }
+    
+    console.log(`[Dedup] Successfully merged ${archiveIds.length} duplicates into ${keepId}`);
+    return { success: true, merged: archiveIds.length };
+    
+  } catch (error) {
+    console.error('[Dedup] Error merging coaches:', error);
+    throw error;
+  }
+}
+
+export async function detectCoachingMove(
+  firstName: string, 
+  lastName: string, 
+  newSchool: string,
+  newPosition: string
+) {
+  const existing = await db.select()
+    .from(coaches)
+    .where(and(
+      eq(coaches.firstName, firstName),
+      eq(coaches.lastName, lastName),
+      sql`(is_archived = false OR is_archived IS NULL)`
+    ))
+    .limit(1);
+  
+  if (existing.length === 0) {
+    return { isMove: false, existingCoach: null };
+  }
+  
+  const coach = existing[0];
+  
+  if (coach.schoolName === newSchool) {
+    return { isMove: false, existingCoach: coach };
+  }
+  
+  return { isMove: true, existingCoach: coach };
+}
+
+export async function handleCoachingMove(
+  coachId: string,
+  newSchool: string,
+  newPosition: string
+) {
+  const [coach] = await db.select().from(coaches).where(eq(coaches.id, coachId));
+  
+  if (!coach) {
+    throw new Error(`Coach with id ${coachId} not found`);
+  }
+  
+  const previousSchools: string[] = [
+    ...((coach.previousSchools as string[]) || []),
+    coach.schoolName || ''
+  ].filter(Boolean);
+  
+  const moveHistory: MoveHistoryEntry[] = [
+    ...((coach.moveHistory as MoveHistoryEntry[]) || []),
+    {
+      from: coach.schoolName || 'Unknown',
+      to: newSchool,
+      date: new Date().toISOString().slice(0, 7),
+      role: newPosition
+    }
+  ];
+  
+  await db.update(coaches)
+    .set({
+      schoolName: newSchool,
+      positionTitle: newPosition,
+      previousSchools: previousSchools,
+      moveHistory: moveHistory,
+      lastVerifiedAt: new Date(),
+    })
+    .where(eq(coaches.id, coachId));
+  
+  console.log(`[Dedup] Recorded coaching move: ${coach.firstName} ${coach.lastName} from ${coach.schoolName} to ${newSchool}`);
+  return { success: true };
+}

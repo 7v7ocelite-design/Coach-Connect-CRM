@@ -65,6 +65,11 @@ export const coaches = pgTable("coaches", {
   featuredContact: boolean("featured_contact").default(false),
   verificationStatus: text("verification_status").default("unverified"), // verified, unverified, movement_detected
   lastVerifiedAt: timestamp("last_verified_at"),
+  previousSchools: jsonb("previous_schools").default([]),
+  moveHistory: jsonb("move_history").default([]),
+  isFlaggedDuplicate: boolean("is_flagged_duplicate").default(false),
+  isArchived: boolean("is_archived").default(false),
+  conference: text("conference"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

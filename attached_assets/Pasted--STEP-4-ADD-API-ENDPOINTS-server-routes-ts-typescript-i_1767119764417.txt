@@ -1,0 +1,81 @@
+## STEP 4: ADD API ENDPOINTS (`server/routes.ts`)
+```typescript
+import { findPotentialDuplicates, mergeCoachRecords } from './services/coach-dedup';
+
+// GET /api/admin/duplicates - List potential duplicates
+app.get('/api/admin/duplicates', async (req, res) => {
+  if (!req.session?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  
+  try {
+    const duplicates = await findPotentialDuplicates();
+    return res.json({ duplicates });
+  } catch (error) {
+    console.error('[Admin] Error finding duplicates:', error);
+    return res.status(500).json({ error: 'Failed to find duplicates' });
+  }
+});
+
+// POST /api/admin/merge-coaches - Merge duplicate coaches
+app.post('/api/admin/merge-coaches', async (req, res) => {
+  if (!req.session?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  
+  try {
+    const { keepId, archiveIds } = req.body;
+    
+    if (!keepId || !archiveIds || !Array.isArray(archiveIds)) {
+      return res.status(400).json({ error: 'keepId and archiveIds[] required' });
+    }
+    
+    const result = await mergeCoachRecords(keepId, archiveIds);
+    return res.json(result);
+  } catch (error) {
+    console.error('[Admin] Error merging coaches:', error);
+    return res.status(500).json({ error: 'Failed to merge coaches' });
+  }
+});
+```
+
+---
+
+## STEP 5: UPDATE COACH IMPORT LOGIC
+
+Find where coaches are imported/synced and update to detect moves:
+```typescript
+import { detectCoachingMove, handleCoachingMove } from './services/coach-dedup';
+
+async function importCoach(coachData: any) {
+  const { firstName, lastName, school, position } = coachData;
+  
+  // Check if this is an existing coach who moved
+  const { isMove, existingCoach } = await detectCoachingMove(
+    firstName, 
+    lastName, 
+    school,
+    position
+  );
+  
+  if (isMove && existingCoach) {
+    // Update existing record with move history
+    console.log(`[Import] Coaching move detected: ${firstName} ${lastName}`);
+    await handleCoachingMove(existingCoach.id, school, position);
+    return { action: 'updated', coachId: existingCoach.id };
+  }
+  
+  if (existingCoach) {
+    // Same school, maybe update other fields
+    console.log(`[Import] Coach exists, skipping: ${firstName} ${lastName}`);
+    return { action: 'skipped', coachId: existingCoach.id };
+  }
+  
+  // New coach - insert
+  console.log(`[Import] New coach: ${firstName} ${lastName}`);
+  const result = await db.insert(coaches).values(coachData).returning();
+  return { action: 'inserted', coachId: result[0].id };
+}
+```
+
+---
