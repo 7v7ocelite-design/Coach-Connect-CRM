@@ -39,6 +39,7 @@ import PositionNeedsAdmin from "@/components/admin/PositionNeedsAdmin";
 import CoachTasksAdmin from "@/components/admin/CoachTasksAdmin";
 import { CoachMovementsAdmin } from "@/components/admin/CoachMovementsAdmin";
 import DataConflictsAdmin from "@/components/admin/DataConflictsAdmin";
+import AdminDuplicates from "@/pages/AdminDuplicates";
 import AdminBoard from "@/components/admin/AdminBoard";
 import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
 import { Badge } from "@/components/ui/badge";
@@ -310,7 +311,7 @@ export default function Admin() {
 
           <TabsContent value="movements" className="mt-6">
             <Tabs defaultValue="alerts" className="w-full">
-              <TabsList className="grid w-full grid-cols-3 h-10 mb-4">
+              <TabsList className="grid w-full grid-cols-4 h-10 mb-4">
                 <TabsTrigger value="alerts" data-testid="tab-movement-alerts" className="relative">
                   Movement Alerts
                   {movementAlertsCount?.count > 0 && (
@@ -325,6 +326,9 @@ export default function Admin() {
                 <TabsTrigger value="manual" data-testid="tab-movement-manual">
                   Manual Tracking
                 </TabsTrigger>
+                <TabsTrigger value="duplicates" data-testid="tab-duplicates">
+                  Duplicates
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="alerts">
                 <MovementAlertsAdmin />
@@ -334,6 +338,9 @@ export default function Admin() {
               </TabsContent>
               <TabsContent value="manual">
                 <CoachMovementManager />
+              </TabsContent>
+              <TabsContent value="duplicates">
+                <AdminDuplicates />
               </TabsContent>
             </Tabs>
           </TabsContent>
