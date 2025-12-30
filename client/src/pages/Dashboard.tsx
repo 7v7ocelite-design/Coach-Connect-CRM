@@ -5,14 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
   Users, 
-  Star, 
   Mail, 
   Phone, 
   Calendar,
   Target,
   RefreshCw,
   TrendingDown,
-  Flame,
   School,
   ExternalLink,
   Crown,
@@ -24,7 +22,6 @@ import {
   Eye,
   Heart,
   Search,
-  Filter,
   ChevronRight,
   Gamepad2,
   X
@@ -55,7 +52,6 @@ import { Input } from "@/components/ui/input";
 import { formatDistanceToNow } from "date-fns";
 import {
   HudStatCard,
-  FilterChips,
   CoachCard,
   PositionBadge,
   DivisionBadge,
@@ -134,7 +130,6 @@ export default function Dashboard() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileDismissed, setProfileDismissed] = useState(false);
   const [activeTab, setActiveTab] = useState("recruiting");
-  const [starFilter, setStarFilter] = useState("All");
   
   const [position, setPosition] = useState("");
   const [currentSchool, setCurrentSchool] = useState("");
@@ -513,10 +508,10 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <HudStatCard
-            icon={Star}
-            value={dashboardData?.hotOpportunities?.length || 0}
-            label="Top Opportunities"
-            sublabel={`${userPosition} Positions`}
+            icon={Trophy}
+            value={dashboardData?.stats.totalCoaches || 0}
+            label="Total Coaches"
+            sublabel="In Database"
             color="gold"
           />
           <HudStatCard
@@ -543,21 +538,6 @@ export default function Dashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-4 p-4 rounded-xl bg-secondary/30 border border-border">
-          <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-medium text-muted-foreground">Filters:</span>
-          </div>
-          <FilterChips
-            chips={[
-              { id: "All", label: "All" },
-              { id: "5", label: "5★" },
-              { id: "4", label: "4★" },
-              { id: "3", label: "3★" },
-            ]}
-            selected={starFilter}
-            onSelect={setStarFilter}
-          />
-          <div className="flex-1" />
           <Button 
             variant="outline" 
             size="sm" 
@@ -568,84 +548,27 @@ export default function Dashboard() {
             <Search className="h-4 w-4 mr-2" />
             Search All Coaches
           </Button>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-heading font-bold flex items-center gap-2">
-              <Flame className="h-6 w-6 text-orange-500" />
-              Hot Opportunities for {userPosition}s
-            </h2>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => refetchDashboard()}
-              className="text-muted-foreground hover:text-foreground"
-              data-testid="button-refresh"
-            >
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Refresh
-            </Button>
-          </div>
-
-          {(dashboardData?.hotOpportunities?.length || 0) === 0 ? (
-            <div className="game-card p-8 text-center">
-              <Target className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <p className="text-lg font-heading text-muted-foreground">No hot opportunities right now</p>
-              <p className="text-sm text-muted-foreground mt-2">Check back soon for new openings!</p>
-              <Button 
-                className="mt-4 bg-primary hover:bg-primary/90"
-                onClick={() => navigate("/coaches")}
-              >
-                Browse All Coaches
-              </Button>
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {dashboardData?.hotOpportunities.slice(0, 6).map((opp: any, idx: number) => (
-                <div
-                  key={opp.id || idx}
-                  className="game-card"
-                  data-testid={`card-opportunity-${opp.id || idx}`}
-                >
-                  <div className="game-card-header flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="text-lg font-heading font-bold text-foreground">{opp.schoolName}</h3>
-                      </div>
-                      <p className="text-sm text-muted-foreground">{opp.reason}</p>
-                    </div>
-                  </div>
-                  <div className="game-card-body space-y-3">
-                    <div className="flex gap-2">
-                      <DivisionBadge division={opp.division || "FCS"} />
-                      <Badge variant="outline" className="bg-secondary/50">{opp.conference}</Badge>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 border-border hover:border-primary/50"
-                        onClick={() => navigate('/schools')}
-                        data-testid={`button-view-${opp.id || idx}`}
-                      >
-                        <Eye className="h-4 w-4 mr-1" />
-                        Details
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="flex-1 bg-primary hover:bg-primary/90"
-                        onClick={() => navigate('/coaches')}
-                      >
-                        <Mail className="h-4 w-4 mr-1" />
-                        Contact
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => navigate("/schools")}
+            className="border-border hover:border-primary/50"
+            data-testid="button-browse-schools"
+          >
+            <School className="h-4 w-4 mr-2" />
+            Browse Schools
+          </Button>
+          <div className="flex-1" />
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={() => refetchDashboard()}
+            className="text-muted-foreground hover:text-foreground"
+            data-testid="button-refresh"
+          >
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Refresh
+          </Button>
         </div>
 
         <div className="grid lg:grid-cols-2 gap-6">
