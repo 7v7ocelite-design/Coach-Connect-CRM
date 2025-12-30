@@ -54,6 +54,8 @@ interface Coach {
   positionTitle?: string | null;
   bio?: string | null;
   socialMedia?: string | null;
+  divisionLevel?: string | null;
+  conference?: string | null;
 }
 
 interface QuickEditCoachModalProps {
@@ -83,6 +85,8 @@ export default function QuickEditCoachModal({
   const [phone, setPhone] = useState(coach.phone || "");
   const [positionTitle, setPositionTitle] = useState(coach.positionTitle || "");
   const [schoolName, setSchoolName] = useState(coach.schoolName || "");
+  const [divisionLevel, setDivisionLevel] = useState(coach.divisionLevel || "");
+  const [conference, setConference] = useState(coach.conference || "");
   const [notes, setNotes] = useState(coach.bio || "");
 
   const [reminderPreset, setReminderPreset] = useState<string>("");
@@ -97,6 +101,8 @@ export default function QuickEditCoachModal({
     setPhone(coach.phone || "");
     setPositionTitle(coach.positionTitle || "");
     setSchoolName(coach.schoolName || "");
+    setDivisionLevel(coach.divisionLevel || "");
+    setConference(coach.conference || "");
     setNotes(coach.bio || "");
     setReminderText(`Follow up with Coach ${coach.lastName}`);
   }, [coach]);
@@ -117,11 +123,13 @@ export default function QuickEditCoachModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/coaches/search"] });
       toast({
         title: "Coach Updated",
         description: "Coach information has been saved.",
       });
       onCoachUpdated?.();
+      onOpenChange(false);
     },
     onError: (error: Error) => {
       toast({
@@ -178,6 +186,8 @@ export default function QuickEditCoachModal({
     if (phone !== (coach.phone || "")) updates.phone = phone || null;
     if (positionTitle !== (coach.positionTitle || "")) updates.positionTitle = positionTitle || null;
     if (schoolName !== (coach.schoolName || "")) updates.schoolName = schoolName || null;
+    if (divisionLevel !== (coach.divisionLevel || "")) updates.divisionLevel = divisionLevel || null;
+    if (conference !== (coach.conference || "")) updates.conference = conference || null;
     if (notes !== (coach.bio || "")) updates.bio = notes || null;
 
     if (Object.keys(updates).length === 0) {
@@ -314,18 +324,47 @@ export default function QuickEditCoachModal({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="school" className="flex items-center gap-1">
-                <Building2 className="h-4 w-4" />
-                School
-              </Label>
-              <Input
-                id="school"
-                placeholder="State University"
-                value={schoolName}
-                onChange={(e) => setSchoolName(e.target.value)}
-                data-testid="input-edit-school"
-              />
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="school" className="flex items-center gap-1">
+                  <Building2 className="h-4 w-4" />
+                  School
+                </Label>
+                <Input
+                  id="school"
+                  placeholder="State University"
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  data-testid="input-edit-school"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="division">Division</Label>
+                <Select value={divisionLevel} onValueChange={setDivisionLevel}>
+                  <SelectTrigger data-testid="select-edit-division">
+                    <SelectValue placeholder="Select Division" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="FBS">FBS</SelectItem>
+                    <SelectItem value="FCS">FCS</SelectItem>
+                    <SelectItem value="D2">Division II</SelectItem>
+                    <SelectItem value="D3">Division III</SelectItem>
+                    <SelectItem value="NAIA">NAIA</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="conference">Conference</Label>
+                <Input
+                  id="conference"
+                  placeholder="SEC, Big Ten, etc."
+                  value={conference}
+                  onChange={(e) => setConference(e.target.value)}
+                  data-testid="input-edit-conference"
+                />
+              </div>
             </div>
 
             <div className="space-y-2">

@@ -1,0 +1,51 @@
+NTENT: ENABLE ADMIN EDITING FOR COACHES
+I need to enable "Admin Edit" capabilities for the Coach Cards. currently, the data is read-only.
+
+**Goal:** As an admin, I click the pencil icon on a `CoachCard`, a modal opens, and I can edit ALL coach details (School, Division, Contact Info, Socials, Notes).
+
+**Architecture:**
+1. **Backend:** Update `server/routes.ts` to handle `PATCH /api/coaches/:id`.
+2. **Frontend:** Create a `EditCoachDialog` component to handle the form logic.
+3. **UI:** Connect the existing pencil icon in `CoachCard.tsx` to trigger this dialog.
+
+---
+
+## STEP 1: BACKEND MUTATION (`server/routes.ts`)
+Create a `PATCH` endpoint for `/api/coaches/:id`.
+- **Constraint:** Ensure the user is authenticated (we fixed Auth in Phase 1).
+- **Allowed Fields:** Update the query to allow modifying:
+  - `school`, `division`, `conference`
+  - `firstName`, `lastName`, `title`
+  - `email`, `phone`, `twitter`
+  - `notes`, `bio`
+  - `profileImage`
+- **Validation:** Check if the coach exists before updating.
+
+## STEP 2: CREATE `EditCoachDialog.tsx`
+Create a new component `client/src/components/EditCoachDialog.tsx`.
+- Use a `Dialog` (Modal) UI pattern (using our existing UI library, likely Shadcn).
+- **Form State:** Pre-fill the form with the current coach data.
+- **Fields:** Group them logically:
+  - **Identity:** Name, Title, School, Division.
+  - **Contact:** Email, Phone, Twitter.
+  - **Context:** Notes, Bio.
+- **Action:** On "Save Changes," call the PATCH endpoint using `fetch` with `credentials: 'include'`.
+- **Feedback:** Show a toast notification on success and close the modal.
+
+## STEP 3: UPDATE `CoachCard.tsx`
+- Import `EditCoachDialog`.
+- Add local state `const [isEditOpen, setIsEditOpen] = useState(false)`.
+- **Trigger:** Find the "Pencil" icon button. Attach `onClick={() => setIsEditOpen(true)}`.
+- Pass the current `coach` object and a `onUpdate` callback (to refresh the UI) to the Dialog.
+
+## DEBUGGING & RELIABILITY
+- Add `console.log('[EditCoach] Updating coach:', id)` to the backend.
+- Handle 404s and 500s gracefully in the UI.
+
+Please implement this vertical slice now.
+
+--------------------------------------------------------------------------------
+🧠 Why This Prompt Works (Vibecoding Analysis)
+1. Scope Control (Source): It explicitly lists the fields (School, Division, Notes) so the AI doesn't miss the ones you care about.
+2. Architecture (Source): It forces a Dialog/Modal approach. Without this instruction, AI often tries to make the text "editable inline" directly on the card, which breaks the layout and looks messy.
+3. Persistence (Source): It reminds the AI to use credentials: 'include', leveraging the session fix we implemented in Phase 1 so the server knows who is making the edit.

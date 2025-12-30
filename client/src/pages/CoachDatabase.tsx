@@ -1567,11 +1567,13 @@ function CoachCard({
           positionTitle: coach.positionTitle,
           bio: coach.bio,
           socialMedia: coach.socialMedia,
+          divisionLevel: coach.divisionLevel,
+          conference: coach.conference,
         }}
         open={showEditModal}
         onOpenChange={setShowEditModal}
         onCoachUpdated={() => {
-          queryClient.invalidateQueries({ queryKey: ["/api/coaches"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/coaches/search"] });
         }}
       />
     </motion.div>
