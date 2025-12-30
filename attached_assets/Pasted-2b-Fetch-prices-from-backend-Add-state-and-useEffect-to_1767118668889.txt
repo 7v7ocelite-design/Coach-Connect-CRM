@@ -1,0 +1,95 @@
+2b. Fetch prices from backend
+Add state and useEffect to load prices:
+```typescript
+const [prices, setPrices] = useState<{ plus: string; pro: string } | null>(null);
+
+useEffect(() => {
+  fetch('/api/stripe/config', { credentials: 'include' })
+    .then(res => res.json())
+    .then(data => {
+      console.log('[Pricing] Loaded Stripe config:', data);
+      setPrices(data.prices);
+    })
+    .catch(err => console.error('[Pricing] Failed to load config:', err));
+}, []);
+```
+
+### 2c. Fix the checkout endpoint URL
+Change line 153 (or wherever the fetch is) from:
+```typescript
+const response = await fetch("/api/checkout", {
+```
+
+To:
+```typescript
+const response = await fetch("/api/stripe/create-checkout", {
+```
+
+### 2d. Use dynamic price IDs
+Update the checkout function to use `prices.plus` and `prices.pro` instead of hardcoded values:
+```typescript
+const handleSubscribe = async (tier: 'plus' | 'pro') => {
+  if (!user) {
+    window.location.href = '/login?redirect=/pricing';
+    return;
+  }
+  
+  if (!prices) {
+    toast.error('Pricing not loaded yet');
+    return;
+  }
+  
+  const priceId = tier === 'plus' ? prices.plus : prices.pro;
+  
+  try {
+    const response = await fetch('/api/stripe/create-checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ priceId }),
+      credentials: 'include',
+    });
+    
+    const data = await response.json();
+    
+    if (data.url) {
+      window.location.href = data.url;
+    } else {
+      toast.error(data.error || 'Failed to start checkout');
+    }
+  } catch (error) {
+    console.error('Checkout error:', error);
+    toast.error('Failed to start checkout');
+  }
+};
+```
+
+### 2e. Update button onClick handlers
+```typescript
+// For Plus tier button:
+onClick={() => handleSubscribe('plus')}
+
+// For Pro tier button:
+onClick={() => handleSubscribe('pro')}
+```
+
+### 2f. Add loading state for buttons
+While prices are loading, disable the buttons:
+```typescript
+<button 
+  onClick={() => handleSubscribe('plus')}
+  disabled={!prices}
+  className={!prices ? 'opacity-50 cursor-not-allowed' : ''}
+>
+  {prices ? 'Start Weekly – $8.99' : 'Loading...'}
+</button>
+```
+
+## TASK 3: VERIFY BACKEND CHECKOUT ENDPOINT
+
+Check that `/api/stripe/create-checkout` in `server/routes.ts`:
+1. Receives `priceId` from request body
+2. Gets `userId` from session
+3. Creates Stripe checkout session
+4. Returns `{ url: session.url }`
+
+If the endpoint expects different field names (like `price_id` instead of `priceId`), update the frontend to match.
