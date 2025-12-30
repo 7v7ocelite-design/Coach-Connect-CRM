@@ -28,20 +28,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = async () => {
     try {
+      console.log('[AuthContext] Fetching /api/me...');
       const res = await fetch('/api/me', { credentials: 'include' });
       const data = await res.json();
+      console.log('[AuthContext] /api/me response:', data);
       
       if (data.user) {
+        console.log('[AuthContext] User found:', data.user.email);
         setUser(data.user);
         setHasActiveSubscription(data.hasActiveSubscription || false);
         setSubscriptionStatus(data.subscriptionStatus || null);
       } else {
+        console.log('[AuthContext] No user in response');
         setUser(null);
         setHasActiveSubscription(false);
         setSubscriptionStatus(null);
       }
     } catch (error) {
-      console.error('Failed to fetch user:', error);
+      console.error('[AuthContext] Failed to fetch user:', error);
       setUser(null);
       setHasActiveSubscription(false);
       setSubscriptionStatus(null);
@@ -53,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
+    console.log('[AuthContext] Signing in...');
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -61,11 +66,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     
     const data = await res.json();
+    console.log('[AuthContext] Login response:', data);
     
     if (!res.ok) {
       throw new Error(data.error || 'Login failed');
     }
     
+    console.log('[AuthContext] Login successful, setting user:', data.user?.email);
     setUser(data.user);
     setHasActiveSubscription(data.hasActiveSubscription || false);
     setSubscriptionStatus(data.subscriptionStatus || null);

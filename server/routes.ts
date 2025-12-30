@@ -3416,13 +3416,21 @@ export async function registerRoutes(
       }
 
       req.session.userId = user.id;
+      console.log('[Login] Session created for user:', user.email, 'Session ID:', req.sessionID);
 
       const hasActiveSubscription = user.subscriptionStatus === "active";
 
-      res.json({
-        user: { id: user.id, email: user.email, name: user.name },
-        hasActiveSubscription,
-        subscriptionStatus: user.subscriptionStatus,
+      // Save session explicitly before responding
+      req.session.save((err) => {
+        if (err) {
+          console.error('[Login] Session save error:', err);
+        }
+        console.log('[Login] Session saved successfully for:', user.email);
+        res.json({
+          user: { id: user.id, email: user.email, name: user.name },
+          hasActiveSubscription,
+          subscriptionStatus: user.subscriptionStatus,
+        });
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -3443,9 +3451,17 @@ export async function registerRoutes(
   // Get current user info
   app.get("/api/me", async (req, res) => {
     try {
+      console.log('[/api/me] Session ID:', req.sessionID);
+      console.log('[/api/me] Session data:', { 
+        userId: req.session?.userId, 
+        isAdmin: req.session?.isAdmin, 
+        adminId: req.session?.adminId 
+      });
+      
       // Check for admin session first
       if (req.session?.isAdmin && req.session?.adminId) {
         const admin = await storage.getUser(req.session.adminId);
+        console.log('[/api/me] Admin session found:', admin?.email);
         return res.json({
           user: {
             id: admin?.id || req.session.adminId,
@@ -3458,6 +3474,7 @@ export async function registerRoutes(
       }
 
       if (!req.session?.userId) {
+        console.log('[/api/me] No userId in session');
         return res.json({ user: null, hasActiveSubscription: false });
       }
 
