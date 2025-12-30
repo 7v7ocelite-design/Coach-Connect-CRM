@@ -1,0 +1,151 @@
+DO NOT SWITCH AUTH SYSTEMS. Keep the current Express session auth.
+
+The problem is: The frontend doesn't know the user is logged in, so the heart button doesn't work.
+
+## ROOT CAUSE
+The session exists on the server (PostgreSQL), but the React frontend isn't receiving/storing the auth state properly.
+
+## FIX NEEDED
+
+### 1. Check how auth state reaches the frontend
+
+Find where the app calls /api/me or /api/auth/status to get the current user.
+This should happen on app load and store the user in React state/context.
+
+Look for:
+- AuthContext or AuthProvider
+- useAuth hook
+- A useEffect that calls /api/me on mount
+
+### 2. Verify /api/me endpoint returns user data
+
+In server/routes.ts, find the /api/me endpoint:
+```typescript
+app.get('/api/me', (req, res) => {
+  console.log('[/api/me] Session:', req.session);
+  console.log('[/api/me] User ID:', req.session?.userId);
+  console.log('[/api/me] Is Admin:', req.session?.isAdmin);
+  
+  if (req.session?.userId) {
+    // Return user data
+    return res.json({ 
+      id: req.session.userId, 
+      isAdmin: req.session.isAdmin || false 
+    });
+  }
+  
+  if (req.session?.isAdmin && req.session?.adminId) {
+    return res.json({ 
+      id: req.session.adminId, 
+      isAdmin: true 
+    });
+  }
+  
+  return res.status(401).json({ error: 'Not authenticated' });
+});
+```
+
+### 3. Verify AuthContext fetches and stores user
+
+Find AuthContext.tsx or similar:
+```typescript
+const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // This MUST run on app load
+    fetch('/api/me', { credentials: 'include' })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        console.log('[AuthContext] User data:', data);
+        setUser(data);
+      })
+      .catch(err => {
+        console.error('[AuthContext] Error:', err);
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const value = {
+    user,
+    isLoggedIn: !!user,
+    isAdmin: user?.isAdmin || false,
+  };
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+```
+
+### 4. Verify CoachCard receives auth state
+
+In the CoachCard component:
+```typescript
+const { user, isLoggedIn, isAdmin } = useAuth();
+
+console.log('[CoachCard] Auth state:', { user, isLoggedIn, isAdmin });
+
+// The heart button should use isLoggedIn
+<button 
+  onClick={handleSave} 
+  disabled={!isLoggedIn}
+>
+```
+
+### 5. CRITICAL: credentials: 'include'
+
+Every fetch call to the API MUST include credentials:
+```typescript
+fetch('/api/saved-coaches', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ coachId }),
+  credentials: 'include'  // <-- THIS IS REQUIRED FOR SESSIONS
+})
+```
+
+Without `credentials: 'include'`, the session cookie won't be sent!
+
+## SHOW ME
+1. The AuthContext/AuthProvider code
+2. The /api/me endpoint code
+3. The CoachCard component's save handler
+
+Then fix any issues you find in the auth flow.
+
+Quick Diagram of the Problem
+┌─────────────────────────────────────────────────────────────────┐
+│                    AUTH FLOW (What Should Happen)                │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  1. User logs in → Server creates session → Cookie sent         │
+│                                                                  │
+│  2. App loads → React calls /api/me (with credentials)          │
+│       ↓                                                          │
+│  3. Server checks session → Returns user data                   │
+│       ↓                                                          │
+│  4. AuthContext stores user → isLoggedIn = true                 │
+│       ↓                                                          │
+│  5. CoachCard receives isLoggedIn = true                        │
+│       ↓                                                          │
+│  6. Heart button is ENABLED → Click works!                      │
+│                                                                  │
+├─────────────────────────────────────────────────────────────────┤
+│                    CURRENT PROBLEM (Broken Step)                 │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  Likely broken at step 2, 3, or 4:                              │
+│  - /api/me not being called                                     │
+│  - /api/me not returning user                                   │
+│  - AuthContext not storing user                                 │
+│  - credentials: 'include' missing                               │
+│                                                                  │
+└─────────────────────────────────────────────────────────────────┘
+
+Still Want to Test Yourself?
+Run this in browser console while

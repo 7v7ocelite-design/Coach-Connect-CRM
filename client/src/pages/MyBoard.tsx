@@ -87,7 +87,7 @@ export default function MyBoard() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["/api/saved-coaches"],
     queryFn: async () => {
-      const res = await fetch("/api/saved-coaches");
+      const res = await fetch("/api/saved-coaches", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch saved coaches");
       return res.json();
     },
@@ -97,6 +97,7 @@ export default function MyBoard() {
     mutationFn: async (coachId: string) => {
       const res = await fetch(`/api/saved-coaches/${coachId}`, {
         method: "DELETE",
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to remove");
       return res.json();
@@ -112,6 +113,7 @@ export default function MyBoard() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to update");
       return res.json();

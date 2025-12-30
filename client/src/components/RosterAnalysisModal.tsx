@@ -52,7 +52,7 @@ export default function RosterAnalysisModal({
   const { data: rosterData, isLoading, error } = useQuery<RosterAnalysis>({
     queryKey: ["school-roster", schoolName],
     queryFn: async () => {
-      const res = await fetch(`/api/school-roster/${encodeURIComponent(schoolName)}`);
+      const res = await fetch(`/api/school-roster/${encodeURIComponent(schoolName)}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch roster");
       return res.json();
     },
