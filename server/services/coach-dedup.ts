@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { coaches } from '../../shared/schema';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, inArray } from 'drizzle-orm';
 
 interface MoveHistoryEntry {
   from: string;
@@ -32,6 +32,10 @@ export async function mergeCoachRecords(keepId: string, archiveIds: string[]) {
   console.log(`[Dedup] Merging coaches - Keep: ${keepId}, Archive: ${archiveIds.join(', ')}`);
   
   try {
+    if (archiveIds.includes(keepId)) {
+      throw new Error('keepId cannot be in archiveIds');
+    }
+    
     const [keepRecord] = await db.select().from(coaches).where(eq(coaches.id, keepId));
     
     if (!keepRecord) {
@@ -39,8 +43,12 @@ export async function mergeCoachRecords(keepId: string, archiveIds: string[]) {
     }
     
     const archiveRecords = await db.select().from(coaches).where(
-      sql`id = ANY(ARRAY[${sql.raw(archiveIds.map(id => `'${id}'`).join(','))}]::varchar[])`
+      inArray(coaches.id, archiveIds)
     );
+    
+    if (archiveRecords.length !== archiveIds.length) {
+      throw new Error('Some archive IDs were not found');
+    }
     
     const previousSchools: string[] = [
       ...((keepRecord.previousSchools as string[]) || []),
@@ -65,11 +73,9 @@ export async function mergeCoachRecords(keepId: string, archiveIds: string[]) {
       })
       .where(eq(coaches.id, keepId));
     
-    for (const id of archiveIds) {
-      await db.update(coaches)
-        .set({ isArchived: true })
-        .where(eq(coaches.id, id));
-    }
+    await db.update(coaches)
+      .set({ isArchived: true })
+      .where(inArray(coaches.id, archiveIds));
     
     console.log(`[Dedup] Successfully merged ${archiveIds.length} duplicates into ${keepId}`);
     return { success: true, merged: archiveIds.length };

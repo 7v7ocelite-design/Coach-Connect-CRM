@@ -1,0 +1,473 @@
+## Got It! Here's the Follow-Up Additions Prompt
+
+**Paste this AFTER Replit finishes the first prompt:**
+
+```
+## ADDITIONS TO COACH DEDUP (Follow-up)
+
+The schema and service were created. Now add these missing pieces:
+
+---
+
+## ADDITION 1: Verify Import Logic is Updated
+
+Check if the coach import/sync logic was updated. Search for where coaches are imported:
+
+```bash
+grep -rn "insert.*coaches\|coaches.*insert" server/ --include="*.ts" | head -20
+```
+
+If the import logic does NOT include the duplicate check, update it to:
+
+1. Before inserting a "new" coach, search DB for `first_name` + `last_name`
+2. IF MATCH FOUND with different school → This is a COACHING MOVE → Update existing record
+3. IF NO MATCH → Insert as new
+
+Show me the import logic and confirm it checks for existing coaches before inserting.
+
+---
+
+## ADDITION 2: Create Admin Merge UI (if not created)
+
+Check if `AdminDuplicates.tsx` exists:
+
+```bash
+ls -la client/src/pages/ | grep -i dup
+```
+
+If NOT created, create `client/src/pages/AdminDuplicates.tsx`:
+
+```typescript
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Merge, Check, Trash2 } from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
+
+interface DuplicateGroup {
+  first_name: string;
+  last_name: string;
+  count: number;
+  ids: string[];
+  schools: string[];
+  positions: string[];
+}
+
+export default function AdminDuplicates() {
+  const queryClient = useQueryClient();
+  
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ['/api/admin/duplicates'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/duplicates', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
+  });
+  
+  const mergeMutation = useMutation({
+    mutationFn: async ({ keepId, archiveIds }: { keepId: string; archiveIds: string[] }) => {
+      const res = await fetch('/api/admin/merge-coaches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keepId, archiveIds }),
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Merge failed');
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Coaches merged successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/duplicates'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/coaches'] });
+    },
+    onError: () => {
+      toast({ title: 'Merge failed', variant: 'destructive' });
+    },
+  });
+  
+  const handleMerge = (group: DuplicateGroup, keepIndex: number) => {
+    const keepId = group.ids[keepIndex];
+    const archiveIds = group.ids.filter((_, i) => i !== keepIndex);
+    mergeMutation.mutate({ keepId, archiveIds });
+  };
+  
+  return (
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-4xl mx-auto">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h1 className="text-3xl font-bold">Duplicate Coaches</h1>
+            <p className="text-gray-600">
+              Merge coaches who moved schools (same name, different schools)
+            </p>
+          </div>
+          <button 
+            onClick={() => refetch()}
+            className="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300"
+          >
+            Refresh
+          </button>
+        </div>
+        
+        {isLoading ? (
+          <div className="text-center py-12">Loading duplicates...</div>
+        ) : !data?.duplicates?.length ? (
+          <div className="bg-green-50 border border-green-200 rounded-lg p-8 text-center">
+            <Check className="w-16 h-16 text-green-500 mx-auto mb-4" />
+            <h2 className="text-xl font-bold text-green-800">No Duplicates Found!</h2>
+            <p className="text-green-600">Your coach database is clean.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+              <p className="text-yellow-800">
+                <strong>Found {data.count} duplicate groups.</strong> Click "Keep This" on the most current record to merge others into it.
+              </p>
+            </div>
+            
+            {data.duplicates.map((group: DuplicateGroup, idx: number) => (
+              <div key={idx} className="bg-white rounded-lg shadow-md overflow-hidden">
+                <div className="bg-gray-100 px-4 py-3 flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-yellow-500" />
+                  <span className="font-bold text-lg">
+                    {group.first_name} {group.last_name}
+                  </span>
+                  <span className="text-sm text-gray-500 ml-2">
+                    {group.count} records
+                  </span>
+                </div>
+                
+                <div className="divide-y">
+                  {group.ids.map((id, i) => (
+                    <div key={id} className="px-4 py-3 flex items-center justify-between hover:bg-gray-50">
+                      <div>
+                        <div className="font-medium">{group.schools[i] || 'Unknown School'}</div>
+                        <div className="text-sm text-gray-500">{group.positions[i] || 'Unknown Position'}</div>
+                      </div>
+                      <button
+                        onClick={() => handleMerge(group, i)}
+                        disabled={mergeMutation.isPending}
+                        className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+                      >
+                        <Merge className="w-4 h-4" />
+                        Keep This
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+```
+
+---
+
+## ADDITION 3: Add Route for Admin Duplicates
+
+Add to router configuration:
+
+```typescript
+import AdminDuplicates from './pages/AdminDuplicates';
+
+// Add route
+<Route path="/admin/duplicates" element={<AdminDuplicates />} />
+```
+
+---
+
+## ADDITION 4: Add to Admin Navigation
+
+Add a "Duplicates" link to the admin sidebar/navigation pointing to `/admin/duplicates`.
+
+---
+
+## ADDITION 5: Run SQL to Find Samie Parker
+
+After everything is implemented, run this to verify:
+
+```sql
+SELECT id, first_name, last_name, school, position, is_archived 
+FROM coaches 
+WHERE LOWER(last_name) = 'parker' 
+AND LOWER(first_name) LIKE '%sam%'
+ORDER BY school;
+```
+
+---
+
+## SHOW ME
+
+1. Confirm the import logic checks for existing coaches
+2. Confirm AdminDuplicates.tsx exists
+3. Confirm route is added
+4. Show the Samie Parker query results
+```
+
+---
+
+## After Coach Dedup is Complete
+
+Then paste **Part 2: Enhanced Player Profile**:
+
+```
+## ENHANCE PLAYER PROFILE & LEADS DATA
+Ref: Feature #1 - Make profiles valuable for leads
+
+---
+
+## STEP 1: UPDATE USER PROFILE SCHEMA (`shared/schema.ts`)
+
+Add these columns to `users` or `user_profiles` table:
+
+```typescript
+// Contact Info
+phone: varchar('phone', { length: 20 }),
+twitterHandle: varchar('twitter_handle', { length: 100 }),
+publicEmail: varchar('public_email', { length: 255 }),
+
+// Eligibility & Level
+yearsEligibility: integer('years_eligibility'), // 1-5
+levelOfPlay: varchar('level_of_play', { length: 20 }), // FBS, FCS, D2, D3, NAIA, JUCO
+
+// Stats (position-specific, stored as JSON)
+stats: jsonb('stats').default({}),
+// Example: { passingYards: 3000, touchdowns: 25, interceptions: 8 }
+
+// Media & Offers
+highlightsUrl: text('highlights_url'), // Hudl/YouTube link
+offersReceived: jsonb('offers_received').default([]), // ["Alabama", "Georgia", "Ohio State"]
+```
+
+---
+
+## STEP 2: RUN DATABASE MIGRATION
+
+```sql
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
+ADD COLUMN IF NOT EXISTS twitter_handle VARCHAR(100),
+ADD COLUMN IF NOT EXISTS public_email VARCHAR(255),
+ADD COLUMN IF NOT EXISTS years_eligibility INTEGER,
+ADD COLUMN IF NOT EXISTS level_of_play VARCHAR(20),
+ADD COLUMN IF NOT EXISTS stats JSONB DEFAULT '{}',
+ADD COLUMN IF NOT EXISTS highlights_url TEXT,
+ADD COLUMN IF NOT EXISTS offers_received JSONB DEFAULT '[]';
+```
+
+---
+
+## STEP 3: UPDATE PROFILE PAGE (`client/src/pages/Profile.tsx` or `PlayerProfile.tsx`)
+
+Add these sections to the profile form:
+
+### Contact Section
+```typescript
+<div className="space-y-4">
+  <h3 className="font-bold text-lg">Contact Information</h3>
+  
+  <div>
+    <label>Phone</label>
+    <input 
+      type="tel" 
+      value={profile.phone || ''} 
+      onChange={(e) => setProfile({...profile, phone: e.target.value})}
+      placeholder="(555) 123-4567"
+    />
+  </div>
+  
+  <div>
+    <label>Twitter Handle</label>
+    <div className="flex items-center">
+      <span className="text-gray-500">@</span>
+      <input 
+        type="text" 
+        value={profile.twitterHandle || ''} 
+        onChange={(e) => setProfile({...profile, twitterHandle: e.target.value.replace('@', '')})}
+        placeholder="username"
+      />
+    </div>
+  </div>
+  
+  <div>
+    <label>Public Email (visible to coaches)</label>
+    <input 
+      type="email" 
+      value={profile.publicEmail || ''} 
+      onChange={(e) => setProfile({...profile, publicEmail: e.target.value})}
+      placeholder="player@email.com"
+    />
+  </div>
+</div>
+```
+
+### Position-Aware Stats Section
+```typescript
+const [position, setPosition] = useState(profile.position || '');
+
+const statFieldsByPosition: Record<string, string[]> = {
+  QB: ['passingYards', 'passingTDs', 'interceptions', 'completionPct', 'rushingYards'],
+  RB: ['rushingYards', 'rushingTDs', 'receptions', 'receivingYards'],
+  WR: ['receptions', 'receivingYards', 'receivingTDs', 'yardsPerCatch'],
+  TE: ['receptions', 'receivingYards', 'receivingTDs', 'blocksGrade'],
+  OL: ['gamesStarted', 'sacksAllowed', 'pancakeBlocks'],
+  DL: ['tackles', 'sacks', 'tacklesForLoss', 'forcedFumbles'],
+  LB: ['tackles', 'sacks', 'tacklesForLoss', 'interceptions', 'passBreakups'],
+  DB: ['tackles', 'interceptions', 'passBreakups', 'forcedFumbles'],
+  K: ['fieldGoalsMade', 'fieldGoalPct', 'longFG'],
+  P: ['punts', 'avgPuntYards', 'puntInside20'],
+};
+
+const statLabels: Record<string, string> = {
+  passingYards: 'Passing Yards',
+  passingTDs: 'Passing TDs',
+  interceptions: 'Interceptions',
+  completionPct: 'Completion %',
+  rushingYards: 'Rushing Yards',
+  rushingTDs: 'Rushing TDs',
+  receptions: 'Receptions',
+  receivingYards: 'Receiving Yards',
+  receivingTDs: 'Receiving TDs',
+  tackles: 'Total Tackles',
+  sacks: 'Sacks',
+  // ... add more
+};
+
+// Render stats based on position
+<div className="space-y-4">
+  <h3 className="font-bold text-lg">Stats</h3>
+  
+  <div>
+    <label>Position</label>
+    <select value={position} onChange={(e) => setPosition(e.target.value)}>
+      <option value="">Select Position</option>
+      <option value="QB">Quarterback</option>
+      <option value="RB">Running Back</option>
+      <option value="WR">Wide Receiver</option>
+      <option value="TE">Tight End</option>
+      <option value="OL">Offensive Line</option>
+      <option value="DL">Defensive Line</option>
+      <option value="LB">Linebacker</option>
+      <option value="DB">Defensive Back</option>
+      <option value="K">Kicker</option>
+      <option value="P">Punter</option>
+    </select>
+  </div>
+  
+  {position && statFieldsByPosition[position]?.map(stat => (
+    <div key={stat}>
+      <label>{statLabels[stat] || stat}</label>
+      <input
+        type="number"
+        value={profile.stats?.[stat] || ''}
+        onChange={(e) => setProfile({
+          ...profile,
+          stats: { ...profile.stats, [stat]: Number(e.target.value) }
+        })}
+      />
+    </div>
+  ))}
+</div>
+```
+
+### Action Buttons
+```typescript
+<div className="flex gap-2 mt-4">
+  {profile.publicEmail && (
+    <a 
+      href={`mailto:${profile.publicEmail}`}
+      className="px-4 py-2 bg-blue-600 text-white rounded-lg"
+    >
+      Send Email
+    </a>
+  )}
+  
+  {profile.twitterHandle && (
+    <a 
+      href={`https://twitter.com/intent/tweet?text=@${profile.twitterHandle}`}
+      target="_blank"
+      className="px-4 py-2 bg-sky-500 text-white rounded-lg"
+    >
+      Tweet @{profile.twitterHandle}
+    </a>
+  )}
+  
+  <button
+    onClick={() => {
+      const info = `${profile.firstName} ${profile.lastName}\n${profile.phone || ''}\n${profile.publicEmail || ''}\n@${profile.twitterHandle || ''}`;
+      navigator.clipboard.writeText(info);
+      toast({ title: 'Contact info copied!' });
+    }}
+    className="px-4 py-2 bg-gray-200 rounded-lg"
+  >
+    Copy Contact Info
+  </button>
+</div>
+```
+
+---
+
+## STEP 4: UPDATE BACKEND (`server/routes.ts`)
+
+Update `PATCH /api/user/profile` to handle new fields:
+
+```typescript
+app.patch('/api/user/profile', async (req, res) => {
+  const userId = req.session?.userId;
+  if (!userId) return res.status(401).json({ error: 'Not authenticated' });
+  
+  const { 
+    phone, twitterHandle, publicEmail,
+    yearsEligibility, levelOfPlay,
+    stats, highlightsUrl, offersReceived,
+    ...otherFields 
+  } = req.body;
+  
+  // Validate stats matches position (optional)
+  
+  await db.update(users)
+    .set({
+      phone,
+      twitterHandle: twitterHandle?.replace('@', ''),
+      publicEmail,
+      yearsEligibility,
+      levelOfPlay,
+      stats,
+      highlightsUrl,
+      offersReceived,
+      ...otherFields,
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, userId));
+  
+  return res.json({ success: true });
+});
+```
+
+---
+
+## GOAL
+
+Player can:
+1. Add contact info (phone, Twitter, email)
+2. Select position and enter position-specific stats
+3. Add Hudl link
+4. Contact buttons work (Email, Tweet, Copy)
+```
+
+---
+
+## Summary
+
+| Order | Prompt | Purpose |
+|-------|--------|---------|
+| ✅ Already pasted | Part 1 Main | Schema, service, API |
+| ⏳ Paste next | Part 1 Additions | UI, routes, verify import logic |
+| ⏳ After Part 1 done | Part 2 | Player profile enhancements |
+
+---
+
+**Paste the "Additions" prompt now, then let me know when it's done and we'll clean up Samie Parker!**

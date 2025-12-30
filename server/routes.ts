@@ -35,6 +35,7 @@ import * as cheerio from "cheerio";
 import crypto from "crypto";
 import { promisify } from "util";
 import Parser from "rss-parser";
+import { findPotentialDuplicates, mergeCoachRecords, detectCoachingMove, handleCoachingMove } from "./services/coach-dedup";
 // Extend Express Request type for passport
 declare global {
   namespace Express {
@@ -1590,6 +1591,42 @@ export async function registerRoutes(
       }
       res.json({ success: true, message: "Logged out successfully" });
     });
+  });
+
+  // GET /api/admin/duplicates - List potential duplicates
+  app.get('/api/admin/duplicates', async (req, res) => {
+    if (!req.session?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    
+    try {
+      const duplicates = await findPotentialDuplicates();
+      return res.json({ duplicates });
+    } catch (error) {
+      console.error('[Admin] Error finding duplicates:', error);
+      return res.status(500).json({ error: 'Failed to find duplicates' });
+    }
+  });
+
+  // POST /api/admin/merge-coaches - Merge duplicate coaches
+  app.post('/api/admin/merge-coaches', async (req, res) => {
+    if (!req.session?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    
+    try {
+      const { keepId, archiveIds } = req.body;
+      
+      if (!keepId || !archiveIds || !Array.isArray(archiveIds)) {
+        return res.status(400).json({ error: 'keepId and archiveIds[] required' });
+      }
+      
+      const result = await mergeCoachRecords(keepId, archiveIds);
+      return res.json(result);
+    } catch (error) {
+      console.error('[Admin] Error merging coaches:', error);
+      return res.status(500).json({ error: 'Failed to merge coaches' });
+    }
   });
 
   // Admin dashboard stats
