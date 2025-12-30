@@ -3797,12 +3797,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
-  // Create new coach (admin only)
+  // Create new coach (admin only) - uses upsert to prevent duplicates
   app.post("/api/coaches", requireAdmin, async (req, res) => {
     try {
       const validatedData = insertCoachSchema.parse(req.body);
-      const coach = await storage.createCoach(validatedData);
-      res.status(201).json(coach);
+      const result = await storage.upsertCoach(validatedData, 'admin_create');
+      res.status(result.status === 'added' ? 201 : 200).json({
+        ...result.coach,
+        _status: result.status,
+        _movementAlertId: result.movementAlertId
+      });
     } catch (error) {
       console.error("Error creating coach:", error);
       res.status(400).json({ error: "Invalid coach data" });
@@ -5689,9 +5693,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
               results.protected += mergeResult.protected.length;
               results.conflicts += mergeResult.conflicts.length;
             } else {
-              // New coach - create with all data
-              await storage.createCoach(incomingData);
-              results.added++;
+              // Use upsert to catch duplicates by name even if school differs
+              const upsertResult = await storage.upsertCoach(incomingData, 'manual_import');
+              if (upsertResult.status === 'added') {
+                results.added++;
+              } else if (upsertResult.status === 'movement_detected') {
+                results.updated++;
+              }
             }
           } catch (err: any) {
             results.errors.push(`Row ${rowNum}: ${err.message || err}`);
@@ -6830,8 +6838,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
             await storage.updateCoach(existing.id, coach);
             results.updated++;
           } else {
-            await storage.createCoach(coach);
-            results.added++;
+            // Use upsert to catch duplicates by name at different schools
+            const upsertResult = await storage.upsertCoach(coach, 'greenbook_sync');
+            if (upsertResult.status === 'added') {
+              results.added++;
+            } else if (upsertResult.status === 'movement_detected') {
+              results.updated++;
+            }
           }
         } catch (err: any) {
           if (!err.message?.includes("duplicate")) {
