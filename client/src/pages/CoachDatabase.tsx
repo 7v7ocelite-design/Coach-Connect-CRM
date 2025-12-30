@@ -1073,6 +1073,7 @@ function CoachCard({
   const [hasTrackedView, setHasTrackedView] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const canViewContacts = isAdmin || hasActiveSubscription;
 
@@ -1149,17 +1150,25 @@ function CoachCard({
 
   const handleSaveClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    console.log('[SaveClick] Coach:', coach.firstName, coach.lastName);
     console.log('[SaveClick] isLoggedIn:', isLoggedIn, 'isSaved:', isSaved, 'isAdmin:', isAdmin);
+    console.log('[SaveClick] savedCount:', savedCount);
+    
     if (!isLoggedIn) {
       console.log('[SaveClick] Not logged in, redirecting to login');
+      toast({
+        title: "Login Required",
+        description: "Please log in to save coaches to your board.",
+      });
       window.location.href = "/login";
       return;
     }
+    
     if (isSaved) {
-      console.log('[SaveClick] Unsaving coach');
+      console.log('[SaveClick] Unsaving coach:', coach.id);
       onUnsave();
     } else {
-      console.log('[SaveClick] Saving coach');
+      console.log('[SaveClick] Saving coach:', coach.id);
       onSave();
     }
   };
@@ -1390,6 +1399,24 @@ function CoachCard({
             <div className="text-gray-300">
               {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </div>
+          </div>
+
+          {/* Save to Board Button - Full Width */}
+          <div className="mt-3 pt-3 border-t border-gray-100">
+            <Button
+              variant={isSaved ? "outline" : "default"}
+              size="sm"
+              className={`w-full ${
+                isSaved 
+                  ? 'border-primary text-primary hover:bg-primary/10' 
+                  : 'bg-primary hover:bg-primary/90 text-white'
+              }`}
+              onClick={handleSaveClick}
+              data-testid={`button-save-board-${coach.id}`}
+            >
+              <Heart className={`h-4 w-4 mr-2 ${isSaved ? 'fill-current' : ''}`} />
+              {isSaved ? "Saved to Board" : "Save to Board"}
+            </Button>
           </div>
 
           {/* Expanded Details */}
