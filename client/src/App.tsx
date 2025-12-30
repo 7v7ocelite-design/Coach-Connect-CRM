@@ -53,8 +53,8 @@ function Router() {
       <Route path="/map" component={MapView} />
       <Route path="/find-fit" component={PositionMatcher} />
       <Route path="/eligibility" component={EligibilityCalculator} />
-      <Route path="/profile" component={PlayerProfile} />
       <Route path="/profile/wizard" component={ProfileWizard} />
+      <Route path="/profile" component={PlayerProfile} />
       <Route path="/portal-tracker" component={PortalTracker} />
       <Route path="/portal-advisor" component={PortalAdvisor} />
       <Route path="/my-opportunities" component={MyOpportunities} />

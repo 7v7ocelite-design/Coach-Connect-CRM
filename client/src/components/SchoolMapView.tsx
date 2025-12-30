@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, MapPin, Users, X, ExternalLink } from "lucide-react";
+import { Loader2, MapPin, Users, X, ExternalLink, Lock, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Coach } from "@shared/schema";
 
@@ -146,11 +146,28 @@ export default function SchoolMapView({ onSelectState, currentStateFilter, isPre
   const selectedAbbr = selectedState ? STATE_COORDS[selectedState]?.abbr : null;
   const coaches: Coach[] = stateCoaches?.coaches || stateCoaches || [];
 
+  const sortedStates = useMemo(() => {
+    return Object.entries(STATE_COORDS)
+      .map(([state, coords]) => ({
+        state,
+        coords,
+        count: stateCounts[state] || stateCounts[coords.abbr] || 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [stateCounts]);
+
+  const visibleStates = isPremium ? sortedStates : sortedStates.slice(0, 5);
+  const hiddenStatesCount = isPremium ? 0 : sortedStates.length - 5;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-2 bg-white rounded-xl border p-6 shadow-sm">
         <div className="text-sm text-muted-foreground mb-4">
-          {totalCoaches.toLocaleString()} coaches across the United States
+          {isPremium ? (
+            <>{totalCoaches.toLocaleString()} coaches across the United States</>
+          ) : (
+            <>Showing top 5 states &middot; <button onClick={() => onShowUpgradeModal?.()} className="text-primary underline">Upgrade for full map</button></>
+          )}
         </div>
         <div className="relative">
           <svg viewBox="0 0 800 500" className="w-full h-auto">
@@ -162,8 +179,7 @@ export default function SchoolMapView({ onSelectState, currentStateFilter, isPre
               strokeDasharray="4,4"
               opacity="0.6"
             />
-            {Object.entries(STATE_COORDS).map(([state, coords]) => {
-              const count = stateCounts[state] || stateCounts[coords.abbr] || 0;
+            {visibleStates.map(({ state, coords, count }) => {
               const isHovered = hoveredState === state;
               const isSelected = selectedState === state;
               
@@ -216,6 +232,27 @@ export default function SchoolMapView({ onSelectState, currentStateFilter, isPre
                 {stateCounts[hoveredState] || stateCounts[STATE_COORDS[hoveredState]?.abbr] || 0} coaches
               </p>
               <p className="text-xs text-gray-400 mt-1">Click to filter</p>
+            </div>
+          )}
+
+          {!isPremium && hiddenStatesCount > 0 && (
+            <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-sm p-4 rounded-lg shadow-lg border">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-gray-500" />
+                  <p className="text-sm text-gray-700">
+                    Showing 5 of {sortedStates.length} states
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => onShowUpgradeModal?.()}
+                  className="bg-yellow-500 hover:bg-yellow-600 text-black font-semibold"
+                  data-testid="button-upgrade-map"
+                >
+                  <Crown className="h-4 w-4 mr-1" /> Upgrade to see all
+                </Button>
+              </div>
             </div>
           )}
         </div>
