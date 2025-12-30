@@ -35,6 +35,7 @@ import EligibilityCalculator from "@/pages/EligibilityCalculator";
 import PlayerProfile from "@/pages/PlayerProfile";
 import MyOpportunities from "@/pages/MyOpportunities";
 import MyBoard from "@/pages/MyBoard";
+import ProfileWizard from "@/pages/ProfileWizard";
 
 function Router() {
   return (
@@ -53,6 +54,7 @@ function Router() {
       <Route path="/find-fit" component={PositionMatcher} />
       <Route path="/eligibility" component={EligibilityCalculator} />
       <Route path="/profile" component={PlayerProfile} />
+      <Route path="/profile/wizard" component={ProfileWizard} />
       <Route path="/portal-tracker" component={PortalTracker} />
       <Route path="/portal-advisor" component={PortalAdvisor} />
       <Route path="/my-opportunities" component={MyOpportunities} />

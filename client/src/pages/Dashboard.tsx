@@ -33,6 +33,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ChatWidget from "@/components/ChatWidget";
 import FeaturedGMs from "@/components/FeaturedGMs";
 import ResearchInsightsPanel from "@/components/ResearchInsightsPanel";
+import ProfileBanner from "@/components/ProfileBanner";
 import {
   Dialog,
   DialogContent,
@@ -389,6 +390,8 @@ export default function Dashboard() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ProfileBanner />
 
       <motion.div 
         initial={{ opacity: 0 }}

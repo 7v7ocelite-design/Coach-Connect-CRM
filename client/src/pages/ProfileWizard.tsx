@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
@@ -115,15 +115,30 @@ export default function ProfileWizard() {
   });
 
   const [formData, setFormData] = useState<FormData>({
-    position: meData?.user?.position || '',
-    gpa: meData?.user?.gpa || '',
-    eligibilityYears: meData?.user?.eligibilityYears?.toString() || '',
-    levelOfPlay: meData?.user?.levelOfPlay || '',
-    stats: meData?.user?.stats || {},
-    twitterHandle: meData?.user?.twitterHandle || '',
-    phone: meData?.user?.phone || '',
-    highlightsUrl: meData?.user?.highlightsUrl || '',
+    position: '',
+    gpa: '',
+    eligibilityYears: '',
+    levelOfPlay: '',
+    stats: {},
+    twitterHandle: '',
+    phone: '',
+    highlightsUrl: '',
   });
+
+  useEffect(() => {
+    if (meData?.user) {
+      setFormData({
+        position: meData.user.position || '',
+        gpa: meData.user.gpa?.toString() || '',
+        eligibilityYears: meData.user.eligibilityYears?.toString() || '',
+        levelOfPlay: meData.user.levelOfPlay || '',
+        stats: meData.user.stats || {},
+        twitterHandle: meData.user.twitterHandle || '',
+        phone: meData.user.phone || '',
+        highlightsUrl: meData.user.highlightsUrl || '',
+      });
+    }
+  }, [meData]);
 
   const updateProfile = useMutation({
     mutationFn: async (data: FormData & { profileCompleted: boolean }) => {

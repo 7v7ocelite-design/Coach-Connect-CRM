@@ -21,7 +21,8 @@ import {
   userWatchlist,
   schools,
   coaches,
-    depthChartPlayers,
+  depthChartPlayers,
+  users,
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
@@ -3543,7 +3544,20 @@ export async function registerRoutes(
       const hasActiveSubscription = user.subscriptionStatus === "active";
 
       res.json({
-        user: { id: user.id, email: user.email, isAdmin: user.isAdmin },
+        user: { 
+          id: user.id, 
+          email: user.email, 
+          isAdmin: user.isAdmin,
+          position: user.position,
+          gpa: user.gpa,
+          eligibilityYears: user.eligibilityYears,
+          levelOfPlay: user.levelOfPlay,
+          stats: user.stats,
+          twitterHandle: user.twitterHandle,
+          phone: user.phone,
+          highlightsUrl: user.highlightsUrl,
+          profileCompleted: user.profileCompleted,
+        },
         hasActiveSubscription,
         subscriptionStatus: user.subscriptionStatus,
         subscriptionCurrentPeriodEnd: user.subscriptionCurrentPeriodEnd,
@@ -3551,6 +3565,37 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Get me error:", error);
       res.status(500).json({ error: "Failed to get user info" });
+    }
+  });
+
+  // Update user profile
+  app.patch("/api/user/profile", async (req, res) => {
+    try {
+      const userId = req.session?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { position, gpa, eligibilityYears, levelOfPlay, stats, twitterHandle, phone, highlightsUrl, profileCompleted } = req.body;
+
+      await db.update(users)
+        .set({
+          position: position || null,
+          gpa: gpa ? gpa.toString() : null,
+          eligibilityYears: eligibilityYears || null,
+          levelOfPlay: levelOfPlay || null,
+          stats: stats || null,
+          twitterHandle: twitterHandle || null,
+          phone: phone || null,
+          highlightsUrl: highlightsUrl || null,
+          profileCompleted: profileCompleted ?? false,
+        })
+        .where(eq(users.id, userId));
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Update profile error:", error);
+      res.status(500).json({ error: "Failed to update profile" });
     }
   });
 

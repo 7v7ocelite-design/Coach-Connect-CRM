@@ -680,6 +680,8 @@ export default function CoachDatabase() {
           <SchoolMapView 
             onSelectState={(abbr) => setStateFilter(abbr)} 
             currentStateFilter={stateFilter}
+            isPremium={hasActiveSubscription || isAdmin}
+            onShowUpgradeModal={() => setShowUpgradeModal(true)}
           />
         ) : isLoading ? (
           <div className="text-center py-12 text-muted-foreground">

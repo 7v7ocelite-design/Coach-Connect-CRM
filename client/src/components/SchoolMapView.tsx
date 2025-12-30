@@ -80,9 +80,11 @@ function getTextColor(count: number, isSelected: boolean): string {
 interface SchoolMapViewProps {
   onSelectState: (stateAbbr: string) => void;
   currentStateFilter?: string;
+  isPremium?: boolean;
+  onShowUpgradeModal?: () => void;
 }
 
-export default function SchoolMapView({ onSelectState, currentStateFilter }: SchoolMapViewProps) {
+export default function SchoolMapView({ onSelectState, currentStateFilter, isPremium = true, onShowUpgradeModal }: SchoolMapViewProps) {
   const [hoveredState, setHoveredState] = useState<string | null>(null);
   const [selectedState, setSelectedState] = useState<string | null>(
     currentStateFilter ? ABBR_TO_STATE[currentStateFilter] || null : null
@@ -119,6 +121,10 @@ export default function SchoolMapView({ onSelectState, currentStateFilter }: Sch
   const totalCoaches = Object.values(stateCounts).reduce((sum: number, count: any) => sum + (count || 0), 0);
 
   const handleStateClick = (state: string) => {
+    if (!isPremium) {
+      onShowUpgradeModal?.();
+      return;
+    }
     const newSelection = selectedState === state ? null : state;
     setSelectedState(newSelection);
     if (newSelection) {
