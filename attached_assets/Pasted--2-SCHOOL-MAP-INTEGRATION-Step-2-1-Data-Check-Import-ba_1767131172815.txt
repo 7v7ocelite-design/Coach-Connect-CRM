@@ -1,0 +1,89 @@
+ 2: SCHOOL MAP INTEGRATION
+Step 2.1: Data Check & Import
+bash# Check current schools count
+psql $DATABASE_URL -c "SELECT COUNT(*) FROM schools;"
+
+# Check if schools have coordinates
+psql $DATABASE_URL -c "SELECT name, state, latitude, longitude FROM schools LIMIT 5;"
+If missing data, find and run import script:
+bashls -la server/scripts/ | grep -i school
+cat server/scripts/import-schools.ts
+The schools table needs:
+
+130+ FBS schools (currently only 22)
+latitude, longitude columns (for map pins)
+state column (for state filtering)
+
+
+Step 2.2: Add List/Map Toggle to Coach Database
+In client/src/pages/CoachDatabase.tsx:
+1. Add state:
+typescriptconst [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+2. Add toggle buttons (near filters):
+typescript<div className="flex gap-2">
+  <button
+    onClick={() => setViewMode('list')}
+    className={`px-3 py-1.5 rounded flex items-center gap-1 ${
+      viewMode === 'list' ? 'bg-primary text-white' : 'bg-gray-100'
+    }`}
+  >
+    <List className="w-4 h-4" /> List
+  </button>
+  <button
+    onClick={() => setViewMode('map')}
+    className={`px-3 py-1.5 rounded flex items-center gap-1 ${
+      viewMode === 'map' ? 'bg-primary text-white' : 'bg-gray-100'
+    }`}
+  >
+    <MapPin className="w-4 h-4" /> Map
+  </button>
+</div>
+3. Import icons:
+typescriptimport { List, MapPin } from 'lucide-react';
+4. Conditional render:
+typescript{viewMode === 'list' ? (
+  // Existing coach cards grid
+  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {coaches.map(coach => <CoachCard key={coach.id} ... />)}
+  </div>
+) : (
+  // Map view - import from SchoolMap
+  <SchoolMapView coaches={filteredCoaches} onSelectSchool={handleSchoolSelect} />
+)}
+
+Step 2.3: Fix School Map to Use Filtered Coaches
+In SchoolMap.tsx (or create SchoolMapView.tsx):
+typescriptinterface SchoolMapViewProps {
+  coaches: Coach[];
+  onSelectSchool: (school: string) => void;
+}
+
+export function SchoolMapView({ coaches, onSelectSchool }: SchoolMapViewProps) {
+  // Group coaches by state
+  const coachesByState = useMemo(() => {
+    return coaches.reduce((acc, coach) => {
+      const state = coach.state || 'Unknown';
+      if (!acc[state]) acc[state] = [];
+      acc[state].push(coach);
+      return acc;
+    }, {} as Record<string, Coach[]>);
+  }, [coaches]);
+
+  const handleStateClick = (stateCode: string) => {
+    // Filter to show coaches in that state
+    onSelectSchool(stateCode);
+  };
+
+  // Render US map with state bubbles showing coach counts
+}
+
+Step 2.4: Cleanup Navigation
+1. Remove from Sidebar (client/src/components/Sidebar.tsx):
+typescript// DELETE this nav item:
+{ name: 'School Map', href: '/school-map', icon: Map }
+2. Add redirect in App.tsx:
+typescript<Route path="/school-map" element={<Navigate to="/coaches?view=map" replace />} />
+3. Handle URL param in CoachDatabase:
+typescriptconst [searchParams] = useSearchParams();
+const initialView = searchParams.get('view') === 'map' ? 'map' : 'list';
+const [viewMode, setViewMode] = useState<'list' | 'map'>(initialView);

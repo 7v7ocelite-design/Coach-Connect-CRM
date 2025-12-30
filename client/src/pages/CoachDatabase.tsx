@@ -81,8 +81,9 @@ export default function CoachDatabase() {
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
   const initialState = urlParams.get("state") || "";
+  const initialSearch = urlParams.get("search") || "";
   
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [stateFilter, setStateFilter] = useState(initialState);
   const [divisionFilter, setDivisionFilter] = useState("");
   const [positionFilter, setPositionFilter] = useState("");
@@ -104,8 +105,12 @@ export default function CoachDatabase() {
   useEffect(() => {
     const params = new URLSearchParams(searchString);
     const stateFromUrl = params.get("state");
+    const searchFromUrl = params.get("search");
     if (stateFromUrl) {
       setStateFilter(stateFromUrl);
+    }
+    if (searchFromUrl !== null) {
+      setSearchTerm(searchFromUrl);
     }
   }, [searchString]);
 

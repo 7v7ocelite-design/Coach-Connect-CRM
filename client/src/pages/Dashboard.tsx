@@ -541,7 +541,7 @@ export default function Dashboard() {
           <Button 
             variant="outline" 
             size="sm" 
-            onClick={() => navigate("/coaches")}
+            onClick={() => navigate("/database")}
             className="border-border hover:border-primary/50"
             data-testid="button-search-coaches"
           >
