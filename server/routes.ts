@@ -5684,7 +5684,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   app.get("/api/stripe/config", (req, res) => {
     try {
       const publishableKey = getStripePublishableKey();
-      res.json({ publishableKey });
+      res.json({ 
+        publishableKey,
+        prices: {
+          plus: process.env.STRIPE_PRICE_PLUS || null,
+          pro: process.env.STRIPE_PRICE_PRO || null,
+        }
+      });
     } catch (error) {
       console.error("Error getting Stripe config:", error);
       res.status(500).json({ error: "Failed to get Stripe configuration" });

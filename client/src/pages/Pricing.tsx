@@ -20,8 +20,16 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import ChatWidget from "@/components/ChatWidget";
 
-const PLUS_PRICE_ID = "price_1Se5NlFfJcxG7QvgBCJ4CypQ";
-const PRO_PRICE_ID = "price_1SfpCCFfJcxG7QvglfkG0n5C";
+let PLUS_PRICE_ID = "price_1Se5NlFfJcxG7QvgBCJ4CypQ";
+let PRO_PRICE_ID = "price_1SfpCCFfJcxG7QvglfkG0n5C";
+
+fetch("/api/stripe/config")
+  .then(res => res.json())
+  .then(config => {
+    if (config.prices?.plus) PLUS_PRICE_ID = config.prices.plus;
+    if (config.prices?.pro) PRO_PRICE_ID = config.prices.pro;
+  })
+  .catch(() => {});
 
 interface PlanFeature {
   text: string;
@@ -150,7 +158,7 @@ export default function Pricing() {
         return;
       }
 
-      const response = await fetch("/api/checkout", {
+      const response = await fetch("/api/stripe/create-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
