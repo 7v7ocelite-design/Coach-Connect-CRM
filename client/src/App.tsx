@@ -38,6 +38,7 @@ import MyOpportunities from "@/pages/MyOpportunities";
 import MyBoard from "@/pages/MyBoard";
 import ProfileWizard from "@/pages/ProfileWizard";
 import AdminUserDetail from "@/pages/AdminUserDetail";
+import AdminDepthCharts from "@/pages/AdminDepthCharts";
 
 function Router() {
   return (
@@ -68,6 +69,7 @@ function Router() {
       <Route path="/admin/opportunities" component={AdminOpportunities} />
       <Route path="/admin/duplicates" component={AdminDuplicates} />
       <Route path="/admin/leads" component={AdminLeads} />
+      <Route path="/admin/depth-charts" component={AdminDepthCharts} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/opportunities" component={Opportunities} />
       <Route path="/login" component={LoginPage} />
