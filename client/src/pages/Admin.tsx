@@ -27,7 +27,8 @@ import {
   Target,
   ListChecks,
   AlertTriangle,
-  ClipboardList
+  ClipboardList,
+  Phone
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
@@ -43,6 +44,7 @@ import AdminDuplicates from "@/pages/AdminDuplicates";
 import AdminBoard from "@/components/admin/AdminBoard";
 import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
 import AdminLeads from "@/pages/AdminLeads";
+import AdminOutreach from "@/pages/AdminOutreach";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -303,6 +305,13 @@ export default function Admin() {
             >
               <Target className="mr-1 h-4 w-4" /> Leads
             </TabsTrigger>
+            <TabsTrigger 
+              value="outreach" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              data-testid="tab-admin-outreach"
+            >
+              <Phone className="mr-1 h-4 w-4" /> Outreach
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="intel" className="mt-6">
@@ -467,6 +476,10 @@ export default function Admin() {
 
           <TabsContent value="leads" className="mt-6">
             <AdminLeads />
+          </TabsContent>
+
+          <TabsContent value="outreach" className="mt-6">
+            <AdminOutreach />
           </TabsContent>
         </Tabs>
       </motion.div>

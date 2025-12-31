@@ -5465,6 +5465,200 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // ===== ADMIN OUTREACH (Coach Business Development) =====
+
+  // Get all outreach interactions with coach info
+  app.get("/api/admin/outreach", requireAdmin, async (req, res) => {
+    try {
+      const interactions = await db.select({
+        id: coachInteractions.id,
+        coachId: coachInteractions.coachId,
+        userId: coachInteractions.userId,
+        actionType: coachInteractions.actionType,
+        interactionType: coachInteractions.interactionType,
+        direction: coachInteractions.direction,
+        status: coachInteractions.status,
+        coachReaction: coachInteractions.coachReaction,
+        notes: coachInteractions.notes,
+        followUpDate: coachInteractions.followUpDate,
+        duration: coachInteractions.duration,
+        contactedAt: coachInteractions.contactedAt,
+        createdAt: coachInteractions.createdAt,
+        coachName: coaches.name,
+        coachSchool: coaches.school,
+        coachPosition: coaches.position,
+      })
+      .from(coachInteractions)
+      .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
+      .orderBy(desc(coachInteractions.createdAt))
+      .limit(200);
+      
+      res.json({ interactions });
+    } catch (error) {
+      console.error("Error fetching outreach:", error);
+      res.status(500).json({ error: "Failed to fetch outreach" });
+    }
+  });
+
+  // Get outreach stats
+  app.get("/api/admin/outreach/stats", requireAdmin, async (req, res) => {
+    try {
+      const allInteractions = await db.select().from(coachInteractions);
+      
+      const now = new Date();
+      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      
+      const thisWeek = allInteractions.filter(i => 
+        i.createdAt && new Date(i.createdAt) >= weekAgo
+      ).length;
+      
+      const pendingFollowups = allInteractions.filter(i => 
+        i.followUpDate && new Date(i.followUpDate) <= now && i.status !== 'completed'
+      ).length;
+      
+      const positiveReactions = allInteractions.filter(i => 
+        i.coachReaction === 'positive' || i.coachReaction === 'interested'
+      ).length;
+      
+      // Count unique coaches contacted this month
+      const coachesThisMonth = new Set(
+        allInteractions
+          .filter(i => i.createdAt && new Date(i.createdAt) >= monthAgo)
+          .map(i => i.coachId)
+      ).size;
+      
+      res.json({ thisWeek, pendingFollowups, positiveReactions, coachesThisMonth });
+    } catch (error) {
+      console.error("Error fetching outreach stats:", error);
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  // Get coaches needing follow-up
+  app.get("/api/admin/outreach/follow-ups", requireAdmin, async (req, res) => {
+    try {
+      const now = new Date();
+      const followUps = await db.select({
+        id: coachInteractions.id,
+        coachId: coachInteractions.coachId,
+        interactionType: coachInteractions.interactionType,
+        notes: coachInteractions.notes,
+        followUpDate: coachInteractions.followUpDate,
+        coachReaction: coachInteractions.coachReaction,
+        coachName: coaches.name,
+        coachSchool: coaches.school,
+        coachPosition: coaches.position,
+      })
+      .from(coachInteractions)
+      .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
+      .where(
+        and(
+          sql`${coachInteractions.followUpDate} IS NOT NULL`,
+          sql`${coachInteractions.followUpDate} <= ${now}`
+        )
+      )
+      .orderBy(coachInteractions.followUpDate);
+      
+      res.json({ followUps });
+    } catch (error) {
+      console.error("Error fetching follow-ups:", error);
+      res.status(500).json({ error: "Failed to fetch follow-ups" });
+    }
+  });
+
+  // Get reactions dashboard data
+  app.get("/api/admin/outreach/reactions", requireAdmin, async (req, res) => {
+    try {
+      const allInteractions = await db.select({
+        id: coachInteractions.id,
+        coachId: coachInteractions.coachId,
+        interactionType: coachInteractions.interactionType,
+        coachReaction: coachInteractions.coachReaction,
+        notes: coachInteractions.notes,
+        createdAt: coachInteractions.createdAt,
+        coachName: coaches.name,
+        coachSchool: coaches.school,
+      })
+      .from(coachInteractions)
+      .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
+      .where(sql`${coachInteractions.coachReaction} IS NOT NULL`)
+      .orderBy(desc(coachInteractions.createdAt));
+      
+      // Group by reaction type
+      const byReaction: Record<string, any[]> = {};
+      allInteractions.forEach(i => {
+        const reaction = i.coachReaction || 'unknown';
+        if (!byReaction[reaction]) byReaction[reaction] = [];
+        byReaction[reaction].push(i);
+      });
+      
+      res.json({ reactions: byReaction, total: allInteractions.length });
+    } catch (error) {
+      console.error("Error fetching reactions:", error);
+      res.status(500).json({ error: "Failed to fetch reactions" });
+    }
+  });
+
+  // Create new outreach interaction
+  app.post("/api/admin/outreach", requireAdmin, async (req, res) => {
+    try {
+      const adminId = (req.session as any)?.userId || (req.session as any)?.adminId;
+      const { coachId, interactionType, direction, status, coachReaction, notes, followUpDate, duration } = req.body;
+      
+      if (!coachId || !interactionType) {
+        return res.status(400).json({ error: "coachId and interactionType are required" });
+      }
+      
+      const [interaction] = await db.insert(coachInteractions).values({
+        coachId,
+        userId: adminId,
+        actionType: interactionType, // keep for backward compatibility
+        interactionType,
+        direction: direction || 'outbound',
+        status: status || 'completed',
+        coachReaction,
+        notes,
+        followUpDate: followUpDate ? new Date(followUpDate) : null,
+        duration,
+        contactedAt: new Date(),
+      }).returning();
+      
+      res.json({ success: true, interaction });
+    } catch (error) {
+      console.error("Error creating outreach:", error);
+      res.status(500).json({ error: "Failed to create outreach" });
+    }
+  });
+
+  // Update outreach interaction
+  app.patch("/api/admin/outreach/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, coachReaction, notes, followUpDate } = req.body;
+      
+      const updateData: any = {};
+      if (status !== undefined) updateData.status = status;
+      if (coachReaction !== undefined) updateData.coachReaction = coachReaction;
+      if (notes !== undefined) updateData.notes = notes;
+      if (followUpDate !== undefined) updateData.followUpDate = followUpDate ? new Date(followUpDate) : null;
+      
+      const [updated] = await db.update(coachInteractions)
+        .set(updateData)
+        .where(eq(coachInteractions.id, id))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Interaction not found" });
+      }
+      
+      res.json({ success: true, interaction: updated });
+    } catch (error) {
+      console.error("Error updating outreach:", error);
+      res.status(500).json({ error: "Failed to update" });
+    }
+  });
+
   // ===== ADMIN BOARD =====
 
   app.get("/api/admin/board", requireAdmin, async (req, res) => {
