@@ -483,11 +483,12 @@ function ConvertLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onCl
         </DialogHeader>
         
         <div className="space-y-4 py-4">
-          <div className="p-3 bg-muted rounded-lg text-sm">
+          <div className="p-3 bg-muted rounded-lg text-sm space-y-1">
             <p><strong>Player:</strong> {cleanLeadText(lead.playerName)}</p>
             <p><strong>Position:</strong> {cleanLeadText(lead.position)}</p>
             <p><strong>School:</strong> {cleanLeadText(lead.currentSchool)}</p>
-            {cleanLeadText(lead.twitterHandle, "") && <p><strong>Twitter:</strong> @{cleanLeadText(lead.twitterHandle, "")}</p>}
+            <p><strong>Twitter:</strong> @{cleanLeadText(lead.twitterHandle, "Unknown")}</p>
+            <p><strong>Confidence:</strong> {lead.confidenceScore || 0}%</p>
           </div>
           
           <div>
@@ -511,13 +512,13 @@ function ConvertLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onCl
               data-testid="convert-password-input"
             />
             <p className="text-xs text-muted-foreground mt-1">
-              Leave blank for default: Welcome123!
+              Leave blank for default password
             </p>
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={isLoading}>Cancel</Button>
           <Button onClick={handleConvert} disabled={!email || isLoading} data-testid="convert-submit">
             {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Create Account
