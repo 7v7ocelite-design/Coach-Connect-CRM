@@ -185,26 +185,64 @@ export default function Admin() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
             <Badge className="bg-green-500/20 text-green-400 border-0 font-medium">
               <div className="w-2 h-2 rounded-full bg-green-400 mr-2 animate-pulse" />
               Systems Online
             </Badge>
             <Button 
               variant="outline" 
+              size="sm"
+              onClick={() => setLocation("/admin/dashboard")}
+              className="border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white"
+              data-testid="button-command-center"
+            >
+              <Activity className="mr-1 h-4 w-4" /> Dashboard
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => setLocation("/admin/users")}
+              className="border-purple-500 text-purple-500 hover:bg-purple-500 hover:text-white"
+              data-testid="button-users"
+            >
+              <UsersIcon className="mr-1 h-4 w-4" /> Users
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => setLocation("/admin/leads")}
+              className="border-amber-500 text-amber-500 hover:bg-amber-500 hover:text-white"
+              data-testid="button-leads"
+            >
+              <Target className="mr-1 h-4 w-4" /> Leads
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm"
               onClick={() => setLocation("/admin/depth-charts")}
               className="border-[#2D6A4F] text-[#2D6A4F] hover:bg-[#2D6A4F] hover:text-white"
               data-testid="button-depth-charts"
             >
-              <UsersIcon className="mr-2 h-4 w-4" /> Depth Charts
+              <Database className="mr-1 h-4 w-4" /> Depth Charts
             </Button>
             <Button 
               variant="outline" 
+              size="sm"
+              onClick={() => setLocation("/admin/settings")}
+              className="border-gray-500 text-gray-500 hover:bg-gray-500 hover:text-white"
+              data-testid="button-settings"
+            >
+              <Settings className="mr-1 h-4 w-4" /> Settings
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm"
               onClick={handleLogout}
               className="border-border hover:border-destructive/50 hover:text-destructive"
               data-testid="button-admin-logout"
             >
-              <LogOut className="mr-2 h-4 w-4" /> Sign Out
+              <LogOut className="mr-1 h-4 w-4" /> Sign Out
             </Button>
           </div>
         </header>

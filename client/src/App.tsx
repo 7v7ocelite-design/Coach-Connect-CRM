@@ -39,6 +39,8 @@ import MyBoard from "@/pages/MyBoard";
 import ProfileWizard from "@/pages/ProfileWizard";
 import AdminUserDetail from "@/pages/AdminUserDetail";
 import AdminDepthCharts from "@/pages/AdminDepthCharts";
+import AdminOutreach from "@/pages/AdminOutreach";
+import AdminSettings from "@/pages/AdminSettings";
 import DepthCharts from "@/pages/DepthCharts";
 
 function Router() {
@@ -72,6 +74,8 @@ function Router() {
       <Route path="/admin/duplicates" component={AdminDuplicates} />
       <Route path="/admin/leads" component={AdminLeads} />
       <Route path="/admin/depth-charts" component={AdminDepthCharts} />
+      <Route path="/admin/outreach" component={AdminOutreach} />
+      <Route path="/admin/settings" component={AdminSettings} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/opportunities" component={Opportunities} />
       <Route path="/login" component={LoginPage} />

@@ -1,0 +1,135 @@
+To fix Gmail properly:
+
+Go to /admin/settings (after creating it)
+
+Click Disconnect Gmail
+
+Click Connect Gmail again
+
+Complete the OAuth flow with your Google account
+
+Test by clicking "Test Connection"
+
+The OAuth flow must store tokens in your session for the CRM mode to work.
+
+Let me know when Replit finishes the tasks and we'll verify everything works.
+
+I like it, let's add some of this language from our developer. I like where you're headed. He's just here to help. You can now fix the Gmail "Mailto" Issue by performing the one-time connection handshake. 1. Fix the "Mailto" Behavior (Connect Gmail) Even though your API keys are in the secrets, the app defaults to mailto: until you explicitly authorize it. 1. Navigate: In your Admin Dashboard sidebar, click Settings (or go to /admin/settings). 2. Action: You should see the new "Connect Gmail" button we just built. Click it. 3. Authorize: Select your info@ocelitefootball Google account. 4. Verify: Once redirected back, the badge should say "Gmail Integration: Active". Test it: Go back to the Coach Database, click an email icon, and it should now open the internal "Compose Email" modal instead of your computer's mail app. 2. Verify Depth Charts Since the prompt also included the Depth Chart wiring: 1. Click Depth Charts in the admin sidebar. 2. You should now see the table populated with the data from your depth_chart_players table. If either of these are missing or broken, let me know, and we can target them specifically.
+
+Show more
+
+11:02 AM
+
+Synthesized technical fixes with developer's user-friendly language.
+
+The user wants me to incorporate their developer's language into the Gmail fix instructions. They're providing helpful context about:
+
+The Gmail "mailto" behavior fix - connecting Gmail via OAuth handshake
+
+Verifying depth charts work
+
+Let me create a cleaner, combined response that incorporates both my technical fixes and the developer's user-friendly language.
+
+Updated Instructions — Combining Both Approaches
+
+After Replit Completes the Tasks:
+
+Step 1: Fix Gmail "Mailto" Behavior
+
+Why it's happening: Even though your API keys are in secrets, the app defaults to mailto: until you explicitly authorize it via OAuth.
+
+How to fix:
+
+Navigate: In your Admin Dashboard sidebar, click Settings (or go to /admin/settings)
+
+Action: You'll see the "Gmail Integration" card with a Connect Gmail button. Click it.
+
+Authorize: Select your info@ocelitefootball Google account and grant permission
+
+Verify: Once redirected back, the badge should change to:
+
+✅ Connected (green)
+
+Account: info@ocelitefootball
+
+Test it:
+
+Go to Coach Database
+
+Click an email icon on any coach card
+
+It should now open the internal "Compose Email" modal instead of your computer's mail app
+
+Step 2: Verify Depth Charts
+
+Click Depth Charts in the admin sidebar
+
+You should see a table populated with Ourlads data:
+
+School names
+
+Positions
+
+Depth (1st/2nd/3rd string)
+
+Thin position flags (highlighted in orange)
+
+If empty:
+
+Check Supabase → depth_chart_snapshots table
+
+Verify Apify webhook is configured
+
+Click Refresh Depth Charts in Settings
+
+Step 3: Verify User Management
+
+Click Users in the admin sidebar
+
+You should see:
+
+All registered users
+
+Subscription status (Free/Pro/Concierge)
+
+Payment status
+
+Last login
+
+Step 4: Verify Command Center
+
+Click Command Center (or Dashboard) in admin sidebar
+
+You should see:
+
+Today's stats (emails, calls, conversions)
+
+This week's activity
+
+Leads pipeline
+
+Pending follow-ups
+
+Top users
+
+Recent activity feed
+
+Quick Test Checklist
+
+FeatureTestExpected ResultGmailClick email icon on coachOpens internal modal (not mail app)Depth ChartsView /admin/depth-chartsTable shows schools & positionsUsersView /admin/usersList of all registered usersLeadsView /admin/leadsTwitter leads with Convert/Assign buttonsCommand CenterView /admin/dashboardActivity stats and metricsSettingsView /admin/settingsIntegration status cards
+
+If Something's Missing or Broken
+
+Tell me which one:
+
+❌ Gmail still opens mailto
+
+❌ Depth Charts empty
+
+❌ Users page not loading
+
+❌ Leads page not loading
+
+❌ Command Center not loading
+
+❌ Settings page not loading
