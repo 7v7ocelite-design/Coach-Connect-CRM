@@ -1260,3 +1260,31 @@ export const insertAdminActionSchema = createInsertSchema(adminActions).omit({
 });
 export type InsertAdminAction = z.infer<typeof insertAdminActionSchema>;
 export type AdminAction = typeof adminActions.$inferSelect;
+
+// Dashboard Stats Interface - for Admin Activity Dashboard
+export interface DashboardStats {
+  totalUsers: number;
+  newUsersToday: number;
+  activeSubscriptions: number;
+  newLeadsToday: number;
+  adminActionsToday: number;
+  mrrEstimate: number;
+  recentActivity: {
+    id: string;
+    type: 'signup' | 'lead_converted' | 'subscription';
+    name: string;
+    timestamp: Date;
+  }[];
+  conciergeQueue: {
+    userId: string;
+    userName: string;
+    email: string;
+    createdAt: Date;
+    hasBoard: boolean;
+  }[];
+  systemHealth: {
+    database: boolean;
+    twitter: boolean;
+    stripe: boolean;
+  };
+}

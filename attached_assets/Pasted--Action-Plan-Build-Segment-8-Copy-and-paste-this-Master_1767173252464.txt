@@ -1,0 +1,36 @@
+🚀 Action Plan: Build Segment 8
+Copy and paste this Master Prompt into Replit Agent.
+## INTENT: BUILD SEGMENT 8 - ADMIN ACTIVITY DASHBOARD
+# Context: We need a centralized "Command Center" to visualize business health and user activity.
+# Design: "Clean Opulence" (White/Gray backgrounds, Live Green #2D6A4F metrics).
+
+# 1. BACKEND: ANALYTICS ENDPOINTS (server/routes.ts)
+# Action: Create `GET /api/admin/stats/overview`
+# Logic: Return a JSON object with the following counts (Scope: Last 24h & Total):
+#   - New Users (Total & Today)
+#   - Active Subscriptions (Count where status = 'active')
+#   - New Leads (From `player_leads` created today)
+#   - Admin Actions (Count of `coach_interactions` logged today)
+# Constraint: Ensure specific Type Casting for SQL counts to avoid "string vs number" build errors.
+
+# 2. FRONTEND: DASHBOARD UI (client/src/pages/admin/Dashboard.tsx)
+# UI Components:
+#   - Top Row: 4 Metric Cards (Users, MRR Estimate, Leads Today, Actions Today).
+#   - Middle Row: 
+#     - Left: "Recent Activity Feed" (List of latest user signups or converted leads).
+#     - Right: "Concierge Status" (List of users waiting for a board setup).
+#   - Bottom Row: "System Health" (Green checkmarks for Twitter API, Database, Stripe).
+
+# 3. INTERACTIVITY
+# - The "Concierge Status" list should have a "Go" button that navigates to `/admin/users/:id`.
+# - The "Recent Leads" should link to `/admin/leads`.
+
+# 4. SAFETY & TYPESCRIPT CHECK
+# - Auth: Protect route with `requireAdmin`.
+# - Types: Define an interface `DashboardStats` in `shared/schema.ts` to ensure frontend/backend agree on data shape.
+# - IDs: Remember `users.id` is String (UUID), `coaches.id` is Integer.
+🧠 Why this is the correct move
+• Visual Validation: You just spent hours fixing the backend plumbing (n8n, Drizzle types). This dashboard is the "trophy case" that proves the plumbing works. When you see "New Leads: 5" pop up automatically, you know the system is alive [Source 130, 154].
+• Workflow Optimization: Instead of clicking around to find work, the "Concierge Status" widget will tell you exactly which paying users are waiting for you to build their board [Source 135].
+• Revenue Focus: Putting "Active Subscriptions" at the top keeps your eyes on the financial goal [Source 237].
+Action: Paste the prompt into Replit. Once built, navigate to /admin/dashboard to see your empire at a glance.
