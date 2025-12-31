@@ -9430,5 +9430,43 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // ==========================================
+  // USER MANAGEMENT & CONCIERGE API
+  // ==========================================
+
+  // 1. GET USER STATS (Dashboard Analytics)
+  app.get('/api/admin/users/stats', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    try {
+      const allUsers = await db.select({
+        subscriptionStatus: users.subscriptionStatus,
+        profileCompleted: users.profileCompleted,
+        createdAt: users.createdAt,
+      }).from(users);
+
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+      const total = allUsers.length;
+      const premium = allUsers.filter(u => u.subscriptionStatus === 'active').length;
+
+      res.json({
+        total,
+        premium,
+        free: total - premium,
+        profileComplete: allUsers.filter(u => u.profileCompleted).length,
+        profileIncomplete: allUsers.filter(u => !u.profileCompleted).length,
+        recentSignups: allUsers.filter(u => u.createdAt && new Date(u.createdAt) > sevenDaysAgo).length,
+        conversionRate: total > 0 ? ((premium / total) * 100).toFixed(1) + '%' : '0%'
+      });
+    } catch (error) {
+      console.error('Stats error:', error);
+      res.status(500).json({ error: 'Failed to fetch stats' });
+    }
+  });
+
   return httpServer;
 }
