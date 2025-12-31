@@ -9863,5 +9863,30 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 3. DELETE NOTE (Admin Only)
+  app.delete('/api/admin/users/:userId/notes/:noteId', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { noteId } = req.params;
+
+    try {
+      const [deleted] = await db.delete(adminNotes)
+        .where(eq(adminNotes.id, noteId))
+        .returning();
+
+      if (!deleted) {
+        return res.status(404).json({ error: 'Note not found' });
+      }
+
+      console.log(`[ADMIN] Deleted note ${noteId}`);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting note:', error);
+      res.status(500).json({ error: 'Failed to delete note' });
+    }
+  });
+
   return httpServer;
 }
