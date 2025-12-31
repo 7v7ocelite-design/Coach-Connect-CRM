@@ -1422,7 +1422,7 @@ export async function registerRoutes(
 
   // ===== GMAIL API ROUTES =====
 
-  // Get Gmail OAuth URL
+  // Get Gmail OAuth URL (primary endpoint)
   app.get("/api/gmail/auth-url", async (req, res) => {
     try {
       const { gmailService } = await import("./services/gmail");
@@ -1436,12 +1436,27 @@ export async function registerRoutes(
     }
   });
 
+  // Get Gmail OAuth URL (alias for frontend compatibility)
+  app.get("/api/auth/google", async (req, res) => {
+    try {
+      const { gmailService } = await import("./services/gmail");
+      if (!gmailService.isConfigured()) {
+        return res.status(400).json({ error: "Gmail API not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET." });
+      }
+      const url = gmailService.getAuthUrl();
+      res.json({ url });
+    } catch (error: any) {
+      console.error("[Gmail] OAuth URL error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Gmail OAuth callback
   app.get("/api/auth/google/callback", async (req, res) => {
     const { code } = req.query;
 
     if (!code || typeof code !== "string") {
-      return res.redirect("/settings?error=missing_code");
+      return res.redirect("/admin/settings?error=missing_code");
     }
 
     try {
@@ -1454,10 +1469,10 @@ export async function registerRoutes(
         (req.session as any).gmailConnected = true;
       }
 
-      res.redirect("/dashboard?gmail=connected");
+      res.redirect("/admin/settings?gmail=connected");
     } catch (error) {
       console.error("[Gmail] OAuth error:", error);
-      res.redirect("/dashboard?error=oauth_failed");
+      res.redirect("/admin/settings?error=oauth_failed");
     }
   });
 
