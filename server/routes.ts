@@ -1670,6 +1670,170 @@ export async function registerRoutes(
     });
   });
 
+  // ============================================
+  // FULL INTEGRATION AUDIT API
+  // ============================================
+  app.get("/api/admin/integrations-audit", async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    const audit: any = {
+      timestamp: new Date().toISOString(),
+      integrations: {}
+    };
+
+    // 1. APIFY
+    audit.integrations["apify"] = {
+      name: "Apify (Web Scrapers)",
+      configured: !!process.env.APIFY_API_TOKEN,
+      token_preview: process.env.APIFY_API_TOKEN?.substring(0, 10) + "..." || "NOT SET",
+      actors: {
+        depth_charts: "ourlads-fbs-depth-charts",
+        twitter_scraper: "twitter-scraper",
+        coach_twitter: "coach-twitter-monitor"
+      },
+      webhook_endpoints: [
+        "POST /api/automation/ingest-depth-charts",
+        "POST /api/automation/twitter-leads"
+      ],
+      status: process.env.APIFY_API_TOKEN ? "✅ Configured" : "❌ Missing Token"
+    };
+
+    // 2. N8N
+    audit.integrations["n8n"] = {
+      name: "n8n (Workflow Automation)",
+      configured: !!process.env.N8N_WEBHOOK_URL,
+      webhook_url: process.env.N8N_WEBHOOK_URL ? "SET" : "NOT SET",
+      expected_workflows: [
+        "Twitter Lead Processing",
+        "Coaching News Intelligence",
+        "Coach Twitter Activity Monitor",
+        "Depth Chart Signal Processing"
+      ],
+      status: process.env.N8N_WEBHOOK_URL ? "✅ Configured" : "⚠️ Optional"
+    };
+
+    // 3. TWITTER API
+    const twitterConfigured = !!(
+      process.env.TWITTER_BEARER_TOKEN ||
+      (process.env.TWITTER_API_KEY && process.env.TWITTER_API_SECRET)
+    );
+    audit.integrations["twitter"] = {
+      name: "Twitter API",
+      configured: twitterConfigured,
+      bearer_token: process.env.TWITTER_BEARER_TOKEN ? "✅ Set" : "❌ Missing",
+      api_key: process.env.TWITTER_API_KEY ? "✅ Set" : "❌ Missing",
+      api_secret: process.env.TWITTER_API_SECRET ? "✅ Set" : "❌ Missing",
+      access_token: process.env.TWITTER_ACCESS_TOKEN ? "✅ Set" : "❌ Missing",
+      access_secret: process.env.TWITTER_ACCESS_SECRET ? "✅ Set" : "❌ Missing",
+      endpoints_using: [
+        "GET /api/coaches/twitter-handles",
+        "GET /api/twitter-signals",
+        "POST /api/admin/scan-coach-movements"
+      ],
+      status: twitterConfigured ? "✅ Configured" : "❌ Missing Credentials"
+    };
+
+    // 4. GOOGLE SEARCH API
+    const googleConfigured = !!(process.env.GOOGLE_API_KEY && process.env.GOOGLE_SEARCH_ENGINE_ID);
+    audit.integrations["google_search"] = {
+      name: "Google Custom Search API",
+      configured: googleConfigured,
+      api_key: process.env.GOOGLE_API_KEY ? "✅ Set" : "❌ Missing",
+      search_engine_id: process.env.GOOGLE_SEARCH_ENGINE_ID ? "✅ Set" : "❌ Missing",
+      endpoints_using: [
+        "POST /api/admin/scan-coach-movements",
+        "GET /api/news/coaching"
+      ],
+      status: googleConfigured ? "✅ Configured" : "❌ Missing Credentials"
+    };
+
+    // 5. GMAIL API
+    const gmailConfigured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+    const gmailConnected = !!(req.session as any)?.gmailAccessToken;
+    audit.integrations["gmail"] = {
+      name: "Gmail API (OAuth)",
+      configured: gmailConfigured,
+      client_id: process.env.GOOGLE_CLIENT_ID ? "✅ Set" : "❌ Missing",
+      client_secret: process.env.GOOGLE_CLIENT_SECRET ? "✅ Set" : "❌ Missing",
+      oauth_connected: gmailConnected ? "✅ Active Session" : "❌ Not Connected",
+      endpoints_using: [
+        "GET /api/auth/google",
+        "GET /api/auth/google/callback",
+        "POST /api/gmail/send",
+        "GET /api/gmail/status"
+      ],
+      status: gmailConnected ? "✅ Connected & Ready" : (gmailConfigured ? "⚠️ Configured but not connected" : "❌ Not Configured")
+    };
+
+    // 6. STRIPE
+    const stripeConfigured = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PUBLISHABLE_KEY);
+    audit.integrations["stripe"] = {
+      name: "Stripe Payments",
+      configured: stripeConfigured,
+      secret_key: process.env.STRIPE_SECRET_KEY ? "✅ Set" : "❌ Missing",
+      publishable_key: process.env.STRIPE_PUBLISHABLE_KEY ? "✅ Set" : "❌ Missing",
+      webhook_secret: process.env.STRIPE_WEBHOOK_SECRET ? "✅ Set" : "⚠️ Missing (webhooks won't work)",
+      endpoints_using: [
+        "POST /api/checkout",
+        "POST /api/stripe-webhook",
+        "GET /api/subscription/status"
+      ],
+      status: stripeConfigured ? "✅ Configured" : "❌ Missing Credentials"
+    };
+
+    // 7. DATABASE (PostgreSQL/Supabase)
+    const dbConfigured = !!process.env.DATABASE_URL;
+    let dbStatus = "❌ Not Configured";
+    let dbSchoolCount = 0;
+    if (dbConfigured) {
+      try {
+        const stats = await storage.getAdminStats();
+        dbSchoolCount = stats.totalCoaches;
+        dbStatus = "✅ Connected";
+      } catch {
+        dbStatus = "❌ Connection Failed";
+      }
+    }
+    audit.integrations["database"] = {
+      name: "PostgreSQL Database",
+      configured: dbConfigured,
+      host: process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : "NOT SET",
+      coaches_count: dbSchoolCount,
+      status: dbStatus
+    };
+
+    // 8. ANTHROPIC CLAUDE AI
+    const anthropicConfigured = !!process.env.ANTHROPIC_API_KEY;
+    audit.integrations["anthropic"] = {
+      name: "Anthropic Claude AI",
+      configured: anthropicConfigured,
+      api_key: process.env.ANTHROPIC_API_KEY ? "✅ Set" : "❌ Missing",
+      endpoints_using: [
+        "POST /api/ai/ask",
+        "POST /api/ai/portal-advice",
+        "POST /api/ai/school-fit",
+        "POST /api/admin/gm-discovery/crawl"
+      ],
+      status: anthropicConfigured ? "✅ Configured" : "❌ Missing API Key"
+    };
+
+    // Summary
+    const configured = Object.values(audit.integrations).filter((i: any) => i.configured).length;
+    const total = Object.keys(audit.integrations).length;
+    audit.summary = {
+      configured_count: configured,
+      total_count: total,
+      health_score: `${Math.round((configured / total) * 100)}%`,
+      critical_missing: Object.entries(audit.integrations)
+        .filter(([_, v]: [string, any]) => !v.configured && v.status.includes("❌"))
+        .map(([k, _]) => k)
+    };
+
+    res.json(audit);
+  });
+
   // Admin system status endpoint - real-time service health
   app.get("/api/admin/system-status", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {

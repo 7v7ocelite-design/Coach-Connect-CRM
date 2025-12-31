@@ -1,0 +1,73 @@
+FULL INTEGRATION AUDIT: Verify All External Services Connected
+
+### Purpose
+Audit all integrations to ensure we're using the full power of:
+1. Apify (web scrapers)
+2. n8n (workflow automation)
+3. Twitter API
+4. Google Search API
+5. Gmail API
+6. Stripe
+7. Supabase
+8. Anthropic Claude AI
+
+---
+
+### Task 1: Create Integration Status Dashboard
+
+Add comprehensive status endpoint to `server/routes.ts`:
+```typescript// ============================================
+// FULL INTEGRATION AUDIT API
+// ============================================app.get('/api/admin/integrations-audit', async (req, res) => {
+if (!(req.session as any)?.isAdmin) {
+return res.status(403).json({ error: 'Admin access required' });
+}const audit = {
+timestamp: new Date().toISOString(),
+integrations: {}
+};// 1. APIFY
+audit.integrations['apify'] = {
+name: 'Apify (Web Scrapers)',
+configured: !!process.env.APIFY_API_TOKEN,
+token_preview: process.env.APIFY_API_TOKEN?.substring(0, 10) + '...' || 'NOT SET',
+actors: {
+depth_charts: 'ourlads-fbs-depth-charts',
+twitter_scraper: 'twitter-scraper',
+coach_twitter: 'coach-twitter-monitor'
+},
+webhook_endpoints: [
+'POST /api/automation/ingest-depth-charts',
+'POST /api/automation/twitter-leads'
+],
+status: process.env.APIFY_API_TOKEN ? '✅ Configured' : '❌ Missing Token'
+};// 2. N8N
+audit.integrations['n8n'] = {
+name: 'n8n (Workflow Automation)',
+configured: !!process.env.N8N_WEBHOOK_URL,
+webhook_url: process.env.N8N_WEBHOOK_URL || 'NOT SET',
+expected_workflows: [
+'Twitter Lead Processing',
+'Coaching News Intelligence',
+'Coach Twitter Activity Monitor',
+'Depth Chart Signal Processing'
+],
+status: process.env.N8N_WEBHOOK_URL ? '✅ Configured' : '⚠️ Optional'
+};// 3. TWITTER API
+const twitterConfigured = !!(
+process.env.TWITTER_BEARER_TOKEN ||
+(process.env.TWITTER_API_KEY && process.env.TWITTER_API_SECRET)
+);
+audit.integrations['twitter'] = {
+name: 'Twitter API',
+configured: twitterConfigured,
+bearer_token: process.env.TWITTER_BEARER_TOKEN ? '✅ Set' : '❌ Missing',
+api_key: process.env.TWITTER_API_KEY ? '✅ Set' : '❌ Missing',
+api_secret: process.env.TWITTER_API_SECRET ? '✅ Set' : '❌ Missing',
+access_token: process.env.TWITTER_ACCESS_TOKEN ? '✅ Set' : '❌ Missing',
+access_secret: process.env.TWITTER_ACCESS_SECRET ? '✅ Set' : '❌ Missing',
+endpoints_using: [
+'GET /api/coaches/twitter-handles',
+'GET /api/twitter-signals',
+'GET /api/twitter-signals/boost'
+],
+status: twitterConfigured ? '✅ Configured' : '❌ Missing Credentials'
+};

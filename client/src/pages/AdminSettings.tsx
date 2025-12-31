@@ -499,6 +499,32 @@ export default function AdminSettings() {
             </CardContent>
           </Card>
 
+          <Card data-testid="card-integration-audit" className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-purple-500" />
+                Full Integration Audit
+              </CardTitle>
+              <CardDescription>
+                Deep scan of all external services and API connections
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                View detailed status of all integrations including Apify, n8n, Twitter, Google, Gmail, Stripe, Database, and Claude AI.
+              </p>
+              <Button 
+                variant="default"
+                className="w-full"
+                onClick={() => window.open("/api/admin/integrations-audit", "_blank")}
+                data-testid="button-integration-audit"
+              >
+                <Key className="h-4 w-4 mr-2" />
+                Run Full Integration Audit
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card data-testid="card-quick-links" className="md:col-span-2">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
