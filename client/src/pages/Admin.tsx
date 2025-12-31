@@ -196,7 +196,7 @@ export default function Admin() {
               className="border-[#2D6A4F] text-[#2D6A4F] hover:bg-[#2D6A4F] hover:text-white"
               data-testid="button-depth-charts"
             >
-              <Users className="mr-2 h-4 w-4" /> Depth Charts
+              <UsersIcon className="mr-2 h-4 w-4" /> Depth Charts
             </Button>
             <Button 
               variant="outline" 
