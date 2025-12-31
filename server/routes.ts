@@ -9842,5 +9842,26 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 2. GET NOTES FOR USER (Admin Only - sees all notes)
+  app.get('/api/admin/users/:userId/notes', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+
+    try {
+      const notes = await db.select()
+        .from(adminNotes)
+        .where(eq(adminNotes.userId, userId))
+        .orderBy(desc(adminNotes.createdAt));
+
+      res.json(notes);
+    } catch (error) {
+      console.error('Error fetching notes:', error);
+      res.status(500).json({ error: 'Failed to fetch notes' });
+    }
+  });
+
   return httpServer;
 }
