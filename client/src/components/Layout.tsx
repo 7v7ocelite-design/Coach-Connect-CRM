@@ -25,7 +25,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Lightbulb,
-  BarChart3
+  BarChart3,
+  Headphones
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const handleSignOut = async () => {
     await signOut();
     setLocation('/');
+  };
+
+  const handleConciergeHelp = () => {
+    const userName = user?.email?.split('@')[0] || 'User';
+    const subject = encodeURIComponent(`Help with Recruiting Board - ${userName}`);
+    const body = encodeURIComponent(`Hi CFB Pipeline Team,\n\nI need help with:\n\n[Please describe your question or issue]\n\nThank you!`);
+    window.location.href = `mailto:support@cfbportal.live?subject=${subject}&body=${body}`;
   };
 
   const getUserInitials = () => {
@@ -183,16 +191,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
                 {!sidebarCollapsed && (
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="w-full justify-start text-muted-foreground hover:text-primary hover:bg-secondary"
-                    onClick={handleSignOut}
-                    data-testid="button-signout"
-                  >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    Sign Out
-                  </Button>
+                  <>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="w-full justify-start text-[#2D6A4F] hover:text-[#2D6A4F] hover:bg-[#2D6A4F]/10"
+                      onClick={handleConciergeHelp}
+                      data-testid="button-concierge-help"
+                    >
+                      <Headphones className="h-4 w-4 mr-2" />
+                      Concierge Help
+                    </Button>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="w-full justify-start text-muted-foreground hover:text-primary hover:bg-secondary"
+                      onClick={handleSignOut}
+                      data-testid="button-signout"
+                    >
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Sign Out
+                    </Button>
+                  </>
                 )}
               </div>
             ) : (
