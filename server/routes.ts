@@ -10075,5 +10075,35 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 7. GET SHARED NOTES (Player View)
+  // Players see ONLY notes marked as isVisibleToUser: true
+  // Integrates with "My Feedback" or "Coach Updates" dashboard section
+  app.get('/api/user/notes', async (req, res) => {
+    if (!(req.session as any)?.userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+
+    try {
+      const sharedNotes = await db.select({
+        id: adminNotes.id,
+        note: adminNotes.note,
+        noteType: adminNotes.noteType,
+        relatedCoachId: adminNotes.relatedCoachId,
+        createdAt: adminNotes.createdAt
+      })
+        .from(adminNotes)
+        .where(and(
+          eq(adminNotes.userId, (req.session as any).userId),
+          eq(adminNotes.isVisibleToUser, true)
+        ))
+        .orderBy(desc(adminNotes.createdAt));
+
+      res.json(sharedNotes);
+    } catch (error) {
+      console.error('Error fetching user notes:', error);
+      res.status(500).json({ error: 'Failed to fetch notes' });
+    }
+  });
+
   return httpServer;
 }
