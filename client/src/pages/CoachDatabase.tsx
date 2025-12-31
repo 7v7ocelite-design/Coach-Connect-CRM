@@ -29,7 +29,7 @@ import {
   Zap,
   Gamepad2,
   List,
-  Map,
+  Map as MapIcon,
   MessageSquare,
 } from "lucide-react";
 import { HeaderStatPill } from "@/components/ncaa";
@@ -689,7 +689,7 @@ export default function CoachDatabase() {
               className={viewMode === "map" ? "bg-primary text-white" : ""}
               data-testid="button-view-map"
             >
-              <Map className="h-4 w-4 mr-1" />
+              <MapIcon className="h-4 w-4 mr-1" />
               Map
             </Button>
           </div>
