@@ -1139,6 +1139,33 @@ export const insertAutomationLogSchema = createInsertSchema(automationLogs).omit
 export type InsertAutomationLog = z.infer<typeof insertAutomationLogSchema>;
 export type AutomationLog = typeof automationLogs.$inferSelect;
 
+// Player Leads - prospects identified from Twitter/social media
+export const playerLeads = pgTable("player_leads", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  playerName: varchar("player_name", { length: 255 }),
+  twitterHandle: varchar("twitter_handle", { length: 255 }),
+  position: varchar("position", { length: 50 }),
+  currentSchool: varchar("current_school", { length: 255 }),
+  eligibility: varchar("eligibility", { length: 50 }),
+  tweetText: text("tweet_text"),
+  tweetUrl: text("tweet_url"),
+  postedAt: timestamp("posted_at", { withTimezone: true }),
+  leadStatus: varchar("lead_status", { length: 50 }).default("new"), // new, contacted, qualified, converted, dismissed
+  priority: varchar("priority", { length: 20 }).default("medium"), // low, medium, high
+  notes: text("notes"),
+  contactedAt: timestamp("contacted_at", { withTimezone: true }),
+  confidenceScore: integer("confidence_score").default(50), // 0-100
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertPlayerLeadSchema = createInsertSchema(playerLeads).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertPlayerLead = z.infer<typeof insertPlayerLeadSchema>;
+export type PlayerLead = typeof playerLeads.$inferSelect;
 
 // Depth chart players
 export const depthChartPlayers = pgTable("depth_chart_players", {

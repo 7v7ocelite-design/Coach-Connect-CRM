@@ -23,6 +23,7 @@ import {
   coaches,
   depthChartPlayers,
   users,
+  playerLeads,
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
@@ -5408,6 +5409,61 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       }
     },
   );
+
+  // ===== ADMIN LEADS =====
+
+  app.get("/api/admin/leads", requireAdmin, async (req, res) => {
+    try {
+      const leads = await db.select()
+        .from(playerLeads)
+        .orderBy(desc(playerLeads.createdAt));
+      res.json({ leads });
+    } catch (error) {
+      console.error("Error fetching leads:", error);
+      res.status(500).json({ error: "Failed to fetch leads" });
+    }
+  });
+
+  app.get("/api/admin/leads/stats", requireAdmin, async (req, res) => {
+    try {
+      const allLeads = await db.select().from(playerLeads);
+      const total = allLeads.length;
+      const highConfidence = allLeads.filter(l => (l.confidenceScore || 0) >= 80).length;
+      const newLeads = allLeads.filter(l => l.leadStatus === 'new').length;
+      const contacted = allLeads.filter(l => l.leadStatus === 'contacted').length;
+      res.json({ total, highConfidence, newLeads, contacted });
+    } catch (error) {
+      console.error("Error fetching lead stats:", error);
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  app.patch("/api/admin/leads/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { leadStatus, priority, notes } = req.body;
+      
+      const updateData: any = { updatedAt: new Date() };
+      if (leadStatus !== undefined) updateData.leadStatus = leadStatus;
+      if (priority !== undefined) updateData.priority = priority;
+      if (notes !== undefined) updateData.notes = notes;
+      if (leadStatus === 'contacted') updateData.contactedAt = new Date();
+      
+      const [updated] = await db.update(playerLeads)
+        .set(updateData)
+        .where(eq(playerLeads.id, id))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+      
+      res.json({ success: true, lead: updated });
+    } catch (error) {
+      console.error("Error updating lead:", error);
+      res.status(500).json({ error: "Failed to update lead" });
+    }
+  });
 
   // ===== ADMIN BOARD =====
 

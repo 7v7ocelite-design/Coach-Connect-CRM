@@ -42,6 +42,7 @@ import DataConflictsAdmin from "@/components/admin/DataConflictsAdmin";
 import AdminDuplicates from "@/pages/AdminDuplicates";
 import AdminBoard from "@/components/admin/AdminBoard";
 import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
+import AdminLeads from "@/pages/AdminLeads";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -295,6 +296,13 @@ export default function Admin() {
             >
               <ClipboardList className="mr-1 h-4 w-4" /> Board
             </TabsTrigger>
+            <TabsTrigger 
+              value="leads" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              data-testid="tab-admin-leads"
+            >
+              <Target className="mr-1 h-4 w-4" /> Leads
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="intel" className="mt-6">
@@ -455,6 +463,10 @@ export default function Admin() {
 
           <TabsContent value="board" className="mt-6">
             <AdminBoard />
+          </TabsContent>
+
+          <TabsContent value="leads" className="mt-6">
+            <AdminLeads />
           </TabsContent>
         </Tabs>
       </motion.div>
