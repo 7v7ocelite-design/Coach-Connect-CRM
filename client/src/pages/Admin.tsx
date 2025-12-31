@@ -159,13 +159,13 @@ export default function Admin() {
               <Database className="mr-1 h-4 w-4" /> Depth Charts
             </Button>
             <Button 
-              variant="outline" 
+              variant="default" 
               size="sm"
               onClick={() => setLocation("/admin/settings")}
-              className="border-gray-500 text-gray-500 hover:bg-gray-500 hover:text-white"
+              className="bg-gray-700 hover:bg-gray-800 text-white"
               data-testid="button-settings"
             >
-              <Settings className="mr-1 h-4 w-4" /> Settings
+              <Settings className="mr-1 h-4 w-4" /> Control Plane
             </Button>
             <Button 
               variant="outline" 

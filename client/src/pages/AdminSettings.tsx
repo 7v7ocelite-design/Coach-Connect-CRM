@@ -168,9 +168,14 @@ export default function AdminSettings() {
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div>
-              <h1 className="text-3xl font-heading font-bold">Admin Settings</h1>
-              <p className="text-muted-foreground">Manage system configuration and integrations</p>
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-gray-500 to-gray-700 flex items-center justify-center">
+                <Settings className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-heading font-bold">CONTROL PLANE</h1>
+                <p className="text-muted-foreground">System Configuration, Integrations & Data Management</p>
+              </div>
             </div>
           </div>
         </div>
@@ -518,44 +523,88 @@ export default function AdminSettings() {
                 Jump to admin sections
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                <Button 
-                  variant="outline" 
-                  className="justify-start"
-                  onClick={() => setLocation("/admin/dashboard")}
-                  data-testid="link-dashboard"
-                >
-                  <Database className="h-4 w-4 mr-2" />
-                  Dashboard
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="justify-start"
-                  onClick={() => setLocation("/admin/users")}
-                  data-testid="link-users"
-                >
-                  <Shield className="h-4 w-4 mr-2" />
-                  Users
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="justify-start"
-                  onClick={() => setLocation("/admin/leads")}
-                  data-testid="link-leads"
-                >
-                  <Bell className="h-4 w-4 mr-2" />
-                  Leads
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="justify-start"
-                  onClick={() => setLocation("/admin/outreach")}
-                  data-testid="link-outreach"
-                >
-                  <Mail className="h-4 w-4 mr-2" />
-                  Outreach
-                </Button>
+            <CardContent className="space-y-4">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Intel & Analytics</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => setLocation("/admin")}
+                    data-testid="link-command-center"
+                  >
+                    <Database className="h-4 w-4 mr-2" />
+                    Command Center
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => setLocation("/admin/leads")}
+                    data-testid="link-leads"
+                  >
+                    <Bell className="h-4 w-4 mr-2" />
+                    Leads
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => setLocation("/admin/depth-charts")}
+                    data-testid="link-depth-charts"
+                  >
+                    <Database className="h-4 w-4 mr-2" />
+                    Depth Charts
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => setLocation("/admin/users")}
+                    data-testid="link-users"
+                  >
+                    <Shield className="h-4 w-4 mr-2" />
+                    Users
+                  </Button>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Data Management & Operations</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => setLocation("/admin/outreach")}
+                    data-testid="link-outreach"
+                  >
+                    <Mail className="h-4 w-4 mr-2" />
+                    Outreach
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => window.open("/database", "_self")}
+                    data-testid="link-database"
+                  >
+                    <Database className="h-4 w-4 mr-2" />
+                    Coach Database
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => setLocation("/admin/duplicates")}
+                    data-testid="link-duplicates"
+                  >
+                    <Database className="h-4 w-4 mr-2" />
+                    Duplicates
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start"
+                    onClick={() => window.open("/intel", "_self")}
+                    data-testid="link-portal-intel"
+                  >
+                    <Globe className="h-4 w-4 mr-2" />
+                    Portal Intel
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
