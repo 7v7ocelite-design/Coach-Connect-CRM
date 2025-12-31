@@ -9913,7 +9913,7 @@ If tweet is not about transfer portal, set isRelevant: false.`,
         .selectDistinct({ school: depthChartPlayers.school })
         .from(depthChartPlayers)
         .orderBy(depthChartPlayers.school);
-      res.json(result.map((r) => r.school));
+      res.json(result);
     } catch (error: any) {
       console.error("[DepthChart] Error fetching schools:", error);
       res.status(500).json({ error: error.message });
