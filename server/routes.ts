@@ -10105,5 +10105,26 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 8. GET ACTION HISTORY FOR USER (Admin Only)
+  app.get('/api/admin/users/:userId/actions', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+
+    try {
+      const actions = await db.select()
+        .from(adminActions)
+        .where(eq(adminActions.userId, userId))
+        .orderBy(desc(adminActions.createdAt));
+
+      res.json(actions);
+    } catch (error) {
+      console.error('Error fetching actions:', error);
+      res.status(500).json({ error: 'Failed to fetch actions' });
+    }
+  });
+
   return httpServer;
 }
