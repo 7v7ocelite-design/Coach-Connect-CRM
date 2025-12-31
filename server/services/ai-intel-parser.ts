@@ -137,24 +137,30 @@ export async function processUnprocessedTweets(limit: number = 10) {
           }
         }
         
-        await db.insert(intelExtractions).values({
-          sourceTweetId: tweet.id,
-          extractionType: intel.extractionType,
-          coachName: intel.coachName || null,
-          playerName: intel.playerName || null,
-          fromSchool: intel.fromSchool || null,
-          toSchool: intel.toSchool || null,
-          position: intel.position || null,
-          confidenceScore: adjustedConfidence,
-          rawAiResponse: JSON.stringify({
-            ...intel,
-            sourceCredibility: credibility.score,
-            credibilityTier: credibility.tier,
-            affectedPositions,
-            opportunityLevel,
-          }),
-          status: 'pending',
-        }).onConflictDoNothing();
+        try {
+          await db.insert(intelExtractions).values({
+            sourceTweetId: tweet.id,
+            extractionType: intel.extractionType,
+            coachName: intel.coachName || null,
+            playerName: intel.playerName || null,
+            fromSchool: intel.fromSchool || null,
+            toSchool: intel.toSchool || null,
+            position: intel.position || null,
+            confidenceScore: adjustedConfidence,
+            rawAiResponse: JSON.stringify({
+              ...intel,
+              sourceCredibility: credibility.score,
+              credibilityTier: credibility.tier,
+              affectedPositions,
+              opportunityLevel,
+            }),
+            status: 'pending',
+          });
+        } catch (insertError: any) {
+          if (insertError?.code !== '23505') {
+            throw insertError;
+          }
+        }
         results.relevant++;
         
         console.log(`[AI Parser] Extracted: ${intel.extractionType} - ${intel.coachName || intel.playerName} (Confidence: ${Math.round(adjustedConfidence * 100)}%, Credibility: ${credibility.label})`);

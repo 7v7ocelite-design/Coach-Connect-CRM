@@ -9007,12 +9007,12 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
       const [tweetCount] = await db
-        .select({ count: sql`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(twitterRawTweets)
         .where(gte(twitterRawTweets.postedAt, oneDayAgo));
 
       const [intelCount] = await db
-        .select({ count: sql`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(intelExtractions)
         .where(
           and(
@@ -9022,12 +9022,12 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
         );
 
       const [newsCount] = await db
-        .select({ count: sql`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(coachingNews)
         .where(eq(coachingNews.isPublished, true));
 
       const [accountCount] = await db
-        .select({ count: sql`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(twitterMonitoredAccounts)
         .where(eq(twitterMonitoredAccounts.isActive, true));
 
