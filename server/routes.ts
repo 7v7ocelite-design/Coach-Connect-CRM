@@ -1632,6 +1632,11 @@ export async function registerRoutes(
 
   // Check admin session status
   app.get("/api/admin/check", (req, res) => {
+    console.log("[ADMIN CHECK] Session ID:", req.sessionID);
+    console.log("[ADMIN CHECK] Session data:", {
+      isAdmin: req.session?.isAdmin,
+      adminId: req.session?.adminId,
+    });
     res.json({
       isAdmin: req.session?.isAdmin || false,
       adminId: req.session?.adminId || null,
