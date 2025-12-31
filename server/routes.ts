@@ -4744,10 +4744,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.get("/api/watchlist", async (req, res) => {
     try {
-      const userId = (req.session as any)?.userId || (req as any).user?.id;
-      if (!userId) {
+      const rawUserId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!rawUserId) {
         return res.json({ watchlist: [] });
       }
+      const userId = String(rawUserId);
 
       const watchlistItems = await db
         .select({
@@ -4776,10 +4777,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.post("/api/watchlist/:schoolId", async (req, res) => {
     try {
-      const userId = (req.session as any)?.userId || (req as any).user?.id;
-      if (!userId) {
+      const rawUserId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!rawUserId) {
         return res.status(401).json({ error: "Unauthorized" });
       }
+      const userId = String(rawUserId);
 
       const schoolId = req.params.schoolId;
       if (!schoolId || typeof schoolId !== 'string') {
@@ -4816,10 +4818,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.delete("/api/watchlist/:schoolId", async (req, res) => {
     try {
-      const userId = (req.session as any)?.userId || (req as any).user?.id;
-      if (!userId) {
+      const rawUserId = (req.session as any)?.userId || (req as any).user?.id;
+      if (!rawUserId) {
         return res.status(401).json({ error: "Unauthorized" });
       }
+      const userId = String(rawUserId);
 
       const schoolId = req.params.schoolId;
       if (!schoolId || typeof schoolId !== 'string') {
