@@ -100,7 +100,13 @@ export const coachInteractions = pgTable("coach_interactions", {
   coachId: varchar("coach_id").notNull(),
   userId: varchar("user_id").notNull(),
   actionType: text("action_type").notNull(), // email, tweet, text, note, call
+  interactionType: text("interaction_type"), // phone_call, text_message, email, twitter_dm, twitter_mention, in_person, linkedin
+  direction: text("direction").default("outbound"), // outbound, inbound
+  status: text("status").default("completed"), // completed, no_answer, left_voicemail, scheduled, follow_up_needed
+  coachReaction: text("coach_reaction"), // positive, neutral, negative, interested, not_interested, requested_info, will_call_back
   notes: text("notes"),
+  followUpDate: timestamp("follow_up_date"),
+  duration: integer("duration"), // call duration in minutes
   contactedAt: timestamp("contacted_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
 });
