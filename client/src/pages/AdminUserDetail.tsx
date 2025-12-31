@@ -30,7 +30,10 @@ import {
   PhoneCall,
   Eye,
   EyeOff,
-  Trash2
+  Trash2,
+  Plus,
+  Search,
+  UserPlus
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -60,10 +63,13 @@ export default function AdminUserDetail() {
 
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [callModalOpen, setCallModalOpen] = useState(false);
+  const [addCoachModalOpen, setAddCoachModalOpen] = useState(false);
   const [selectedCoach, setSelectedCoach] = useState<any>(null);
   const [emailForm, setEmailForm] = useState({ to: "", subject: "", body: "" });
-  const [callForm, setCallForm] = useState({ duration: "", outcome: "connected", notes: "" });
+  const [callForm, setCallForm] = useState({ duration: "", outcome: "completed", notes: "" });
   const [noteForm, setNoteForm] = useState({ content: "", noteType: "general", isVisibleToUser: false });
+  const [coachSearch, setCoachSearch] = useState("");
+  const [selectedCoachToAdd, setSelectedCoachToAdd] = useState<any>(null);
 
   // Fetch user details with board
   const { data: userData, isLoading: userLoading } = useQuery({
@@ -96,6 +102,70 @@ export default function AdminUserDetail() {
       return res.json();
     },
     enabled: !!userId,
+  });
+
+  // Search coaches for add modal
+  const { data: searchResults, isLoading: searchLoading } = useQuery({
+    queryKey: ["coach-search", coachSearch],
+    queryFn: async () => {
+      if (!coachSearch || coachSearch.length < 2) return [];
+      const res = await fetch(`/api/coaches?search=${encodeURIComponent(coachSearch)}&limit=10`, { credentials: "include" });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.coaches || data || [];
+    },
+    enabled: coachSearch.length >= 2,
+  });
+
+  // Add coach to board mutation
+  const addCoachMutation = useMutation({
+    mutationFn: async (coachId: number) => {
+      const res = await fetch(`/api/admin/users/${userId}/board`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ coachId, status: "Researching" }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || err.error || "Failed to add coach");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-user-detail", userId] });
+      queryClient.invalidateQueries({ queryKey: ["admin-user-actions", userId] });
+      setAddCoachModalOpen(false);
+      setCoachSearch("");
+      setSelectedCoachToAdd(null);
+      toast({ title: "Coach added to board" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Remove coach from board mutation
+  const removeCoachMutation = useMutation({
+    mutationFn: async (boardId: number) => {
+      const res = await fetch(`/api/admin/users/${userId}/board/${boardId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to remove coach");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-user-detail", userId] });
+      queryClient.invalidateQueries({ queryKey: ["admin-user-actions", userId] });
+      toast({ title: "Coach removed from board" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   // Update board status mutation
@@ -373,10 +443,17 @@ export default function AdminUserDetail() {
         {/* Left: User's Board */}
         <div className="lg:col-span-2 space-y-4">
           <Card data-testid="user-board">
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5" /> Saved Coaches ({board.length})
               </CardTitle>
+              <Button
+                size="sm"
+                onClick={() => setAddCoachModalOpen(true)}
+                data-testid="button-add-coach"
+              >
+                <Plus className="h-4 w-4 mr-1" /> Add Coach
+              </Button>
             </CardHeader>
             <CardContent>
               {board.length === 0 ? (
@@ -431,6 +508,16 @@ export default function AdminUserDetail() {
                           data-testid={`button-call-${item.id}`}
                         >
                           <Phone className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => removeCoachMutation.mutate(item.id)}
+                          disabled={removeCoachMutation.isPending}
+                          data-testid={`button-remove-${item.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </div>
@@ -731,6 +818,101 @@ export default function AdminUserDetail() {
               data-testid="button-log-call"
             >
               <PhoneCall className="h-4 w-4 mr-2" /> Log Call
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Coach Modal */}
+      <Dialog open={addCoachModalOpen} onOpenChange={setAddCoachModalOpen}>
+        <DialogContent className="max-w-lg" data-testid="add-coach-modal">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5" /> Add Coach to Board
+            </DialogTitle>
+            <DialogDescription>
+              Search for a coach to add to this user's recruiting board
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={coachSearch}
+                onChange={(e) => setCoachSearch(e.target.value)}
+                placeholder="Search by name, school, or position..."
+                className="pl-10"
+                data-testid="input-coach-search"
+              />
+            </div>
+            
+            {searchLoading && (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-6 w-6 animate-spin" />
+              </div>
+            )}
+
+            {coachSearch.length >= 2 && !searchLoading && (
+              <ScrollArea className="h-[300px] border rounded-lg">
+                {searchResults?.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-8">No coaches found</p>
+                ) : (
+                  <div className="p-2 space-y-2">
+                    {searchResults?.map((coach: any) => (
+                      <div
+                        key={coach.id}
+                        className={`p-3 border rounded-lg cursor-pointer transition-colors ${
+                          selectedCoachToAdd?.id === coach.id
+                            ? "bg-green-50 border-green-300"
+                            : "hover:bg-gray-50"
+                        }`}
+                        onClick={() => setSelectedCoachToAdd(coach)}
+                        data-testid={`coach-option-${coach.id}`}
+                      >
+                        <div className="font-medium">
+                          {coach.firstName} {coach.lastName}
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          {coach.positionTitle} • {coach.schoolName}
+                        </div>
+                        {coach.email && (
+                          <div className="text-xs text-muted-foreground">{coach.email}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            )}
+
+            {coachSearch.length < 2 && (
+              <p className="text-muted-foreground text-center py-4 text-sm">
+                Type at least 2 characters to search
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAddCoachModalOpen(false);
+                setCoachSearch("");
+                setSelectedCoachToAdd(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => selectedCoachToAdd && addCoachMutation.mutate(selectedCoachToAdd.id)}
+              disabled={!selectedCoachToAdd || addCoachMutation.isPending}
+              data-testid="button-confirm-add-coach"
+            >
+              {addCoachMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4 mr-2" />
+              )}
+              Add to Board
             </Button>
           </DialogFooter>
         </DialogContent>
