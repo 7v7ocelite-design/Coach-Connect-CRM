@@ -1,0 +1,208 @@
+REPLIT
+Create file: server/services/google-search.ts
+Updated code that maps to your existing table structure:
+typescriptimport fetch from 'node-fetch';
+
+const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
+const GOOGLE_CX = process.env.GOOGLE_SEARCH_ENGINE_ID;
+
+interface SearchResult {
+  title: string;
+  snippet: string;
+  link: string;
+  publishedDate?: string;
+}
+
+interface CoachingNewsResult {
+  school: string;
+  related_school: string;
+  headline: string;
+  summary: string;
+  news_type: string;
+  position: string | null;
+  coach_name: string | null;
+  source_url: string;
+  published_at: string | null;
+  signal_strength: number;
+  confidence_score: number;
+  source: string;
+  division: string;
+  scraped_at: string;
+}
+
+const HIRE_KEYWORDS = ['hire', 'hired', 'hires', 'hiring', 'names', 'named', 'announces', 'adds', 'brings in', 'tabs'];
+const FIRE_KEYWORDS = ['fire', 'fired', 'fires', 'firing', 'dismiss', 'dismissed', 'let go', 'parting ways', 'out as'];
+const RESIGN_KEYWORDS = ['resign', 'resigned', 'resigns', 'resignation', 'steps down', 'leaving', 'departs'];
+const PROMOTE_KEYWORDS = ['promote', 'promoted', 'promotion', 'elevate', 'elevated'];
+
+const POSITION_KEYWORDS: Record<string, string[]> = {
+  'Head Coach': ['head coach', 'hc'],
+  'Offensive Coordinator': ['offensive coordinator', 'oc', 'play caller'],
+  'Defensive Coordinator': ['defensive coordinator', 'dc'],
+  'QB Coach': ['quarterback coach', 'qb coach', 'quarterbacks coach'],
+  'RB Coach': ['running back coach', 'rb coach', 'running backs coach'],
+  'WR Coach': ['wide receiver coach', 'wr coach', 'receivers coach'],
+  'OL Coach': ['offensive line coach', 'ol coach', 'o-line coach'],
+  'DL Coach': ['defensive line coach', 'dl coach', 'd-line coach'],
+  'LB Coach': ['linebacker coach', 'lb coach', 'linebackers coach'],
+  'DB Coach': ['defensive back coach', 'db coach', 'secondary coach'],
+  'Special Teams': ['special teams coordinator', 'special teams coach'],
+  'Recruiting Coordinator': ['recruiting coordinator', 'director of recruiting'],
+  'Director of Player Personnel': ['player personnel', 'director of player personnel', 'gm'],
+};
+
+export class GoogleSearchService {
+  
+  async searchCoachingNews(school: string): Promise<CoachingNewsResult[]> {
+    if (!GOOGLE_API_KEY || !GOOGLE_CX) {
+      console.error('Google Search API credentials not configured');
+      return [];
+    }
+
+    const results: CoachingNewsResult[] = [];
+    
+    const queries = [
+      `"${school}" football coach hired`,
+      `"${school}" football coach fired`,
+      `"${school}" football coaching staff`,
+      `"${school}" football coordinator`
+    ];
+
+    for (const query of queries) {
+      try {
+        const searchResults = await this.executeSearch(query);
+        
+        for (const result of searchResults) {
+          const processed = this.processResult(school, result);
+          if (processed) {
+            results.push(processed);
+          }
+        }
+      } catch (error) {
+        console.error(`Search error for "${query}":`, error);
+      }
+    }
+
+    const unique = results.filter((r, i, arr) => 
+      arr.findIndex(x => x.headline === r.headline) === i
+    );
+
+    return unique;
+  }
+
+  private async executeSearch(query: string): Promise<SearchResult[]> {
+    const url = new URL('https://www.googleapis.com/customsearch/v1');
+    url.searchParams.set('key', GOOGLE_API_KEY!);
+    url.searchParams.set('cx', GOOGLE_CX!);
+    url.searchParams.set('q', query);
+    url.searchParams.set('num', '10');
+    url.searchParams.set('dateRestrict', 'd7');
+    url.searchParams.set('sort', 'date');
+
+    const response = await fetch(url.toString());
+    
+    if (!response.ok) {
+      const error = await response.text();
+      console.error('Google Search API error:', error);
+      return [];
+    }
+
+    const data = await response.json() as any;
+    
+    return (data.items || []).map((item: any) => ({
+      title: item.title,
+      snippet: item.snippet,
+      link: item.link,
+      publishedDate: item.pagemap?.metatags?.[0]?.['article:published_time'] || null
+    }));
+  }
+
+  private processResult(school: string, result: SearchResult): CoachingNewsResult | null {
+    const text = `${result.title} ${result.snippet}`.toLowerCase();
+    
+    let news_type = 'general';
+    let signal_strength = 3;
+    let confidence_score = 0.3;
+    
+    if (HIRE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'hire';
+      signal_strength = 9;
+      confidence_score = 0.9;
+    } else if (FIRE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'fire';
+      signal_strength = 8;
+      confidence_score = 0.8;
+    } else if (RESIGN_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'resignation';
+      signal_strength = 7;
+      confidence_score = 0.7;
+    } else if (PROMOTE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'promotion';
+      signal_strength = 6;
+      confidence_score = 0.6;
+    } else {
+      // Not a clear coaching change, skip
+      return null;
+    }
+
+    let position: string | null = null;
+    for (const [pos, keywords] of Object.entries(POSITION_KEYWORDS)) {
+      if (keywords.some(k => text.includes(k))) {
+        position = pos;
+        break;
+      }
+    }
+
+    const coach_name = this.extractCoachName(result.title);
+
+    return {
+      school,
+      related_school: school,
+      headline: result.title,
+      summary: result.snippet,
+      news_type,
+      position,
+      coach_name,
+      source_url: result.link,
+      published_at: result.publishedDate || new Date().toISOString(),
+      signal_strength,
+      confidence_score,
+      source: 'google_search',
+      division: 'FBS',
+      scraped_at: new Date().toISOString()
+    };
+  }
+
+  private extractCoachName(title: string): string | null {
+    const patterns = [
+      /(?:hire[sd]?|name[sd]?|fire[sd]?|promote[sd]?)\s+([A-Z][a-z]+\s+[A-Z][a-z]+)/i,
+      /([A-Z][a-z]+\s+[A-Z][a-z]+)\s+(?:as|hired|fired|named)/i
+    ];
+    
+    for (const pattern of patterns) {
+      const match = title.match(pattern);
+      if (match) {
+        return match[1];
+      }
+    }
+    
+    return null;
+  }
+
+  async processAllSchools(schools: string[]): Promise<Map<string, CoachingNewsResult[]>> {
+    const results = new Map<string, CoachingNewsResult[]>();
+    
+    for (const school of schools) {
+      console.log(`[Google Search] Processing: ${school}`);
+      const news = await this.searchCoachingNews(school);
+      results.set(school, news);
+      
+      // Rate limiting
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    
+    return results;
+  }
+}
+
+export const googleSearchService = new GoogleSearchService();

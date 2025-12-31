@@ -1,0 +1,92 @@
+Task 3: REPLIT
+Create file: server/jobs/coaching-news-job.ts
+Steps:
+
+In Replit, check if server/jobs/ folder exists
+If not, create it: right-click server/ → New Folder → jobs
+Create new file inside: coaching-news-job.ts
+Paste this code:
+
+typescriptimport { googleSearchService } from '../services/google-search';
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(
+  process.env.SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_KEY!
+);
+
+// Top 25 schools to start (expand later)
+const FBS_SCHOOLS = [
+  'Alabama', 'Georgia', 'Ohio State', 'Michigan', 'Texas',
+  'USC', 'Oregon', 'Florida State', 'Clemson', 'Penn State',
+  'LSU', 'Tennessee', 'Notre Dame', 'Oklahoma', 'Miami',
+  'Florida', 'Auburn', 'Texas A&M', 'Wisconsin', 'Iowa',
+  'North Carolina', 'Utah', 'Kansas State', 'Ole Miss', 'UCLA'
+];
+
+async function runCoachingNewsJob() {
+  console.log('[Coaching News Job] Starting...');
+  
+  try {
+    const results = await googleSearchService.processAllSchools(FBS_SCHOOLS);
+    
+    let insertedCount = 0;
+    let skippedCount = 0;
+    
+    for (const [school, newsItems] of results) {
+      for (const news of newsItems) {
+        const { error } = await supabase
+          .from('coaching_news')
+          .upsert({
+            school: news.school,
+            related_school: news.related_school,
+            headline: news.headline,
+            summary: news.summary,
+            news_type: news.news_type,
+            position: news.position,
+            coach_name: news.coach_name,
+            source_url: news.source_url,
+            source: news.source,
+            published_at: news.published_at,
+            signal_strength: news.signal_strength,
+            confidence_score: news.confidence_score,
+            division: news.division,
+            scraped_at: news.scraped_at,
+            is_verified: false,
+            is_published: false
+          }, {
+            onConflict: 'headline',
+            ignoreDuplicates: true
+          });
+        
+        if (error) {
+          console.error(`[Coaching News] Insert error for ${school}:`, error.message);
+          skippedCount++;
+        } else {
+          insertedCount++;
+        }
+      }
+    }
+    
+    console.log(`[Coaching News Job] Completed. Inserted: ${insertedCount}, Skipped: ${skippedCount}`);
+  } catch (error) {
+    console.error('[Coaching News Job] Error:', error);
+  }
+}
+
+const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+export function startCoachingNewsJob() {
+  console.log('[Coaching News Job] Scheduled to run every 6 hours');
+  
+  // Run immediately on startup
+  setTimeout(() => {
+    runCoachingNewsJob();
+  }, 10000); // Wait 10 seconds after server starts
+  
+  // Then run every 6 hours
+  setInterval(runCoachingNewsJob, SIX_HOURS);
+}
+
+// Export for manual trigger
+export { runCoachingNewsJob };

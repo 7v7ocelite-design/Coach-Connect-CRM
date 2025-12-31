@@ -1,7 +1,7 @@
 interface SearchResult {
   title: string;
-  link: string;
   snippet: string;
+  link: string;
   publishedDate?: string;
 }
 
@@ -14,14 +14,19 @@ interface GoogleSearchResponse {
 
 interface CoachingNewsResult {
   school: string;
+  related_school: string;
   headline: string;
-  snippet: string;
-  news_type: 'hire' | 'fire' | 'resignation' | 'promotion' | 'rumor';
-  position_affected: string | null;
+  summary: string;
+  news_type: string;
+  position: string | null;
   coach_name: string | null;
   source_url: string;
   published_at: string | null;
   signal_strength: number;
+  confidence_score: number;
+  source: string;
+  division: string;
+  scraped_at: string;
 }
 
 const HIRE_KEYWORDS = ['hire', 'hired', 'hires', 'hiring', 'names', 'named', 'announces', 'adds', 'brings in', 'tabs'];
@@ -62,6 +67,155 @@ export class GoogleSearchService {
   isConfigured(): boolean {
     return !!(this.apiKey && this.searchEngineId);
   }
+  
+  async searchCoachingNews(school: string): Promise<CoachingNewsResult[]> {
+    if (!this.isConfigured()) {
+      console.error('[GoogleSearch] API credentials not configured');
+      return [];
+    }
+
+    const results: CoachingNewsResult[] = [];
+    
+    const queries = [
+      `"${school}" football coach hired`,
+      `"${school}" football coach fired`,
+      `"${school}" football coaching staff`,
+      `"${school}" football coordinator`
+    ];
+
+    for (const query of queries) {
+      try {
+        const searchResults = await this.executeSearch(query);
+        
+        for (const result of searchResults) {
+          const processed = this.processResult(school, result);
+          if (processed) {
+            results.push(processed);
+          }
+        }
+      } catch (error) {
+        console.error(`[GoogleSearch] Search error for "${query}":`, error);
+      }
+    }
+
+    const unique = results.filter((r, i, arr) => 
+      arr.findIndex(x => x.headline === r.headline) === i
+    );
+
+    return unique;
+  }
+
+  private async executeSearch(query: string): Promise<SearchResult[]> {
+    const url = new URL(this.baseUrl);
+    url.searchParams.set('key', this.apiKey);
+    url.searchParams.set('cx', this.searchEngineId);
+    url.searchParams.set('q', query);
+    url.searchParams.set('num', '10');
+    url.searchParams.set('dateRestrict', 'd7');
+    url.searchParams.set('sort', 'date');
+
+    const response = await fetch(url.toString());
+    
+    if (!response.ok) {
+      const error = await response.text();
+      console.error('[GoogleSearch] API error:', error);
+      return [];
+    }
+
+    const data = await response.json() as any;
+    
+    return (data.items || []).map((item: any) => ({
+      title: item.title,
+      snippet: item.snippet,
+      link: item.link,
+      publishedDate: item.pagemap?.metatags?.[0]?.['article:published_time'] || null
+    }));
+  }
+
+  private processResult(school: string, result: SearchResult): CoachingNewsResult | null {
+    const text = `${result.title} ${result.snippet}`.toLowerCase();
+    
+    let news_type = 'general';
+    let signal_strength = 3;
+    let confidence_score = 0.3;
+    
+    if (HIRE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'hire';
+      signal_strength = 9;
+      confidence_score = 0.9;
+    } else if (FIRE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'fire';
+      signal_strength = 8;
+      confidence_score = 0.8;
+    } else if (RESIGN_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'resignation';
+      signal_strength = 7;
+      confidence_score = 0.7;
+    } else if (PROMOTE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'promotion';
+      signal_strength = 6;
+      confidence_score = 0.6;
+    } else {
+      return null;
+    }
+
+    let position: string | null = null;
+    for (const [pos, keywords] of Object.entries(POSITION_KEYWORDS)) {
+      if (keywords.some(k => text.includes(k))) {
+        position = pos;
+        break;
+      }
+    }
+
+    const coach_name = this.extractCoachName(result.title);
+
+    return {
+      school,
+      related_school: school,
+      headline: result.title,
+      summary: result.snippet,
+      news_type,
+      position,
+      coach_name,
+      source_url: result.link,
+      published_at: result.publishedDate || new Date().toISOString(),
+      signal_strength,
+      confidence_score,
+      source: 'google_search',
+      division: 'FBS',
+      scraped_at: new Date().toISOString()
+    };
+  }
+
+  private extractCoachName(title: string): string | null {
+    const patterns = [
+      /(?:hire[sd]?|name[sd]?|fire[sd]?|promote[sd]?)\s+([A-Z][a-z]+\s+[A-Z][a-z]+)/i,
+      /([A-Z][a-z]+\s+[A-Z][a-z]+)\s+(?:as|hired|fired|named)/i
+    ];
+    
+    for (const pattern of patterns) {
+      const match = title.match(pattern);
+      if (match) {
+        return match[1];
+      }
+    }
+    
+    return null;
+  }
+
+  async processAllSchools(schools: string[]): Promise<Map<string, CoachingNewsResult[]>> {
+    const results = new Map<string, CoachingNewsResult[]>();
+    
+    for (const school of schools) {
+      console.log(`[GoogleSearch] Processing: ${school}`);
+      const news = await this.searchCoachingNews(school);
+      results.set(school, news);
+      
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    
+    return results;
+  }
 
   async search(query: string, numResults: number = 10): Promise<SearchResult[]> {
     if (!this.isConfigured()) {
@@ -95,138 +249,6 @@ export class GoogleSearchService {
       console.error('[GoogleSearch] Search error:', error);
       return [];
     }
-  }
-
-  async searchCoachingNewsEnhanced(school: string): Promise<CoachingNewsResult[]> {
-    if (!this.isConfigured()) {
-      console.error('[GoogleSearch] Not configured for enhanced news search');
-      return [];
-    }
-
-    const results: CoachingNewsResult[] = [];
-    
-    const queries = [
-      `"${school}" football coach hired`,
-      `"${school}" football coach fired`,
-      `"${school}" football coaching staff`,
-      `"${school}" football coordinator`
-    ];
-
-    for (const query of queries) {
-      try {
-        const url = new URL(this.baseUrl);
-        url.searchParams.set('key', this.apiKey);
-        url.searchParams.set('cx', this.searchEngineId);
-        url.searchParams.set('q', query);
-        url.searchParams.set('num', '10');
-        url.searchParams.set('dateRestrict', 'd7');
-        url.searchParams.set('sort', 'date');
-
-        const response = await fetch(url.toString());
-        
-        if (!response.ok) {
-          continue;
-        }
-
-        const data: GoogleSearchResponse = await response.json();
-        const searchResults: SearchResult[] = (data.items || []).map((item: any) => ({
-          title: item.title,
-          snippet: item.snippet,
-          link: item.link,
-          publishedDate: item.pagemap?.metatags?.[0]?.['article:published_time'] || null
-        }));
-        
-        for (const result of searchResults) {
-          const processed = this.processNewsResult(school, result);
-          if (processed) {
-            results.push(processed);
-          }
-        }
-      } catch (error) {
-        console.error(`[GoogleSearch] Search error for "${query}":`, error);
-      }
-    }
-
-    const unique = results.filter((r, i, arr) => 
-      arr.findIndex(x => x.headline === r.headline) === i
-    );
-
-    return unique;
-  }
-
-  private processNewsResult(school: string, result: SearchResult): CoachingNewsResult | null {
-    const text = `${result.title} ${result.snippet}`.toLowerCase();
-    
-    let news_type: CoachingNewsResult['news_type'] = 'rumor';
-    let signal_strength = 3;
-    
-    if (HIRE_KEYWORDS.some(k => text.includes(k))) {
-      news_type = 'hire';
-      signal_strength = 9;
-    } else if (FIRE_KEYWORDS.some(k => text.includes(k))) {
-      news_type = 'fire';
-      signal_strength = 8;
-    } else if (RESIGN_KEYWORDS.some(k => text.includes(k))) {
-      news_type = 'resignation';
-      signal_strength = 7;
-    } else if (PROMOTE_KEYWORDS.some(k => text.includes(k))) {
-      news_type = 'promotion';
-      signal_strength = 6;
-    } else {
-      return null;
-    }
-
-    let position_affected: string | null = null;
-    for (const [position, keywords] of Object.entries(POSITION_KEYWORDS)) {
-      if (keywords.some(k => text.includes(k))) {
-        position_affected = position;
-        break;
-      }
-    }
-
-    const coach_name = this.extractCoachName(result.title);
-
-    return {
-      school,
-      headline: result.title,
-      snippet: result.snippet,
-      news_type,
-      position_affected,
-      coach_name,
-      source_url: result.link,
-      published_at: result.publishedDate || new Date().toISOString(),
-      signal_strength
-    };
-  }
-
-  private extractCoachName(title: string): string | null {
-    const patterns = [
-      /(?:hire[sd]?|name[sd]?|fire[sd]?|promote[sd]?)\s+([A-Z][a-z]+\s+[A-Z][a-z]+)/i,
-      /([A-Z][a-z]+\s+[A-Z][a-z]+)\s+(?:as|hired|fired|named)/i
-    ];
-    
-    for (const pattern of patterns) {
-      const match = title.match(pattern);
-      if (match) {
-        return match[1];
-      }
-    }
-    
-    return null;
-  }
-
-  async processAllSchools(schools: string[]): Promise<Map<string, CoachingNewsResult[]>> {
-    const results = new Map<string, CoachingNewsResult[]>();
-    
-    for (const school of schools) {
-      console.log(`[GoogleSearch] Processing: ${school}`);
-      const news = await this.searchCoachingNewsEnhanced(school);
-      results.set(school, news);
-      
-      await new Promise(resolve => setTimeout(resolve, 1000));
-    }
-    
-    return results;
   }
 
   async findCoachTwitter(coachName: string, schoolName: string): Promise<{
@@ -297,58 +319,6 @@ export class GoogleSearchService {
     return { email: null, confidence: 0, source: null };
   }
 
-  async findSchoolStaffPage(schoolName: string): Promise<string | null> {
-    const query = `${schoolName} football coaching staff directory site:.edu`;
-    const results = await this.search(query, 5);
-
-    for (const result of results) {
-      if (result.link.includes('.edu') && 
-          (result.link.includes('staff') || result.link.includes('coach') || result.link.includes('directory'))) {
-        return result.link;
-      }
-    }
-
-    return null;
-  }
-
-  async findSchoolGM(schoolName: string): Promise<{
-    name: string | null;
-    title: string | null;
-    twitter: string | null;
-    confidence: number;
-    source: string | null;
-  }> {
-    const queries = [
-      `${schoolName} football "general manager"`,
-      `${schoolName} football "director of player personnel"`,
-      `${schoolName} football "director of football operations"`,
-    ];
-
-    for (const query of queries) {
-      const results = await this.search(query, 5);
-      
-      if (results.length > 0) {
-        return {
-          name: null,
-          title: null,
-          twitter: null,
-          confidence: 0.5,
-          source: results[0].link,
-        };
-      }
-    }
-
-    return { name: null, title: null, twitter: null, confidence: 0, source: null };
-  }
-
-  async searchCoachingNews(schoolName?: string): Promise<SearchResult[]> {
-    const baseQuery = schoolName 
-      ? `${schoolName} football coach hired OR fired OR leaving`
-      : `college football coach hired OR fired OR "new coach"`;
-    
-    return this.search(baseQuery, 10);
-  }
-
   async searchPortalNews(schoolName?: string, position?: string): Promise<SearchResult[]> {
     let query = 'college football transfer portal';
     if (schoolName) query += ` ${schoolName}`;
@@ -358,5 +328,5 @@ export class GoogleSearchService {
   }
 }
 
-export const googleSearch = new GoogleSearchService();
-export const googleSearchService = googleSearch;
+export const googleSearchService = new GoogleSearchService();
+export const googleSearch = googleSearchService;
