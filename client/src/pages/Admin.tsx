@@ -29,7 +29,8 @@ import {
   AlertTriangle,
   ClipboardList,
   Phone,
-  Users
+  Users as UsersIcon,
+  BarChart3
 } from "lucide-react";
 import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
@@ -46,6 +47,7 @@ import AdminBoard from "@/components/admin/AdminBoard";
 import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
 import AdminLeads from "@/pages/AdminLeads";
 import AdminOutreach from "@/pages/AdminOutreach";
+import DepthChartsAdminTab from "@/components/admin/DepthChartsAdminTab";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
@@ -321,6 +323,13 @@ export default function Admin() {
             >
               <Phone className="mr-1 h-4 w-4" /> Outreach
             </TabsTrigger>
+            <TabsTrigger 
+              value="depth" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              data-testid="tab-admin-depth"
+            >
+              <BarChart3 className="mr-1 h-4 w-4" /> Depth
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="intel" className="mt-6">
@@ -489,6 +498,10 @@ export default function Admin() {
 
           <TabsContent value="outreach" className="mt-6">
             <AdminOutreach />
+          </TabsContent>
+
+          <TabsContent value="depth" className="mt-6">
+            <DepthChartsAdminTab />
           </TabsContent>
         </Tabs>
       </motion.div>

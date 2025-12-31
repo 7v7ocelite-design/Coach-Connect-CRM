@@ -24,7 +24,8 @@ import {
   UserCircle,
   ChevronLeft,
   ChevronRight,
-  Lightbulb
+  Lightbulb,
+  BarChart3
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { label: "QB Opportunities", icon: Target, href: "/my-opportunities" },
     { label: "Coach Database", icon: Users, href: "/database" },
+    { label: "Depth Charts", icon: BarChart3, href: "/depth-charts" },
     { label: "Research Insights", icon: Lightbulb, href: "/intel" },
     { label: "Saved Coaches", icon: Heart, href: "/saved-coaches" },
     { label: "My Board", icon: ClipboardList, href: "/recruiting-board" },

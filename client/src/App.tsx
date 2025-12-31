@@ -39,6 +39,7 @@ import MyBoard from "@/pages/MyBoard";
 import ProfileWizard from "@/pages/ProfileWizard";
 import AdminUserDetail from "@/pages/AdminUserDetail";
 import AdminDepthCharts from "@/pages/AdminDepthCharts";
+import DepthCharts from "@/pages/DepthCharts";
 
 function Router() {
   return (
@@ -47,6 +48,7 @@ function Router() {
       <Route path="/pricing" component={Pricing} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/database" component={CoachDatabase} />
+      <Route path="/depth-charts" component={DepthCharts} />
       <Route path="/coaches" component={CoachDatabase} />
       <Route path="/recruiting-board" component={RecruitingBoard} />
       <Route path="/saved-coaches" component={SavedCoachesPage} />
