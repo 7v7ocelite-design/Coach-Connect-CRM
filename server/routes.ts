@@ -9888,5 +9888,36 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 4. LOG CONCIERGE ACTION (Generic Manual Work Log)
+  // Use for any admin action: calls, emails, DMs, etc.
+  // This populates the "Audit Trail" so parents see value for their subscription.
+  app.post('/api/admin/users/:userId/actions', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+    const { actionType, details, targetId, targetType } = req.body;
+    // actionType examples: 'call_made', 'email_sent', 'dm_sent', 'coach_saved'
+    // details example: { "coach_name": "Coach Smith", "outcome": "Left Voicemail", "duration": 5 }
+
+    try {
+      const [action] = await db.insert(adminActions).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        actionType: actionType,
+        targetType: targetType || 'manual_entry',
+        targetId: targetId || null,
+        details: details || {}
+      }).returning();
+
+      console.log(`[ADMIN] Logged action "${actionType}" for user ${userId}`);
+      res.json(action);
+    } catch (error) {
+      console.error('Error logging action:', error);
+      res.status(500).json({ error: 'Failed to log action' });
+    }
+  });
+
   return httpServer;
 }
