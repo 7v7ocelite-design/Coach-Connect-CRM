@@ -215,14 +215,16 @@ export default function LandingPage() {
               variant="ghost" 
               className="hidden md:flex font-medium text-gray-600 hover:text-[#1a1a1a] hover:bg-gray-50"
               onClick={handleLogin}
+              data-testid="button-login-header"
             >
-              Sign In
+              Log In
             </Button>
             <Button 
               className="bg-[#D4A843] text-white font-bold px-8 hover:bg-[#b58d33] transition-all shadow-lg hover:shadow-xl"
-              onClick={handleLogin}
+              onClick={() => setLocation("/pricing")}
+              data-testid="button-free-trial-header"
             >
-              Login
+              Start Free Trial
             </Button>
           </div>
         </div>
