@@ -62,12 +62,17 @@ export default function Admin() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   
-  const { data: authStatus, isLoading: authLoading } = useQuery({
+  const { data: authStatus, isLoading: authLoading, error: authError } = useQuery({
     queryKey: ["/api/admin/check"],
     queryFn: async () => {
+      console.log("[Admin] Checking auth status...");
       const res = await fetch("/api/admin/check", { credentials: "include" });
-      return res.json();
+      const data = await res.json();
+      console.log("[Admin] Auth status response:", data);
+      return data;
     },
+    retry: false,
+    staleTime: 0,
   });
 
   const { data: statsData } = useQuery({
@@ -120,6 +125,8 @@ export default function Admin() {
     await fetch("/api/admin/logout", { method: "POST", credentials: "include" });
     setLocation("/admin/login");
   };
+
+  console.log("[Admin] authLoading:", authLoading, "authStatus:", authStatus, "authError:", authError);
 
   if (authLoading) {
     return (
