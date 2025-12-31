@@ -9996,5 +9996,84 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 6. LOG CALL MADE ON BEHALF OF USER (Specialized Concierge Action)
+  app.post('/api/admin/users/:userId/log-call', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+    const { coachId, coachName, coachPhone, duration, notes, outcome } = req.body;
+    // outcome: 'completed', 'no_answer', 'left_voicemail', 'callback_scheduled'
+
+    if (!coachId) {
+      return res.status(400).json({ error: 'Coach ID is required' });
+    }
+
+    try {
+      // Get user info
+      const [user] = await db.select({
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email
+      }).from(users).where(eq(users.id, userId));
+
+      const userName = user?.firstName && user?.lastName 
+        ? `${user.firstName} ${user.lastName}` 
+        : user?.email;
+
+      // Log to admin_actions (audit trail)
+      await db.insert(adminActions).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        actionType: 'call_made',
+        targetType: 'coach',
+        targetId: coachId,
+        details: {
+          coachName,
+          coachPhone,
+          duration,
+          outcome: outcome || 'completed',
+          notes,
+          calledAt: new Date().toISOString(),
+          calledOnBehalfOf: userName
+        }
+      });
+
+      // Add a note visible to user
+      const noteText = duration 
+        ? `Called ${coachName} (${duration} min) - ${outcome || 'Completed'}${notes ? ': ' + notes : ''}`
+        : `Called ${coachName} - ${outcome || 'Completed'}${notes ? ': ' + notes : ''}`;
+
+      await db.insert(adminNotes).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        note: noteText,
+        noteType: 'call_log',
+        isVisibleToUser: true,
+        relatedCoachId: coachId
+      });
+
+      // Update board status if call was successful (not just voicemail)
+      if (outcome !== 'no_answer' && outcome !== 'left_voicemail') {
+        await db.update(savedCoaches)
+          .set({ 
+            status: 'Contacted', 
+            updatedAt: new Date() 
+          })
+          .where(and(
+            eq(savedCoaches.userId, userId),
+            eq(savedCoaches.coachId, coachId)
+          ));
+      }
+
+      console.log(`[ADMIN] Logged call to ${coachName} for user ${userId}`);
+      res.json({ success: true, message: `Call logged for ${coachName}` });
+    } catch (error) {
+      console.error('Error logging call:', error);
+      res.status(500).json({ error: 'Failed to log call' });
+    }
+  });
+
   return httpServer;
 }
