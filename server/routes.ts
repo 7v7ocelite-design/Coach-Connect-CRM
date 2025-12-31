@@ -9045,6 +9045,80 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     }
   });
 
+  // ===== SEGMENT 9: NOTIFICATIONS API =====
+
+  // GET admin notifications (userId is null)
+  app.get('/api/admin/notifications', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    try {
+      const adminNotifications = await db.select()
+        .from(userNotifications)
+        .where(sql`${userNotifications.userId} IS NULL`)
+        .orderBy(desc(userNotifications.createdAt))
+        .limit(50);
+
+      res.json(adminNotifications);
+    } catch (error: any) {
+      console.error('Error fetching admin notifications:', error);
+      res.status(500).json({ error: 'Failed to fetch notifications' });
+    }
+  });
+
+  // GET admin unread count
+  app.get('/api/admin/notifications/unread-count', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.json({ count: 0 });
+    }
+
+    try {
+      const [result] = await db.select({ count: sql<number>`count(*)::int` })
+        .from(userNotifications)
+        .where(sql`${userNotifications.userId} IS NULL AND ${userNotifications.isRead} = false`);
+      res.json({ count: result?.count || 0 });
+    } catch (error: any) {
+      console.error('Error fetching admin unread count:', error);
+      res.status(500).json({ error: 'Failed to fetch count' });
+    }
+  });
+
+  // PATCH mark admin notification as read
+  app.patch('/api/admin/notifications/:id/read', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    try {
+      const notificationId = String(req.params.id);
+      await db.update(userNotifications)
+        .set({ isRead: true })
+        .where(eq(userNotifications.id, notificationId));
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error marking notification read:', error);
+      res.status(500).json({ error: 'Failed to update notification' });
+    }
+  });
+
+  // POST mark all admin notifications as read
+  app.post('/api/admin/notifications/mark-all-read', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    try {
+      await db.update(userNotifications)
+        .set({ isRead: true })
+        .where(sql`${userNotifications.userId} IS NULL`);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error marking all read:', error);
+      res.status(500).json({ error: 'Failed to update notifications' });
+    }
+  });
+
   // ===== GM DISCOVERY ROUTES =====
 
   // Get featured GMs (for dashboard display)

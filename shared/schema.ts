@@ -557,17 +557,19 @@ export const insertCoachMovementSchema = createInsertSchema(coachMovements).omit
 export type InsertCoachMovement = z.infer<typeof insertCoachMovementSchema>;
 export type CoachMovement = typeof coachMovements.$inferSelect;
 
-// User notifications table
+// User notifications table (userId null = admin notification)
 export const userNotifications = pgTable("user_notifications", {
   id: varchar("id")
     .primaryKey()
     .default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(),
+  userId: varchar("user_id"),
   type: text("type").notNull(),
   title: text("title").notNull(),
   message: text("message"),
+  link: varchar("link", { length: 500 }),
   relatedCoachId: varchar("related_coach_id"),
   relatedMovementId: varchar("related_movement_id"),
+  metadata: jsonb("metadata"),
   isRead: boolean("is_read").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -1260,28 +1262,6 @@ export const insertAdminActionSchema = createInsertSchema(adminActions).omit({
 });
 export type InsertAdminAction = z.infer<typeof insertAdminActionSchema>;
 export type AdminAction = typeof adminActions.$inferSelect;
-
-// ============================================
-// NOTIFICATIONS TABLE
-// ============================================
-export const notifications = pgTable('notifications', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: varchar('user_id'),
-  type: varchar('type', { length: 50 }).notNull(),
-  title: varchar('title', { length: 255 }).notNull(),
-  message: text('message'),
-  link: varchar('link', { length: 500 }),
-  isRead: boolean('is_read').default(false),
-  metadata: jsonb('metadata'),
-  createdAt: timestamp('created_at').defaultNow(),
-});
-
-export const insertNotificationSchema = createInsertSchema(notifications).omit({
-  id: true,
-  createdAt: true,
-});
-export type InsertNotification = z.infer<typeof insertNotificationSchema>;
-export type Notification = typeof notifications.$inferSelect;
 
 // Dashboard Stats Interface - for Admin Activity Dashboard
 export interface DashboardStats {

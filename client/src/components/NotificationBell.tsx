@@ -3,48 +3,60 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Bell, Check, Shuffle } from 'lucide-react';
+import { Bell, Check, Shuffle, ExternalLink } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { Link } from 'wouter';
 
 interface Notification {
   id: string;
-  userId: string;
+  userId: string | null;
   type: string;
   title: string;
-  message: string;
+  message: string | null;
+  link?: string | null;
   relatedCoachId: string | null;
   relatedMovementId: string | null;
   isRead: boolean;
   createdAt: string;
 }
 
-export function NotificationBell() {
+interface NotificationBellProps {
+  isAdmin?: boolean;
+}
+
+export function NotificationBell({ isAdmin = false }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: countData } = useQuery({
-    queryKey: ['notification-count'],
+    queryKey: ['notification-count', isAdmin],
     queryFn: async () => {
-      const res = await fetch('/api/notifications/unread-count', { credentials: 'include' });
+      const url = isAdmin ? '/api/admin/notifications/unread-count' : '/api/notifications/unread-count';
+      const res = await fetch(url, { credentials: 'include' });
       return res.json();
     },
     refetchInterval: 30000,
   });
 
   const { data: notificationsData, refetch } = useQuery({
-    queryKey: ['notifications'],
+    queryKey: ['notifications', isAdmin],
     queryFn: async () => {
-      const res = await fetch('/api/notifications', { credentials: 'include' });
-      return res.json();
+      const url = isAdmin ? '/api/admin/notifications' : '/api/notifications';
+      const res = await fetch(url, { credentials: 'include' });
+      const data = await res.json();
+      return Array.isArray(data) ? data : data.notifications || [];
     },
     enabled: false,
   });
 
   const markReadMutation = useMutation({
-    mutationFn: (id: string) => fetch(`/api/notifications/${id}/read`, { 
-      method: 'POST', 
-      credentials: 'include' 
-    }),
+    mutationFn: (id: string) => {
+      const url = isAdmin ? `/api/admin/notifications/${id}/read` : `/api/notifications/${id}/read`;
+      return fetch(url, { 
+        method: isAdmin ? 'PATCH' : 'POST', 
+        credentials: 'include' 
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       queryClient.invalidateQueries({ queryKey: ['notification-count'] });
@@ -52,10 +64,13 @@ export function NotificationBell() {
   });
 
   const markAllReadMutation = useMutation({
-    mutationFn: () => fetch('/api/notifications/mark-all-read', { 
-      method: 'POST', 
-      credentials: 'include' 
-    }),
+    mutationFn: () => {
+      const url = isAdmin ? '/api/admin/notifications/mark-all-read' : '/api/notifications/mark-all-read';
+      return fetch(url, { 
+        method: 'POST', 
+        credentials: 'include' 
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       queryClient.invalidateQueries({ queryKey: ['notification-count'] });
@@ -63,7 +78,7 @@ export function NotificationBell() {
   });
 
   const unreadCount = countData?.count || 0;
-  const notifications = notificationsData?.notifications as Notification[] || [];
+  const notifications = (notificationsData || []) as Notification[];
 
   const handleOpenChange = (isOpen: boolean) => {
     setOpen(isOpen);
@@ -81,7 +96,9 @@ export function NotificationBell() {
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'coach_movement':
-        return <Shuffle className="w-4 h-4 text-[#D4A843]" />;
+        return <Shuffle className="w-4 h-4 text-[#2D6A4F]" />;
+      case 'new_lead':
+        return <Bell className="w-4 h-4 text-[#2D6A4F]" />;
       default:
         return <Bell className="w-4 h-4 text-gray-500" />;
     }
@@ -106,7 +123,7 @@ export function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">
         <div className="flex items-center justify-between p-3 border-b">
-          <h4 className="font-semibold">Notifications</h4>
+          <h4 className="font-semibold">{isAdmin ? 'Admin Notifications' : 'Notifications'}</h4>
           {unreadCount > 0 && (
             <Button 
               variant="ghost" 
@@ -147,12 +164,23 @@ export function NotificationBell() {
                       <p className="font-medium text-sm text-gray-900 truncate">
                         {notification.title}
                       </p>
-                      <p className="text-xs text-gray-600 line-clamp-2 mt-0.5">
-                        {notification.message}
-                      </p>
-                      <p className="text-[10px] text-gray-400 mt-1">
-                        {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
-                      </p>
+                      {notification.message && (
+                        <p className="text-xs text-gray-600 line-clamp-2 mt-0.5">
+                          {notification.message}
+                        </p>
+                      )}
+                      <div className="flex justify-between items-center mt-1">
+                        <p className="text-[10px] text-gray-400">
+                          {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                        </p>
+                        {notification.link && (
+                          <Link href={notification.link}>
+                            <Button variant="ghost" size="sm" className="h-5 text-[10px] px-2">
+                              View <ExternalLink className="h-3 w-3 ml-1" />
+                            </Button>
+                          </Link>
+                        )}
+                      </div>
                     </div>
                     {!notification.isRead && (
                       <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
