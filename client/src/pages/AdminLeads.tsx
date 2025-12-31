@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Users, TrendingUp, Clock, CheckCircle, ExternalLink, Sparkles } from "lucide-react";
 import { format, isAfter, subDays } from "date-fns";
+import PlayerCards from "@/components/admin/PlayerCards";
 
 interface PlayerLead {
   id: string;
@@ -161,6 +162,8 @@ export default function AdminLeads() {
           </CardContent>
         </Card>
       </div>
+
+      <PlayerCards />
 
       <Card>
         <CardHeader>
