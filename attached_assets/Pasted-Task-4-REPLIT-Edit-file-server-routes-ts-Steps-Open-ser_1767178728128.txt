@@ -1,0 +1,83 @@
+Task 4: REPLIT
+Edit file: server/routes.ts
+Steps:
+
+Open server/routes.ts
+Find a good spot (near other API routes)
+Add these endpoints:
+
+typescript// ============================================
+// COACHING NEWS API
+// ============================================
+
+// Get recent coaching news
+app.get('/api/coaching-news', async (req, res) => {
+  const { school, days = 7 } = req.query;
+  
+  try {
+    let query = supabase
+      .from('coaching_news')
+      .select('*')
+      .gte('published_at', new Date(Date.now() - Number(days) * 24 * 60 * 60 * 1000).toISOString())
+      .order('published_at', { ascending: false })
+      .limit(50);
+    
+    if (school) {
+      query = query.ilike('school', `%${school}%`);
+    }
+    
+    const { data, error } = await query;
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (error) {
+    console.error('Error fetching coaching news:', error);
+    res.status(500).json({ error: 'Failed to fetch coaching news' });
+  }
+});
+
+// Get schools with coaching changes (high-value opportunities)
+app.get('/api/coaching-news/opportunities', async (req, res) => {
+  try {
+    const { data } = await supabase
+      .from('coaching_news')
+      .select('school, position, news_type, signal_strength, published_at, coach_name')
+      .in('news_type', ['hire', 'fire', 'resignation'])
+      .gte('published_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString())
+      .order('signal_strength', { ascending: false });
+    
+    // Group by school
+    const bySchool = data?.reduce((acc: any, item) => {
+      if (!acc[item.school]) {
+        acc[item.school] = { school: item.school, changes: [], total_signal: 0 };
+      }
+      acc[item.school].changes.push(item);
+      acc[item.school].total_signal += item.signal_strength || 0;
+      return acc;
+    }, {});
+    
+    const opportunities = Object.values(bySchool || {})
+      .sort((a: any, b: any) => b.total_signal - a.total_signal);
+    
+    res.json(opportunities);
+  } catch (error) {
+    console.error('Error fetching opportunities:', error);
+    res.status(500).json({ error: 'Failed to fetch opportunities' });
+  }
+});
+
+// Admin: Manual refresh of coaching news
+app.post('/api/admin/coaching-news/refresh', async (req, res) => {
+  if (!(req.session as any)?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  
+  try {
+    const { runCoachingNewsJob } = await import('./jobs/coaching-news-job');
+    runCoachingNewsJob();
+    res.json({ success: true, message: 'Coaching news refresh started' });
+  } catch (error) {
+    console.error('Error starting job:', error);
+    res.status(500).json({ error: 'Failed to start refresh' });
+  }
+});

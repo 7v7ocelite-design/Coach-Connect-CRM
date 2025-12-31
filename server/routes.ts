@@ -8909,6 +8909,86 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     }
   });
 
+  // Get coaching news with filtering
+  app.get('/api/coaching-news', async (req, res) => {
+    const { school, days = 7 } = req.query;
+    
+    try {
+      const cutoffDate = new Date(Date.now() - Number(days) * 24 * 60 * 60 * 1000);
+      
+      let query = db
+        .select()
+        .from(coachingNews)
+        .where(gte(coachingNews.publishedAt, cutoffDate))
+        .orderBy(desc(coachingNews.publishedAt))
+        .limit(50);
+      
+      const news = await query;
+      
+      const filtered = school 
+        ? news.filter(n => n.relatedSchool?.toLowerCase().includes((school as string).toLowerCase()))
+        : news;
+      
+      res.json(filtered);
+    } catch (error) {
+      console.error('Error fetching coaching news:', error);
+      res.status(500).json({ error: 'Failed to fetch coaching news' });
+    }
+  });
+
+  // Get schools with coaching changes (high-value opportunities)
+  app.get('/api/coaching-news/opportunities', async (req, res) => {
+    try {
+      const cutoffDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      
+      const news = await db
+        .select()
+        .from(coachingNews)
+        .where(
+          and(
+            gte(coachingNews.publishedAt, cutoffDate),
+            inArray(coachingNews.newsType, ['hire', 'fire', 'resignation'])
+          )
+        )
+        .orderBy(desc(coachingNews.confidenceScore));
+      
+      const bySchool = news.reduce((acc: any, item) => {
+        const schoolKey = item.relatedSchool || 'Unknown';
+        if (!acc[schoolKey]) {
+          acc[schoolKey] = { school: schoolKey, changes: [], total_signal: 0 };
+        }
+        acc[schoolKey].changes.push({
+          position: item.position,
+          news_type: item.newsType,
+          published_at: item.publishedAt,
+          headline: item.headline
+        });
+        acc[schoolKey].total_signal += (item.confidenceScore || 0) * 10;
+        return acc;
+      }, {});
+      
+      const opportunities = Object.values(bySchool)
+        .sort((a: any, b: any) => b.total_signal - a.total_signal);
+      
+      res.json(opportunities);
+    } catch (error) {
+      console.error('Error fetching opportunities:', error);
+      res.status(500).json({ error: 'Failed to fetch opportunities' });
+    }
+  });
+
+  // Admin: Manual refresh of coaching news
+  app.post('/api/admin/coaching-news/refresh', requireAdmin, async (req, res) => {
+    try {
+      const { runCoachingNewsJob } = await import('./jobs/coaching-news-job');
+      runCoachingNewsJob();
+      res.json({ success: true, message: 'Coaching news refresh started' });
+    } catch (error) {
+      console.error('Error starting job:', error);
+      res.status(500).json({ error: 'Failed to start refresh' });
+    }
+  });
+
   // ============= TWITTER FEED ROUTES =============
 
   // Get tweets for public feed (filtered by accounts or division)
