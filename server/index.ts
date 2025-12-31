@@ -130,7 +130,6 @@ async function initStripe() {
   console.log('[BOOT] DB host =', host);
   
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
-  console.log('[BOOT] STRIPE_SECRET_KEY present =', Boolean(stripeSecretKey));
   
   if (!stripeSecretKey) {
     console.warn('[STRIPE] STRIPE_SECRET_KEY not set - checkout will not work');

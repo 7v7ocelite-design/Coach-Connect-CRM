@@ -483,7 +483,6 @@ export async function registerRoutes(
   app.get("/api/test/twitter", async (req, res) => {
     const BEARER_TOKEN = process.env.TWITTER_BEARER_TOKEN;
 
-    console.log("Bearer Token exists:", !!BEARER_TOKEN);
     console.log(
       "Bearer Token preview:",
       BEARER_TOKEN?.substring(0, 20) + "...",
