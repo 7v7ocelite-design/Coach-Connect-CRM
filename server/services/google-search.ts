@@ -111,14 +111,15 @@ export class GoogleSearchService {
     url.searchParams.set('cx', this.searchEngineId);
     url.searchParams.set('q', query);
     url.searchParams.set('num', '10');
-    url.searchParams.set('dateRestrict', 'd7');
-    url.searchParams.set('sort', 'date');
 
+    console.log('[GoogleSearch] Request URL (without key):', url.toString().replace(this.apiKey, 'REDACTED'));
+    
     const response = await fetch(url.toString());
     
     if (!response.ok) {
       const error = await response.text();
       console.error('[GoogleSearch] API error:', error);
+      console.error('[GoogleSearch] Search Engine ID format check:', this.searchEngineId.substring(0, 10) + '...');
       return [];
     }
 
