@@ -5565,6 +5565,221 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  // CONVERT LEAD TO NEW USER
+  // Creates a new user account from lead data with temporary password
+  app.post("/api/admin/leads/:id/convert", requireAdmin, async (req, res) => {
+    try {
+      const leadId = String(req.params.id);
+      const { email, temporaryPassword } = req.body;
+
+      if (!email || !temporaryPassword) {
+        return res.status(400).json({ error: "Email and temporary password are required" });
+      }
+
+      // Fetch the lead
+      const [lead] = await db.select()
+        .from(playerLeads)
+        .where(eq(playerLeads.id, leadId))
+        .limit(1);
+
+      if (!lead) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+
+      if (lead.leadStatus === 'converted') {
+        return res.status(400).json({ error: "Lead has already been converted" });
+      }
+
+      // Check if email already exists
+      const [existingUser] = await db.select()
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+
+      if (existingUser) {
+        return res.status(400).json({ error: "Email already registered. Use assign instead." });
+      }
+
+      // Hash the password
+      const hashedPassword = await hashPassword(temporaryPassword);
+
+      // Create new user with lead data
+      const [newUser] = await db.insert(users).values({
+        email,
+        password: hashedPassword,
+        name: lead.playerName || null,
+        position: lead.position || null,
+        twitterHandle: lead.twitterHandle || null,
+        subscriptionStatus: 'inactive',
+        profileCompleted: false,
+      }).returning();
+
+      // Update the lead to mark as converted
+      await db.update(playerLeads)
+        .set({
+          leadStatus: 'converted',
+          userId: newUser.id,
+          convertedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(playerLeads.id, leadId));
+
+      console.log(`[LEAD CONVERT] Lead ${leadId} converted to user ${newUser.id} (${email})`);
+      res.json({ success: true, userId: newUser.id, email: newUser.email });
+    } catch (error) {
+      console.error("Error converting lead:", error);
+      res.status(500).json({ error: "Failed to convert lead" });
+    }
+  });
+
+  // ASSIGN LEAD TO EXISTING USER
+  // Links a lead to an existing user account
+  app.post("/api/admin/leads/:id/assign", requireAdmin, async (req, res) => {
+    try {
+      const leadId = String(req.params.id);
+      const { existingUserId } = req.body;
+
+      if (!existingUserId) {
+        return res.status(400).json({ error: "Existing user ID is required" });
+      }
+
+      const userId = String(existingUserId);
+
+      // Fetch the lead
+      const [lead] = await db.select()
+        .from(playerLeads)
+        .where(eq(playerLeads.id, leadId))
+        .limit(1);
+
+      if (!lead) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+
+      // Validate the existing user
+      const [existingUser] = await db.select()
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      if (!existingUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Update the lead
+      await db.update(playerLeads)
+        .set({
+          leadStatus: 'converted',
+          userId: userId,
+          convertedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(playerLeads.id, leadId));
+
+      // Update user profile with lead data if fields are empty
+      const updateData: any = {};
+      if (!existingUser.position && lead.position) {
+        updateData.position = lead.position;
+      }
+      if (!existingUser.twitterHandle && lead.twitterHandle) {
+        updateData.twitterHandle = lead.twitterHandle;
+      }
+      if (!existingUser.name && lead.playerName) {
+        updateData.name = lead.playerName;
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await db.update(users)
+          .set(updateData)
+          .where(eq(users.id, userId));
+      }
+
+      console.log(`[LEAD ASSIGN] Lead ${leadId} assigned to existing user ${userId}`);
+      res.json({ success: true, userId, fieldsUpdated: Object.keys(updateData) });
+    } catch (error) {
+      console.error("Error assigning lead:", error);
+      res.status(500).json({ error: "Failed to assign lead" });
+    }
+  });
+
+  // BULK ADD COACHES TO USER BOARD
+  // Admin sets up a user's board with matching coaches instantly
+  app.post("/api/admin/users/:userId/bulk-add-coaches", requireAdmin, async (req, res) => {
+    try {
+      const userId = String(req.params.userId);
+      const { filters } = req.body;
+
+      // Validate user exists
+      const [targetUser] = await db.select()
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      if (!targetUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Build query conditions
+      const conditions: any[] = [];
+      
+      if (filters?.state) {
+        conditions.push(eq(coaches.state, filters.state));
+      }
+      if (filters?.division) {
+        conditions.push(eq(coaches.divisionLevel, filters.division));
+      }
+      if (filters?.position) {
+        conditions.push(ilike(coaches.positionTitle, `%${filters.position}%`));
+      }
+
+      // Query matching coaches
+      let matchingCoaches;
+      if (conditions.length > 0) {
+        matchingCoaches = await db.select({ id: coaches.id })
+          .from(coaches)
+          .where(and(...conditions))
+          .limit(50); // Cap at 50 coaches per bulk add
+      } else {
+        matchingCoaches = await db.select({ id: coaches.id })
+          .from(coaches)
+          .limit(50);
+      }
+
+      // Get existing saved coaches for this user
+      const existingSaved = await db.select({ coachId: savedCoaches.coachId })
+        .from(savedCoaches)
+        .where(eq(savedCoaches.userId, userId));
+
+      const existingCoachIds = new Set(existingSaved.map(s => s.coachId));
+
+      // Insert new coaches (skip duplicates)
+      let addedCount = 0;
+      for (const coach of matchingCoaches) {
+        if (!existingCoachIds.has(coach.id)) {
+          try {
+            await db.insert(savedCoaches).values({
+              userId,
+              coachId: coach.id,
+              status: 'researching',
+              priority: 'target',
+            });
+            addedCount++;
+          } catch (err: any) {
+            // Skip duplicate constraint errors silently
+            if (err.code !== '23505') {
+              console.error(`Error adding coach ${coach.id}:`, err.message);
+            }
+          }
+        }
+      }
+
+      console.log(`[BULK ADD] Added ${addedCount} coaches to user ${userId}'s board`);
+      res.json({ success: true, count: addedCount, totalMatched: matchingCoaches.length });
+    } catch (error) {
+      console.error("Error bulk adding coaches:", error);
+      res.status(500).json({ error: "Failed to bulk add coaches" });
+    }
+  });
+
   // ===== ADMIN OUTREACH (Coach Business Development) =====
 
   // Get all outreach interactions with coach info

@@ -1163,6 +1163,8 @@ export const playerLeads = pgTable("player_leads", {
   notes: text("notes"),
   contactedAt: timestamp("contacted_at", { withTimezone: true }),
   confidenceScore: integer("confidence_score").default(50), // 0-100
+  userId: varchar("user_id", { length: 255 }), // linked user after conversion
+  convertedAt: timestamp("converted_at", { withTimezone: true }), // when lead was converted to user
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });

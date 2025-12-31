@@ -1,0 +1,58 @@
+Here is the Vibe Coding Prompt to build the backend logic for Segment 7.
+🚀 Segment 7: Lead-to-User API (server/routes.ts)
+Copy and Paste this into Replit Agent:
+## INTENT: BUILD SEGMENT 7 - LEAD CONVERSION API
+# Context: We need to convert "Player Leads" (from Twitter/n8n) into actual "Users" (Auth/Stripe).
+# ID Constraints: 
+# - Lead IDs and User IDs are STRINGS (UUID/Varchar). Use `String()`.
+# - Coach IDs are INTEGERS. Use `parseInt()`.
+
+# ACTION: Add these routes to `server/routes.ts`. Ensure Admin checks `(req.session as any)?.isAdmin` are applied.
+
+# 1. CONVERT LEAD TO NEW USER
+# Route: POST /api/admin/leads/:id/convert
+# Input: Body { email, temporaryPassword }
+# Logic:
+#   a. Fetch Lead by ID (String).
+#   b. Hash the temporaryPassword (use existing auth/hashing utils).
+#   c. Create new User in `users` table:
+#      - role: 'user'
+#      - subscription_status: 'free' (or 'trial')
+#      - profile fields mapped from lead (position, school, etc.)
+#   d. Update `player_leads` table:
+#      - lead_status = 'converted'
+#      - user_id = newUserId
+#   e. Return: { success: true, userId: newUserId }
+
+# 2. ASSIGN LEAD TO EXISTING USER
+# Route: POST /api/admin/leads/:id/assign
+# Input: Body { existingUserId }
+# Logic:
+#   a. Validate existingUserId exists.
+#   b. Update `player_leads`:
+#      - lead_status = 'converted'
+#      - user_id = existingUserId
+#   c. Update `users` profile:
+#      - Fill in missing fields (position, school) from the Lead data if empty.
+
+# 3. BULK ADD COACHES (Concierge Setup)
+# Route: POST /api/admin/users/:userId/bulk-add-coaches
+# Purpose: Admin sets up the board for the user instantly.
+# Input: Body { filters: { state, division, position } }
+# Logic:
+#   a. Query `coaches` table matching filters.
+#   b. Loop through results and insert into `saved_coaches`:
+#      - userId: targetUserId
+#      - coachId: coach.id (Integer)
+#      - status: 'researching' (default)
+#   c. Constraint: Ignore duplicates (do not fail if coach is already saved).
+#   d. Return: { count: number_added }
+
+# VIBE CHECK:
+# - Ensure `player_leads` ID lookup uses `String(req.params.id)`.
+# - Ensure `coach.id` insertions use Integers.
+🧠 Why this works
+1. Revenue Acceleration: The convert endpoint allows you to instantly spin up an account for a hot lead you found on Twitter, then email them: "Hey, I saw you entered the portal. I made an account for you with 50 coaches already matched."
+2. Instant Value: The bulk-add-coaches endpoint is the "Concierge" magic. Instead of a user logging in to an empty board, they log in to find 20 matching coaches already waiting for them.
+3. Data Integrity: By linking the lead to the user (Step 2), you prevent "Ghost Data" where you have a lead in one table and a user in another, but no connection between them.
+Next Step: Once the Agent finishes this, we will build the Admin Modal to trigger these actions from the frontend.
