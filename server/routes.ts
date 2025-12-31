@@ -9556,5 +9556,56 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 4. MANUAL SUBSCRIPTION OVERRIDE (Gift/White-Label)
+  app.patch('/api/admin/users/:userId/subscription', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+    const { status, tier } = req.body;
+
+    try {
+      // Get current status for audit
+      const [currentUser] = await db.select({
+        subscriptionStatus: users.subscriptionStatus,
+        subscriptionTier: users.subscriptionTier
+      }).from(users).where(eq(users.id, userId));
+
+      // Update subscription
+      const [updatedUser] = await db
+        .update(users)
+        .set({
+          subscriptionStatus: status,
+          subscriptionTier: tier,
+          updatedAt: new Date()
+        })
+        .where(eq(users.id, userId))
+        .returning();
+
+      // Log to audit trail
+      await db.insert(adminActions).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        actionType: 'subscription_override',
+        targetType: 'user',
+        targetId: userId,
+        details: {
+          oldStatus: currentUser?.subscriptionStatus,
+          oldTier: currentUser?.subscriptionTier,
+          newStatus: status,
+          newTier: tier,
+          overrideAt: new Date().toISOString()
+        }
+      });
+
+      console.log(`[ADMIN] Subscription override: User ${updatedUser.email} → ${tier}/${status}`);
+      res.json(updatedUser);
+    } catch (error) {
+      console.error('Error updating subscription:', error);
+      res.status(500).json({ error: 'Failed to update subscription' });
+    }
+  });
+
   return httpServer;
 }
