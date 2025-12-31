@@ -1717,6 +1717,125 @@ export async function registerRoutes(
     }
   });
 
+  // Admin Dashboard Overview - comprehensive stats for command center
+  app.get("/api/admin/stats/overview", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.isAdmin) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+
+      const { sql } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      const { users, playerLeads, coachInteractions, savedCoaches } = await import("@shared/schema");
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Total users
+      let totalUsers = 0;
+      let newUsersToday = 0;
+      let activeSubscriptions = 0;
+      try {
+        const totalResult = await db.execute(sql`SELECT COUNT(*) as count FROM users`);
+        totalUsers = Number((totalResult as any).rows?.[0]?.count || 0);
+        
+        const todayResult = await db.execute(sql`SELECT COUNT(*) as count FROM users WHERE created_at >= ${today.toISOString()}`);
+        newUsersToday = Number((todayResult as any).rows?.[0]?.count || 0);
+        
+        const subsResult = await db.execute(sql`SELECT COUNT(*) as count FROM users WHERE subscription_status = 'active'`);
+        activeSubscriptions = Number((subsResult as any).rows?.[0]?.count || 0);
+      } catch (e) { console.error('[Dashboard] Users query error:', e); }
+
+      // New leads today
+      let newLeadsToday = 0;
+      try {
+        const leadsResult = await db.execute(sql`SELECT COUNT(*) as count FROM player_leads WHERE created_at >= ${today.toISOString()}`);
+        newLeadsToday = Number((leadsResult as any).rows?.[0]?.count || 0);
+      } catch (e) { console.error('[Dashboard] Leads query error:', e); }
+
+      // Admin actions today (coach interactions)
+      let adminActionsToday = 0;
+      try {
+        const actionsResult = await db.execute(sql`SELECT COUNT(*) as count FROM coach_interactions WHERE created_at >= ${today.toISOString()}`);
+        adminActionsToday = Number((actionsResult as any).rows?.[0]?.count || 0);
+      } catch (e) { console.error('[Dashboard] Actions query error:', e); }
+
+      // MRR estimate ($19.99 per active subscriber)
+      const mrrEstimate = activeSubscriptions * 19.99;
+
+      // Recent activity (last 5 user signups or lead conversions)
+      let recentActivity: any[] = [];
+      try {
+        const activityResult = await db.execute(sql`
+          SELECT id, name, email, created_at, 'signup' as type 
+          FROM users 
+          ORDER BY created_at DESC 
+          LIMIT 5
+        `);
+        recentActivity = ((activityResult as any).rows || []).map((r: any) => ({
+          id: r.id,
+          type: 'signup',
+          name: r.name || r.email?.split('@')[0] || 'User',
+          timestamp: r.created_at
+        }));
+      } catch (e) { console.error('[Dashboard] Activity query error:', e); }
+
+      // Concierge queue (users with active subscriptions but no board items)
+      let conciergeQueue: any[] = [];
+      try {
+        const queueResult = await db.execute(sql`
+          SELECT u.id as user_id, u.name as user_name, u.email, u.created_at,
+            (SELECT COUNT(*) FROM saved_coaches WHERE user_id = u.id) as board_count
+          FROM users u
+          WHERE u.subscription_status = 'active'
+          ORDER BY u.created_at DESC
+          LIMIT 10
+        `);
+        conciergeQueue = ((queueResult as any).rows || []).map((r: any) => ({
+          userId: r.user_id,
+          userName: r.user_name || r.email?.split('@')[0] || 'User',
+          email: r.email,
+          createdAt: r.created_at,
+          hasBoard: Number(r.board_count || 0) > 0
+        }));
+      } catch (e) { console.error('[Dashboard] Concierge query error:', e); }
+
+      // System health check
+      const systemHealth = {
+        database: true, // We're here so DB is working
+        twitter: false, // Will be checked via Twitter service
+        stripe: false   // Will be checked via Stripe service
+      };
+
+      try {
+        // Check if Stripe is configured
+        if (process.env.STRIPE_SECRET_KEY) {
+          systemHealth.stripe = true;
+        }
+        // Check Twitter (simplified - just check if token exists)
+        if (process.env.TWITTER_BEARER_TOKEN) {
+          systemHealth.twitter = true;
+        }
+      } catch (e) { console.error('[Dashboard] Health check error:', e); }
+
+      res.json({
+        totalUsers,
+        newUsersToday,
+        activeSubscriptions,
+        newLeadsToday,
+        adminActionsToday,
+        mrrEstimate,
+        recentActivity,
+        conciergeQueue,
+        systemHealth
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard overview:", error);
+      res.status(500).json({ error: "Failed to fetch dashboard overview" });
+    }
+  });
+
   // Add portal entry
   app.post("/api/portal/entries", requireAdmin, async (req, res) => {
     try {
