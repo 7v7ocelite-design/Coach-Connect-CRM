@@ -1385,78 +1385,40 @@ function CoachCard({
           )}
 
           {/* Contact Icons Row */}
-          <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
-            {/* Email */}
+          <div className="flex items-center gap-2 pt-3 border-t border-gray-100" onClick={e => e.stopPropagation()}>
+            {/* Contact Buttons - Email, Tweet, Profile */}
             {canViewContacts ? (
-              coach.email ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100"
-                  onClick={handleEmailClick}
-                  data-testid={`button-email-${coach.id}`}
-                >
-                  <Mail className="h-4 w-4" />
-                </Button>
-              ) : (
-                <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
-                  <Mail className="h-4 w-4 text-gray-300" />
-                </div>
-              )
+              <CoachContactButtons
+                coach={{
+                  firstName: coach.firstName,
+                  lastName: coach.lastName,
+                  email: coach.email,
+                  twitter: coach.socialMedia || coach.twitter,
+                  phone: isAdmin ? coach.phone : null,
+                  schoolName: coach.schoolName,
+                }}
+                size="sm"
+                showLabels={false}
+              />
             ) : (
-              <button 
-                onClick={handleLockedClick}
-                className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
-                title="Upgrade to see email"
-                data-testid={`button-locked-email-${coach.id}`}
-              >
-                <Lock className="h-4 w-4 text-amber-500" />
-              </button>
-            )}
-
-            {/* Phone - Admin only */}
-            {isAdmin && coach.phone && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-full bg-green-50 text-green-600 hover:bg-green-100"
-                onClick={handlePhoneClick}
-                data-testid={`button-phone-${coach.id}`}
-              >
-                <Phone className="h-4 w-4" />
-              </Button>
-            )}
-
-            {/* Twitter/Social - X Icon */}
-            {canViewContacts ? (
-              coach.socialMedia ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-full bg-sky-50 text-sky-500 hover:bg-sky-100"
-                  onClick={handleSocialClick}
-                  data-testid={`button-social-${coach.id}`}
+              <>
+                <button 
+                  onClick={handleLockedClick}
+                  className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
+                  title="Upgrade to see contact info"
+                  data-testid={`button-locked-email-${coach.id}`}
                 >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                  </svg>
-                </Button>
-              ) : (
-                <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
-                  <svg className="h-4 w-4 text-gray-300" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                  </svg>
-                </div>
-              )
-            ) : (
-              <button 
-                onClick={handleLockedClick}
-                className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
-                title="Upgrade to see social media"
-                data-testid={`button-locked-social-${coach.id}`}
-              >
-                <Lock className="h-4 w-4 text-amber-500" />
-              </button>
+                  <Lock className="h-4 w-4 text-amber-500" />
+                </button>
+                <button 
+                  onClick={handleLockedClick}
+                  className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
+                  title="Upgrade to see social media"
+                  data-testid={`button-locked-social-${coach.id}`}
+                >
+                  <Lock className="h-4 w-4 text-amber-500" />
+                </button>
+              </>
             )}
 
             {/* Spacer */}
