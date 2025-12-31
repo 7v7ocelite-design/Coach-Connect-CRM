@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Settings, 
   Mail, 
@@ -18,12 +19,18 @@ import {
   Database,
   Key,
   Bell,
-  Globe
+  Globe,
+  Send,
+  Twitter,
+  BarChart3,
+  AlertCircle
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export default function AdminSettings() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   
   const { data: authStatus, isLoading: authLoading } = useQuery({
     queryKey: ["/api/admin/check"],
@@ -34,9 +41,9 @@ export default function AdminSettings() {
   });
 
   const { data: gmailStatus, isLoading: gmailLoading, refetch: refetchGmail } = useQuery({
-    queryKey: ["/api/admin/gmail/status"],
+    queryKey: ["/api/gmail/status"],
     queryFn: async () => {
-      const res = await fetch("/api/admin/gmail/status", { credentials: "include" });
+      const res = await fetch("/api/gmail/status", { credentials: "include" });
       if (!res.ok) return { connected: false, error: "Failed to check status" };
       return res.json();
     },
@@ -51,6 +58,47 @@ export default function AdminSettings() {
       return res.json();
     },
     enabled: !!authStatus?.isAdmin,
+  });
+
+  const testGmailMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/gmail/test", {
+        method: "POST",
+        credentials: "include"
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({ title: "Gmail Connected", description: "Test email sent successfully!" });
+      } else {
+        toast({ title: "Gmail Error", description: data.error || "Failed to send test email", variant: "destructive" });
+      }
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to test Gmail connection", variant: "destructive" });
+    }
+  });
+
+  const refreshDepthMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/depth-charts/scrape", {
+        method: "POST",
+        credentials: "include"
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({ title: "Depth Charts", description: `Refreshed ${data.count || 0} depth charts from Ourlads` });
+        queryClient.invalidateQueries({ queryKey: ["/api/depth-charts"] });
+      } else {
+        toast({ title: "Refresh Failed", description: data.error || "Could not refresh depth charts", variant: "destructive" });
+      }
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to refresh depth charts", variant: "destructive" });
+    }
   });
 
   useEffect(() => {
@@ -143,14 +191,79 @@ export default function AdminSettings() {
                 />
               </div>
 
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => refetchGmail()}
+                  data-testid="button-refresh-gmail"
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Refresh
+                </Button>
+                <Button 
+                  variant="default"
+                  className="flex-1"
+                  onClick={() => testGmailMutation.mutate()}
+                  disabled={!gmailStatus?.connected || testGmailMutation.isPending}
+                  data-testid="button-test-gmail"
+                >
+                  {testGmailMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4 mr-2" />
+                  )}
+                  Test Email
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-depth-charts">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-green-500" />
+                Depth Charts (Ourlads)
+              </CardTitle>
+              <CardDescription>
+                Scrape and update team depth charts from Ourlads
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Data Source</span>
+                <Badge className="bg-blue-500/20 text-blue-600 border-0">
+                  Ourlads.com
+                </Badge>
+              </div>
+
+              <div className="text-sm text-muted-foreground">
+                Click refresh to scrape the latest depth chart data from Ourlads for all FBS teams.
+              </div>
+
               <Button 
-                variant="outline" 
+                variant="default"
                 className="w-full"
-                onClick={() => refetchGmail()}
-                data-testid="button-refresh-gmail"
+                onClick={() => refreshDepthMutation.mutate()}
+                disabled={refreshDepthMutation.isPending}
+                data-testid="button-refresh-depth-charts"
               >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Refresh Status
+                {refreshDepthMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                )}
+                Refresh Depth Charts
+              </Button>
+
+              <Button 
+                variant="outline"
+                className="w-full"
+                onClick={() => setLocation("/admin/depth-charts")}
+                data-testid="button-view-depth-charts"
+              >
+                <Database className="h-4 w-4 mr-2" />
+                View Depth Charts
               </Button>
             </CardContent>
           </Card>
@@ -194,56 +307,6 @@ export default function AdminSettings() {
             </CardContent>
           </Card>
 
-          <Card data-testid="card-quick-links">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Globe className="h-5 w-5 text-green-500" />
-                Quick Navigation
-              </CardTitle>
-              <CardDescription>
-                Jump to admin sections
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button 
-                variant="outline" 
-                className="w-full justify-start"
-                onClick={() => setLocation("/admin/dashboard")}
-                data-testid="link-dashboard"
-              >
-                <Database className="h-4 w-4 mr-2" />
-                Activity Dashboard
-              </Button>
-              <Button 
-                variant="outline" 
-                className="w-full justify-start"
-                onClick={() => setLocation("/admin/users")}
-                data-testid="link-users"
-              >
-                <Shield className="h-4 w-4 mr-2" />
-                User Management
-              </Button>
-              <Button 
-                variant="outline" 
-                className="w-full justify-start"
-                onClick={() => setLocation("/admin/leads")}
-                data-testid="link-leads"
-              >
-                <Bell className="h-4 w-4 mr-2" />
-                Lead Management
-              </Button>
-              <Button 
-                variant="outline" 
-                className="w-full justify-start"
-                onClick={() => setLocation("/admin/outreach")}
-                data-testid="link-outreach"
-              >
-                <Mail className="h-4 w-4 mr-2" />
-                Outreach CRM
-              </Button>
-            </CardContent>
-          </Card>
-
           <Card data-testid="card-api-status">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -251,25 +314,103 @@ export default function AdminSettings() {
                 API Connections
               </CardTitle>
               <CardDescription>
-                External service integrations
+                External service integrations status
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm">Stripe Payments</span>
-                <Badge className="bg-green-500/20 text-green-600 border-0">Active</Badge>
+                <Badge className="bg-green-500/20 text-green-600 border-0">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Active
+                </Badge>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Anthropic AI</span>
-                <Badge className="bg-green-500/20 text-green-600 border-0">Active</Badge>
+                <Badge className="bg-green-500/20 text-green-600 border-0">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Active
+                </Badge>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Twitter/X API</span>
-                <Badge className="bg-amber-500/20 text-amber-600 border-0">Rate Limited</Badge>
+                <Badge className="bg-amber-500/20 text-amber-600 border-0">
+                  <AlertCircle className="h-3 w-3 mr-1" />
+                  Rate Limited
+                </Badge>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Google Search</span>
-                <Badge className="bg-amber-500/20 text-amber-600 border-0">Check Config</Badge>
+                <Badge className="bg-amber-500/20 text-amber-600 border-0">
+                  <AlertCircle className="h-3 w-3 mr-1" />
+                  Check Config
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm">Gmail</span>
+                {gmailStatus?.connected ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Connected
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Connected
+                  </Badge>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-quick-links" className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-blue-500" />
+                Quick Navigation
+              </CardTitle>
+              <CardDescription>
+                Jump to admin sections
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <Button 
+                  variant="outline" 
+                  className="justify-start"
+                  onClick={() => setLocation("/admin/dashboard")}
+                  data-testid="link-dashboard"
+                >
+                  <Database className="h-4 w-4 mr-2" />
+                  Dashboard
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="justify-start"
+                  onClick={() => setLocation("/admin/users")}
+                  data-testid="link-users"
+                >
+                  <Shield className="h-4 w-4 mr-2" />
+                  Users
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="justify-start"
+                  onClick={() => setLocation("/admin/leads")}
+                  data-testid="link-leads"
+                >
+                  <Bell className="h-4 w-4 mr-2" />
+                  Leads
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="justify-start"
+                  onClick={() => setLocation("/admin/outreach")}
+                  data-testid="link-outreach"
+                >
+                  <Mail className="h-4 w-4 mr-2" />
+                  Outreach
+                </Button>
               </div>
             </CardContent>
           </Card>

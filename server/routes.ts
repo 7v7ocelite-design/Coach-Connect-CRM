@@ -1512,6 +1512,33 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  // Test Gmail connection by sending a test email
+  app.post("/api/gmail/test", async (req, res) => {
+    try {
+      const accessToken = (req.session as any)?.gmailAccessToken;
+      if (!accessToken) {
+        return res.json({ success: false, error: "Gmail not connected" });
+      }
+
+      const { gmailService } = await import("./services/gmail");
+      const result = await gmailService.sendEmail(
+        accessToken,
+        "test@ocelitefootball.com",
+        "CFB Pipeline - Gmail Test",
+        "This is a test email from CFB Pipeline to verify Gmail integration is working correctly."
+      );
+
+      if (result.success) {
+        res.json({ success: true, message: "Test email sent successfully!" });
+      } else {
+        res.json({ success: false, error: result.error || "Failed to send test email" });
+      }
+    } catch (error: any) {
+      console.error("[Gmail] Test error:", error);
+      res.json({ success: false, error: error.message });
+    }
+  });
+
   // ===== LIVE NEWS ROUTES =====
 
   // Get live news feed
