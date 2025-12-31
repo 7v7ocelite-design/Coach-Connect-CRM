@@ -13,6 +13,7 @@ import XLSX from "xlsx";
 import { readFileSync, existsSync } from "fs";
 import { type InsertCoach } from "@shared/schema";
 import pg from "pg";
+import { startCoachingNewsJob } from './jobs/coaching-news-job';
 
 const app = express();
 const httpServer = createServer(app);
@@ -314,6 +315,10 @@ async function initStripe() {
         const { startScheduler } = await import('./services/intel-scheduler');
         startScheduler();
         console.log('[startup] Intel Scheduler started (every 15 minutes)');
+        
+        // Start Coaching News Job (scans for coaching changes every 6 hours)
+        startCoachingNewsJob();
+        console.log('[startup] Coaching News Job started (every 6 hours)');
         
         console.log(`[startup] Initialization complete`);
       } catch (error) {
