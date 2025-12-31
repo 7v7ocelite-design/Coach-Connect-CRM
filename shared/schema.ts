@@ -1156,3 +1156,70 @@ export const depthChartPlayers = pgTable("depth_chart_players", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
+
+// Admin Notes - for admin-user communication
+// Supports: private intel, shared coaching advice, call/email logs, board updates
+export const adminNotes = pgTable("admin_notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  adminId: varchar("admin_id").notNull(),
+  note: text("note").notNull(),
+  noteType: text("note_type").default("general"),
+  // noteType values:
+  // - 'general' (default internal note)
+  // - 'call_log' (phone call summary)
+  // - 'email_log' (email sent on behalf)
+  // - 'board_update' (status change explanation)
+  // - 'coaching_advice' (Portal Advisor style tip - usually visible to user)
+  // - 'gm_intel' (GM discovery notes - internal)
+  // - 'conflict_resolution' (data conflict notes - internal)
+  isVisibleToUser: boolean("is_visible_to_user").default(false),
+  relatedCoachId: varchar("related_coach_id"),
+  // relatedCoachId links the note to a specific coach
+  // Example: "Spoke with Coach Smith, he's interested in your film"
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdminNoteSchema = createInsertSchema(adminNotes).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAdminNote = z.infer<typeof insertAdminNoteSchema>;
+export type AdminNote = typeof adminNotes.$inferSelect;
+
+// Admin Actions - log admin activities on behalf of users
+// Supports: concierge service, audit trail, user activity feed
+export const adminActions = pgTable("admin_actions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  adminId: varchar("admin_id").notNull(),
+  actionType: text("action_type").notNull(),
+  // actionType values:
+  // - 'email_sent' (admin emailed coach on behalf of user)
+  // - 'call_made' (admin called coach on behalf of user)
+  // - 'coach_saved' (admin added coach to user's board)
+  // - 'coach_removed' (admin removed coach from user's board)
+  // - 'status_updated' (admin changed board item status)
+  // - 'reminder_set' (admin set follow-up reminder)
+  // - 'lead_assigned' (admin assigned a player lead to user)
+  targetType: text("target_type"),
+  // targetType values:
+  // - 'coach' (action related to a coach)
+  // - 'lead' (action related to a player lead)
+  // - 'board' (action related to user's board item)
+  targetId: varchar("target_id"),
+  // targetId references the specific entity (coach.id, lead.id, savedCoach.id)
+  details: jsonb("details"),
+  // details stores action-specific data:
+  // For email_sent: { coachName, coachEmail, subject, body, sentAt }
+  // For call_made: { coachName, coachPhone, duration, notes, calledAt }
+  // For status_updated: { oldStatus, newStatus, reason }
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdminActionSchema = createInsertSchema(adminActions).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAdminAction = z.infer<typeof insertAdminActionSchema>;
+export type AdminAction = typeof adminActions.$inferSelect;

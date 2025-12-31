@@ -1,0 +1,76 @@
+SEGMENT 1: DATABASE SCHEMA UPDATES (REFINED)
+
+Add two new tables to track admin-user interactions with coach-level linking.
+
+### Task: Update shared/schema.ts
+
+Add these table definitions after your existing tables:
+```typescript
+// Admin Notes - for admin-user communication
+// Supports: private intel, shared coaching advice, call/email logs, board updates
+export const adminNotes = pgTable('admin_notes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.id).notNull(),
+  adminId: uuid('admin_id').references(() => users.id).notNull(),
+  note: text('note').notNull(),
+  noteType: text('note_type').default('general'),
+  // noteType values:
+  // - 'general' (default internal note)
+  // - 'call_log' (phone call summary)
+  // - 'email_log' (email sent on behalf)
+  // - 'board_update' (status change explanation)
+  // - 'coaching_advice' (Portal Advisor style tip - usually visible to user)
+  // - 'gm_intel' (GM discovery notes - internal)
+  // - 'conflict_resolution' (data conflict notes - internal)
+  isVisibleToUser: boolean('is_visible_to_user').default(false),
+  relatedCoachId: uuid('related_coach_id').references(() => coaches.id),
+  // relatedCoachId links the note to a specific coach
+  // Example: "Spoke with Coach Smith, he's interested in your film"
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+// Admin Actions - log admin activities on behalf of users
+// Supports: concierge service, audit trail, user activity feed
+export const adminActions = pgTable('admin_actions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.id).notNull(),
+  adminId: uuid('admin_id').references(() => users.id).notNull(),
+  actionType: text('action_type').notNull(),
+  // actionType values:
+  // - 'email_sent' (admin emailed coach on behalf of user)
+  // - 'call_made' (admin called coach on behalf of user)
+  // - 'coach_saved' (admin added coach to user's board)
+  // - 'coach_removed' (admin removed coach from user's board)
+  // - 'status_updated' (admin changed board item status)
+  // - 'reminder_set' (admin set follow-up reminder)
+  // - 'lead_assigned' (admin assigned a player lead to user)
+  targetType: text('target_type'),
+  // targetType values:
+  // - 'coach' (action related to a coach)
+  // - 'lead' (action related to a player lead)
+  // - 'board' (action related to user's board item)
+  targetId: uuid('target_id'),
+  // targetId references the specific entity (coach.id, lead.id, savedCoach.id)
+  details: jsonb('details'),
+  // details stores action-specific data:
+  // For email_sent: { coachName, coachEmail, subject, body, sentAt }
+  // For call_made: { coachName, coachPhone, duration, notes, calledAt }
+  // For status_updated: { oldStatus, newStatus, reason }
+  createdAt: timestamp('created_at').defaultNow(),
+});
+```
+
+### Task: Add imports if not present
+
+At the top of shared/schema.ts, ensure you have:
+```typescript
+import { pgTable, uuid, text, boolean, timestamp, jsonb } from 'drizzle-orm/pg-core';
+```
+
+### Task: Run database migration
+
+After adding the schema, run these commands in the Shell:
+```bash
+npx drizzle-kit generate
+npx drizzle-kit migrate
+```
