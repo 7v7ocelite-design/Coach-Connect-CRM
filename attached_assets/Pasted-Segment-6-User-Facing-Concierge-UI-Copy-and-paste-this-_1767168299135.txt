@@ -1,0 +1,35 @@
+Segment 6: User-Facing Concierge UI
+Copy and paste this into Replit Agent:
+## INTENT: BUILD USER-FACING CONCIERGE WIDGET (Segment 6)
+# Context: We have the project structure: `client/src/components`, `server/routes.ts`, `shared/schema.ts`.
+# Goal: Surface Admin "Concierge" notes to the Player Dashboard so they see the value of their subscription.
+# Design Theme: "Clean Opulence" (White backgrounds, Live Green #2D6A4F accents).
+
+# 1. NEW COMPONENT: `ConciergeFeed.tsx`
+# Create: `client/src/components/dashboard/ConciergeFeed.tsx`
+# Logic:
+#   - Fetch `GET /api/user/notes` (Endpoint exists in Segment 3).
+#   - Filter client-side: Only render notes where `isVisibleToUser: true`.
+#   - Empty State: "Your recruiting team is analyzing your profile. Updates will appear here."
+#   - UI:
+#     - Use a "Timeline" or "Activity Feed" layout.
+#     - Icons: Phone (Call), Mail (Email), Clipboard (Note).
+#     - Color: Use Live Green (#2D6A4F) for the icons to signify verified team activity.
+
+# 2. INTEGRATION: PLAYER DASHBOARD (`Dashboard.tsx`)
+# Action: Import `ConciergeFeed` and place it in `client/src/pages/Dashboard.tsx`.
+# Layout: Place it in the right-hand column (Sidebar area) or as a prominent row below the stats.
+# Constraint: Do not break the existing "My Board" or "Stats" layout.
+
+# 3. INTEGRATION: COACH CARD (`CoachCard.tsx`)
+# Action: Update `client/src/components/CoachCard.tsx`.
+# Logic:
+#   - If a note exists for this specific `coachId`, display a small "Team Note" badge (Gold/Green).
+#   - Interaction: Hovering the badge shows the note content (e.g., "Admin: Verified email 12/30").
+
+# 4. VIBE CHECK (Safety & Style)
+# - Security: Ensure `server/routes.ts` continues to use `parseInt()` for ID validation (Protects our Error 42883 fix).
+# - Privacy: Ensure private admin notes (`isVisibleToUser: false`) are NEVER rendered in the DOM.
+🧠 Strategic Why:
+• Project Structure Alignment: The prompt targets client/src/components/dashboard/, keeping your component library organized as per your provided tree.
+• Value Signaling: By creating ConciergeFeed.tsx, you provide a visual receipt for the $199/mo subscription. The user logs in and sees "Recruiting Team contacted Coach Smith on your behalf" [Source 218].

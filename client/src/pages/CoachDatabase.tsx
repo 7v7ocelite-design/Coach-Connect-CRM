@@ -174,6 +174,27 @@ export default function CoachDatabase() {
   const userProfile = profileData?.profile;
   const hasProfile = !!userProfile?.position;
 
+  // Fetch user notes for team note badges on coach cards
+  const { data: userNotesData } = useQuery<{ id: number; note: string; relatedCoachId: number | null }[]>({
+    queryKey: ['/api/user/notes'],
+    queryFn: async () => {
+      const res = await fetch('/api/user/notes', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: isLoggedIn,
+  });
+
+  // Build coachId → note map for team note badges
+  const coachNoteMap = new Map<number, string>();
+  if (userNotesData) {
+    for (const note of userNotesData) {
+      if (note.relatedCoachId && note.note) {
+        coachNoteMap.set(note.relatedCoachId, note.note);
+      }
+    }
+  }
+
   // Show profile banner only if: logged in, no profile, not admin, not dismissed
   const showProfileBanner = isLoggedIn && !hasProfile && !profileLoading && !isAdmin && !profileDismissed;
 
@@ -720,6 +741,7 @@ export default function CoachDatabase() {
                 onSelectSchool={setSelectedSchool}
                 onTrackView={trackView}
                 onTrackContact={trackContact}
+                teamNote={coachNoteMap.get(coach.id)}
               />
             ))}
           </div>
@@ -1313,6 +1335,21 @@ function CoachCard({
                   <Badge variant="outline" className="text-xs px-2 py-0.5 border-gray-300 text-gray-600">
                     {coach.schoolConference}
                   </Badge>
+                )}
+                {teamNote && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Badge className="text-xs px-2 py-0.5 bg-[#2D6A4F] hover:bg-[#2D6A4F]/90 text-white cursor-help">
+                          <MessageSquare className="h-3 w-3 mr-1" />
+                          Team Note
+                        </Badge>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">
+                        <p className="text-sm">{teamNote}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 )}
               </div>
             </div>
