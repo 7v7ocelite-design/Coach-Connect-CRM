@@ -1,0 +1,51 @@
+## VERIFICATION: AdminUserDetail Feature Audit
+
+Please verify the AdminUserDetail page connects to ALL these backend endpoints:
+
+### Segment 2 Endpoints (User Management)
+| Endpoint | Method | Feature | Implemented? |
+|----------|--------|---------|--------------|
+| `/api/admin/users/:userId` | GET | Load user + board + notes + actions | ☐ |
+| `/api/admin/users/:userId/subscription` | PATCH | Grant Pro / Revoke buttons | ☐ |
+| `/api/admin/users/:userId/board` | POST | Add coach to board (optional) | ☐ |
+| `/api/admin/users/:userId/board/:boardId` | PATCH | Status dropdown on each coach | ☐ |
+| `/api/admin/users/:userId/board/:boardId` | DELETE | Remove coach button (optional) | ☐ |
+
+### Segment 3 Endpoints (Notes & Communication)
+| Endpoint | Method | Feature | Implemented? |
+|----------|--------|---------|--------------|
+| `/api/admin/users/:userId/notes` | POST | Add Note form | ☐ |
+| `/api/admin/users/:userId/notes` | GET | Notes history list | ☐ |
+| `/api/admin/users/:userId/notes/:noteId` | DELETE | Delete note button (optional) | ☐ |
+| `/api/admin/users/:userId/email-coach` | POST | Email modal submit | ☐ |
+| `/api/admin/users/:userId/log-call` | POST | Call modal submit | ☐ |
+| `/api/admin/users/:userId/actions` | GET | Action history display | ☐ |
+
+### UI Features Checklist
+1. [ ] User header shows: name, email, position, GPA, eligibility, level, Twitter link
+2. [ ] Subscription badge displays current tier
+3. [ ] "Grant Pro" button calls PATCH with { status: 'active', tier: 'pro' }
+4. [ ] "Revoke" button calls PATCH with { status: 'inactive', tier: 'free' }
+5. [ ] Board displays all saved coaches from user
+6. [ ] Each coach card shows: name, school, position, email
+7. [ ] Status dropdown has: Researching, Target, Contacted, Responded, Committed
+8. [ ] Status change calls PATCH /board/:boardId
+9. [ ] Email icon opens modal with To, Subject, Body fields
+10. [ ] Email modal pre-fills subject with user position + name
+11. [ ] Email submit calls POST /email-coach with coachId, coachEmail, coachName, subject, body
+12. [ ] Phone icon opens call modal
+13. [ ] Call modal has: Duration (number), Outcome (dropdown), Notes (textarea)
+14. [ ] Call outcome options: completed, no_answer, left_voicemail, callback_scheduled
+15. [ ] Call submit calls POST /log-call with coachId, coachName, duration, outcome, notes
+16. [ ] Add Note form has: textarea, noteType dropdown, "visible to user" checkbox
+17. [ ] noteType options: general, coaching_advice, scouting, gm_intel
+18. [ ] Note submit calls POST /notes with note, noteType, isVisibleToUser
+19. [ ] Notes history shows all notes with type badge and timestamp
+20. [ ] Notes marked "visible to user" have green highlight/badge
+21. [ ] Action history shows: email_sent, call_made, subscription_override, status_updated
+22. [ ] Actions color-coded by type (blue=email, green=call, purple=subscription)
+23. [ ] Toast notifications on success/error for all mutations
+24. [ ] Loading states while data fetches
+25. [ ] Back button links to /admin/users
+
+Show me which items are missing or need adjustment.

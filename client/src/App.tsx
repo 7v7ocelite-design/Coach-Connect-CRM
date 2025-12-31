@@ -36,6 +36,7 @@ import PlayerProfile from "@/pages/PlayerProfile";
 import MyOpportunities from "@/pages/MyOpportunities";
 import MyBoard from "@/pages/MyBoard";
 import ProfileWizard from "@/pages/ProfileWizard";
+import AdminUserDetail from "@/pages/AdminUserDetail";
 
 function Router() {
   return (
@@ -61,6 +62,7 @@ function Router() {
       <Route path="/admin" component={Admin} />
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/users" component={AdminUsers} />
+      <Route path="/admin/users/:id" component={AdminUserDetail} />
       <Route path="/admin/sync" component={AdminSync} />
       <Route path="/admin/opportunities" component={AdminOpportunities} />
       <Route path="/admin/duplicates" component={AdminDuplicates} />
