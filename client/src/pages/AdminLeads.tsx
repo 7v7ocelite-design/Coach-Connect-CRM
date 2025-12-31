@@ -547,7 +547,7 @@ function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClo
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: selectedUserId })
+        body: JSON.stringify({ existingUserId: selectedUserId })
       });
       
       const data = await res.json();
