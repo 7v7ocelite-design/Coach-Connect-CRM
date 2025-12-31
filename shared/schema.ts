@@ -1161,8 +1161,8 @@ export const depthChartPlayers = pgTable("depth_chart_players", {
 // Supports: private intel, shared coaching advice, call/email logs, board updates
 export const adminNotes = pgTable("admin_notes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(),
-  adminId: varchar("admin_id").notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  adminId: varchar("admin_id").references(() => users.id).notNull(),
   note: text("note").notNull(),
   noteType: text("note_type").default("general"),
   // noteType values:
@@ -1174,7 +1174,7 @@ export const adminNotes = pgTable("admin_notes", {
   // - 'gm_intel' (GM discovery notes - internal)
   // - 'conflict_resolution' (data conflict notes - internal)
   isVisibleToUser: boolean("is_visible_to_user").default(false),
-  relatedCoachId: varchar("related_coach_id"),
+  relatedCoachId: uuid("related_coach_id").references(() => coaches.id),
   // relatedCoachId links the note to a specific coach
   // Example: "Spoke with Coach Smith, he's interested in your film"
   createdAt: timestamp("created_at").defaultNow(),
@@ -1191,8 +1191,8 @@ export type AdminNote = typeof adminNotes.$inferSelect;
 // Supports: concierge service, audit trail, user activity feed
 export const adminActions = pgTable("admin_actions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(),
-  adminId: varchar("admin_id").notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  adminId: varchar("admin_id").references(() => users.id).notNull(),
   actionType: text("action_type").notNull(),
   // actionType values:
   // - 'email_sent' (admin emailed coach on behalf of user)
