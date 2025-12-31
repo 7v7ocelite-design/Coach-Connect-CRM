@@ -5543,6 +5543,25 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     }
   });
 
+  app.delete("/api/admin/leads/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const [deleted] = await db.delete(playerLeads)
+        .where(eq(playerLeads.id, id))
+        .returning();
+      
+      if (!deleted) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting lead:", error);
+      res.status(500).json({ error: "Failed to delete lead" });
+    }
+  });
+
   // ===== ADMIN OUTREACH (Coach Business Development) =====
 
   // Get all outreach interactions with coach info

@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Users, TrendingUp, Clock, CheckCircle, ExternalLink, Sparkles } from "lucide-react";
+import { Users, TrendingUp, Clock, CheckCircle, ExternalLink, Sparkles, Search, XCircle, UserPlus, Trash2 } from "lucide-react";
 import { format, isAfter, subDays } from "date-fns";
 import PlayerCards from "@/components/admin/PlayerCards";
 
@@ -64,11 +64,50 @@ export default function AdminLeads() {
       if (!res.ok) throw new Error("Failed to update lead");
       return res.json();
     },
+    onMutate: async ({ id, updates }) => {
+      await queryClient.cancelQueries({ queryKey: ["/api/admin/leads"] });
+      const previousLeads = queryClient.getQueryData<{ leads: PlayerLead[] }>(["/api/admin/leads"]);
+      queryClient.setQueryData<{ leads: PlayerLead[] }>(["/api/admin/leads"], (old) => ({
+        leads: (old?.leads || []).map((lead) =>
+          lead.id === id ? { ...lead, ...updates } : lead
+        ),
+      }));
+      return { previousLeads };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousLeads) {
+        queryClient.setQueryData(["/api/admin/leads"], context.previousLeads);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/leads/stats"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/admin/leads/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to delete lead");
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/leads"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/leads/stats"] });
     },
   });
+
+  const handleVerify = (lead: PlayerLead) => {
+    const query = encodeURIComponent(`${lead.playerName || ""} ${lead.currentSchool || ""} transfer portal`);
+    window.open(`https://www.google.com/search?q=${query}`, "_blank");
+  };
+
+  const handleDismiss = (lead: PlayerLead) => {
+    updateMutation.mutate({ id: lead.id, updates: { leadStatus: "dismissed" } });
+  };
 
   const leads = leadsData?.leads || [];
   const stats = statsData || { total: 0, highConfidence: 0, newLeads: 0, contacted: 0 };
@@ -191,10 +230,13 @@ export default function AdminLeads() {
                   </tr>
                 </thead>
                 <tbody>
-                  {leads.map((lead) => (
+                  {leads.map((lead) => {
+                    const isLowConfidence = (lead.confidenceScore || 0) < 50;
+                    const isDismissed = lead.leadStatus === "dismissed";
+                    return (
                     <tr
                       key={lead.id}
-                      className={`border-b hover:bg-gray-50 transition-colors ${getConfidenceColor(lead.confidenceScore)}`}
+                      className={`border-b hover:bg-gray-50 transition-colors ${getConfidenceColor(lead.confidenceScore)} ${isDismissed ? "opacity-40" : isLowConfidence ? "opacity-50" : ""}`}
                       data-testid={`lead-row-${lead.id}`}
                     >
                       <td className="py-4">
@@ -260,20 +302,54 @@ export default function AdminLeads() {
                         </Select>
                       </td>
                       <td className="py-4">
-                        {lead.tweetUrl && (
+                        <div className="flex items-center gap-1">
+                          {lead.tweetUrl && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => window.open(lead.tweetUrl!, "_blank")}
+                              data-testid={`open-tweet-${lead.id}`}
+                              title="Open Tweet"
+                            >
+                              <ExternalLink className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => window.open(lead.tweetUrl!, "_blank")}
-                            data-testid={`open-tweet-${lead.id}`}
+                            onClick={() => handleVerify(lead)}
+                            data-testid={`verify-${lead.id}`}
+                            title="Search Google"
                           >
-                            <ExternalLink className="h-4 w-4 mr-1" />
-                            Open Tweet
+                            <Search className="h-4 w-4" />
                           </Button>
-                        )}
+                          {lead.leadStatus !== "dismissed" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDismiss(lead)}
+                              data-testid={`dismiss-${lead.id}`}
+                              title="Dismiss"
+                              className="text-gray-500 hover:text-gray-700"
+                            >
+                              <XCircle className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => deleteMutation.mutate(lead.id)}
+                            data-testid={`delete-${lead.id}`}
+                            title="Delete permanently"
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

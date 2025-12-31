@@ -21,6 +21,7 @@ import AdminUsers from "@/pages/AdminUsers";
 import AdminSync from "@/pages/AdminSync";
 import AdminOpportunities from "@/pages/AdminOpportunities";
 import AdminDuplicates from "@/pages/AdminDuplicates";
+import AdminLeads from "@/pages/AdminLeads";
 import Opportunities from "@/pages/Opportunities";
 import { AuthProvider } from "./context/AuthContext";
 import LoginPage from "@/pages/LoginPage";
@@ -66,6 +67,7 @@ function Router() {
       <Route path="/admin/sync" component={AdminSync} />
       <Route path="/admin/opportunities" component={AdminOpportunities} />
       <Route path="/admin/duplicates" component={AdminDuplicates} />
+      <Route path="/admin/leads" component={AdminLeads} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/opportunities" component={Opportunities} />
       <Route path="/login" component={LoginPage} />
