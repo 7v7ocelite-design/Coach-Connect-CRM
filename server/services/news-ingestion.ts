@@ -293,13 +293,16 @@ Only respond with valid JSON.`,
         newsType: item.newsType,
         imageUrl: item.imageUrl,
         confidenceScore: item.confidence,
-        sourceTweetId: item.tweetId,
+        sourceTweetId: null,
         isPublished: true,
         publishedAt: new Date(),
       });
 
       console.log(`[NewsIngestion] Saved: ${item.headline.substring(0, 50)}...`);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.code === '23505') {
+        return;
+      }
       console.error("[NewsIngestion] Save error:", error);
     }
   }

@@ -154,7 +154,7 @@ export async function processUnprocessedTweets(limit: number = 10) {
             opportunityLevel,
           }),
           status: 'pending',
-        });
+        }).onConflictDoNothing();
         results.relevant++;
         
         console.log(`[AI Parser] Extracted: ${intel.extractionType} - ${intel.coachName || intel.playerName} (Confidence: ${Math.round(adjustedConfidence * 100)}%, Credibility: ${credibility.label})`);
