@@ -9803,5 +9803,44 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // ==========================================
+  // SEGMENT 3: ADMIN NOTES & COMMUNICATION LOGGING
+  // Ref: Source 108 (Admin Features) & Source 66 (Concierge Service)
+  // Purpose: Track offline work (calls/emails) and share feedback with players.
+  // ==========================================
+
+  // 1. ADD ADMIN NOTE (Private CRM or Shared Feedback)
+  // noteType: 'general', 'call_log', 'email_log', 'board_update', 'coaching_advice', 'gm_intel'
+  // isVisibleToUser: true = Player sees this in their dashboard
+  app.post('/api/admin/users/:userId/notes', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+    const { note, noteType, isVisibleToUser, relatedCoachId } = req.body;
+
+    if (!note || note.trim() === '') {
+      return res.status(400).json({ error: 'Note content is required' });
+    }
+
+    try {
+      const [newNote] = await db.insert(adminNotes).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        note: note.trim(),
+        noteType: noteType || 'general',
+        isVisibleToUser: isVisibleToUser || false,
+        relatedCoachId: relatedCoachId || null
+      }).returning();
+
+      console.log(`[ADMIN] Added ${isVisibleToUser ? 'shared' : 'private'} ${noteType || 'general'} note for user ${userId}`);
+      res.json(newNote);
+    } catch (error) {
+      console.error('Error adding note:', error);
+      res.status(500).json({ error: 'Failed to add note' });
+    }
+  });
+
   return httpServer;
 }
