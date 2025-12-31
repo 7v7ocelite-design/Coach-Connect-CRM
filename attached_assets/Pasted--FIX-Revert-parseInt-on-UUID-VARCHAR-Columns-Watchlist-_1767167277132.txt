@@ -1,0 +1,62 @@
+## FIX: Revert parseInt() on UUID/VARCHAR Columns (Watchlist Routes)
+
+### Root Cause
+The previous fix applied parseInt() to ALL route IDs, but your schema uses DIFFERENT ID types:
+
+| Table | ID Type | parseInt() Correct? |
+|-------|---------|---------------------|
+| coaches | Integer | ✅ Yes |
+| schools | VARCHAR (UUID) | ❌ No - breaks it |
+| user_watchlist.schoolId | VARCHAR (UUID) | ❌ No - breaks it |
+| user_watchlist.userId | VARCHAR (UUID) | ❌ No - breaks it |
+
+### Schema Reference (shared/schema.ts)
+```typescript
+// schools uses VARCHAR
+export const schools = pgTable("schools", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+});
+
+// userWatchlist uses VARCHAR for both IDs
+export const userWatchlist = pgTable("user_watchlist", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  schoolId: varchar("school_id").notNull(),
+});
+```
+
+### Action Required
+
+1. FIND all watchlist/school routes in server/routes.ts:
+   - POST /api/watchlist/:schoolId
+   - DELETE /api/watchlist/:schoolId
+   - GET /api/watchlist
+   - Any route querying schools table by ID
+
+2. REVERT parseInt() to string handling:
+```typescript
+// ❌ WRONG (current broken code)
+const schoolId = parseInt(req.params.schoolId);
+if (isNaN(schoolId)) return res.status(400).json({ error: 'Invalid school ID' });
+
+// ✅ CORRECT (fixed code)
+const schoolId = req.params.schoolId;
+if (!schoolId || typeof schoolId !== 'string') {
+  return res.status(400).json({ error: 'Invalid school ID' });
+}
+```
+
+3. DO NOT CHANGE coach routes:
+   - Keep parseInt() for /api/coaches/:id (coaches use integer IDs)
+
+4. VERIFY the fix works:
+   - The query `eq(userWatchlist.schoolId, schoolId)` should pass a string
+   - No more "operator does not exist: character" errors
+
+### Routes to Fix (leave coaches alone)
+- [ ] POST /api/watchlist/:schoolId → string
+- [ ] DELETE /api/watchlist/:schoolId → string
+- [ ] GET /api/watchlist → userId should be string
+- [ ] Any /api/schools/:id routes → string
+
+Show me the before/after code changes.

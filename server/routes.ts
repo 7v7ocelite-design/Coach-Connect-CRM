@@ -4781,8 +4781,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const schoolIdInt = parseInt(req.params.schoolId, 10);
-      if (isNaN(schoolIdInt)) {
+      const schoolId = req.params.schoolId;
+      if (!schoolId || typeof schoolId !== 'string') {
         return res.status(400).json({ error: "Invalid school ID format" });
       }
       const { notes } = req.body;
@@ -4794,7 +4794,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         .where(
           and(
             eq(userWatchlist.userId, userId),
-            eq(userWatchlist.schoolId, schoolIdInt),
+            eq(userWatchlist.schoolId, schoolId),
           ),
         )
         .limit(1);
@@ -4802,7 +4802,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (!existing) {
         await db.insert(userWatchlist).values({
           userId,
-          schoolId: schoolIdInt,
+          schoolId,
           notes,
         });
       }
@@ -4821,8 +4821,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const schoolIdInt = parseInt(req.params.schoolId, 10);
-      if (isNaN(schoolIdInt)) {
+      const schoolId = req.params.schoolId;
+      if (!schoolId || typeof schoolId !== 'string') {
         return res.status(400).json({ error: "Invalid school ID format" });
       }
 
@@ -4831,7 +4831,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         .where(
           and(
             eq(userWatchlist.userId, userId),
-            eq(userWatchlist.schoolId, schoolIdInt),
+            eq(userWatchlist.schoolId, schoolId),
           ),
         );
 
