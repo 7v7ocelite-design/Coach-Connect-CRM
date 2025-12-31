@@ -123,6 +123,7 @@ export interface IStorage {
   
   // Admin stats
   getAdminStats(): Promise<{ totalUsers: number; paidSubscribers: number; totalCoaches: number }>;
+  getDepthChartCount(): Promise<number>;
   getRecentUsers(limit?: number): Promise<User[]>;
   getAllUsers(filters?: { status?: string; search?: string }): Promise<User[]>;
   updateUserSubscriptionStatus(userId: string, status: string): Promise<User | undefined>;
@@ -614,6 +615,11 @@ export class DatabaseStorage implements IStorage {
       paidSubscribers: Number(subscriberCount[0]?.count || 0),
       totalCoaches: Number(coachCount[0]?.count || 0),
     };
+  }
+
+  async getDepthChartCount(): Promise<number> {
+    const result = await this.db.select({ count: sql<number>`count(DISTINCT school)` }).from(depthChartPlayers);
+    return Number(result[0]?.count || 0);
   }
 
   async getRecentUsers(limit = 10): Promise<User[]> {

@@ -60,6 +60,17 @@ export default function AdminSettings() {
     enabled: !!authStatus?.isAdmin,
   });
 
+  const { data: systemStatus, refetch: refetchStatus } = useQuery({
+    queryKey: ["/api/admin/system-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/system-status", { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!authStatus?.isAdmin,
+    refetchInterval: 30000,
+  });
+
   const testGmailMutation = useMutation({
     mutationFn: async () => {
       const res = await fetch("/api/gmail/test", {
@@ -314,41 +325,69 @@ export default function AdminSettings() {
                 API Connections
               </CardTitle>
               <CardDescription>
-                External service integrations status
+                Real-time service integrations status
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm">Stripe Payments</span>
-                <Badge className="bg-green-500/20 text-green-600 border-0">
-                  <CheckCircle2 className="h-3 w-3 mr-1" />
-                  Active
-                </Badge>
+                {systemStatus?.stripe?.configured ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Configured
+                  </Badge>
+                )}
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Anthropic AI</span>
-                <Badge className="bg-green-500/20 text-green-600 border-0">
-                  <CheckCircle2 className="h-3 w-3 mr-1" />
-                  Active
-                </Badge>
+                {systemStatus?.anthropic?.configured ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Configured
+                  </Badge>
+                )}
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Twitter/X API</span>
-                <Badge className="bg-amber-500/20 text-amber-600 border-0">
-                  <AlertCircle className="h-3 w-3 mr-1" />
-                  Rate Limited
-                </Badge>
+                {systemStatus?.twitter?.configured ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Configured
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Configured
+                  </Badge>
+                )}
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Google Search</span>
-                <Badge className="bg-amber-500/20 text-amber-600 border-0">
-                  <AlertCircle className="h-3 w-3 mr-1" />
-                  Check Config
-                </Badge>
+                {systemStatus?.googleSearch?.configured ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Configured
+                  </Badge>
+                ) : (
+                  <Badge className="bg-amber-500/20 text-amber-600 border-0">
+                    <AlertCircle className="h-3 w-3 mr-1" />
+                    Check Config
+                  </Badge>
+                )}
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Gmail</span>
-                {gmailStatus?.connected ? (
+                {systemStatus?.gmail?.connected ? (
                   <Badge className="bg-green-500/20 text-green-600 border-0">
                     <CheckCircle2 className="h-3 w-3 mr-1" />
                     Connected
@@ -360,6 +399,27 @@ export default function AdminSettings() {
                   </Badge>
                 )}
               </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm">Database</span>
+                <Badge className="bg-green-500/20 text-green-600 border-0">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Connected
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t">
+                <span className="text-sm">Depth Charts</span>
+                <span className="text-sm font-medium">{systemStatus?.depthCharts?.count || 0} schools</span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full mt-2"
+                onClick={() => refetchStatus()}
+                data-testid="button-refresh-status"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Refresh Status
+              </Button>
             </CardContent>
           </Card>
 

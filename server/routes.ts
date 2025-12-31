@@ -1670,6 +1670,62 @@ export async function registerRoutes(
     });
   });
 
+  // Admin system status endpoint - real-time service health
+  app.get("/api/admin/system-status", async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    try {
+      // Check Gmail status - look for actual OAuth tokens
+      const gmailConnected = !!(req.session as any)?.gmailAccessToken;
+
+      // Check Google Search config
+      const googleSearchConfigured = !!(process.env.GOOGLE_API_KEY && process.env.GOOGLE_SEARCH_ENGINE_ID);
+
+      // Check Twitter config
+      const twitterConfigured = !!process.env.TWITTER_BEARER_TOKEN;
+
+      // Check Anthropic AI config
+      const anthropicConfigured = !!process.env.ANTHROPIC_API_KEY;
+
+      // Check Stripe config
+      const stripeConfigured = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PUBLISHABLE_KEY);
+
+      // Get depth chart stats
+      const depthChartCount = await storage.getDepthChartCount();
+
+      res.json({
+        gmail: {
+          connected: gmailConnected,
+          hasTokens: !!(req.session as any)?.gmailRefreshToken
+        },
+        twitter: {
+          configured: twitterConfigured,
+          status: twitterConfigured ? "configured" : "not_configured"
+        },
+        googleSearch: {
+          configured: googleSearchConfigured
+        },
+        anthropic: {
+          configured: anthropicConfigured
+        },
+        stripe: {
+          configured: stripeConfigured
+        },
+        depthCharts: {
+          count: depthChartCount || 0
+        },
+        database: {
+          connected: true
+        }
+      });
+    } catch (error: any) {
+      console.error("[System Status] Error:", error);
+      res.status(500).json({ error: "Failed to fetch status" });
+    }
+  });
+
   // Admin login
   app.post("/api/admin/login", async (req, res) => {
     try {
