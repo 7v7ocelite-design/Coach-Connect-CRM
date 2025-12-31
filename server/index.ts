@@ -74,13 +74,13 @@ async function seedCoachesIfEmpty() {
       const row = rows[i];
       if (!row || row.length < 5) continue;
 
-      const name = row[1]?.toString().trim();
-      const school = row[4]?.toString().trim();
-      const division = row[5]?.toString().trim() || "FBS";
-      const phone = row[6]?.toString().trim() || null;
-      const position = row[7]?.toString().trim() || "Staff";
-      const twitter = row[8]?.toString().trim() || null;
-      const email = row[9]?.toString().trim() || null;
+      const name = row[2]?.toString().trim();
+      const school = row[5]?.toString().trim();
+      const division = row[6]?.toString().trim() || "FBS";
+      const phone = row[7]?.toString().trim() || null;
+      const position = row[8]?.toString().trim() || "Staff";
+      const twitter = row[9]?.toString().trim() || null;
+      const email = row[10]?.toString().trim() || null;
 
       if (!name || !school || name.toUpperCase().includes('SUBTOTAL') || name.toUpperCase().includes('TOTAL')) {
         results.skipped++;

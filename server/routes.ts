@@ -6627,8 +6627,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
             if (rowNumber === 1) return; // Skip header if needed
             const rowData: any = {};
             row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-              const header = worksheet.getRow(1).getCell(colNumber).value;
-              rowData[header as string] = cell.value;
+              const header = String(worksheet.getRow(1).getCell(colNumber).value || '');
+              if (header) {
+                rowData[header] = cell.value;
+              }
             });
             rows.push(rowData);
           });
@@ -8729,8 +8731,10 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
             if (rowNumber === 1) return; // Skip header if needed
             const rowData: any = {};
             row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-              const header = worksheet.getRow(1).getCell(colNumber).value;
-              rowData[header as string] = cell.value;
+              const header = String(worksheet.getRow(1).getCell(colNumber).value || '');
+              if (header) {
+                rowData[header] = cell.value;
+              }
             });
             rows.push(rowData);
           });
