@@ -1,0 +1,860 @@
+Segment 9: Notifications & Alerts System
+Purpose: Proactive alerts for admin and users — new leads, follow-up reminders, activity summaries.
+FeatureForDescriptionNew Lead AlertAdmin"New high-confidence lead: Marcus Johnson (QB)"Follow-up ReminderAdmin"Follow up with Coach Smith (3 days overdue)"Action SummaryUser"Your recruiting team made 3 contacts this week"Unread BadgeBothNotification count in nav
+
+Segment 10: Testing, Polish & Documentation
+Purpose: End-to-end testing, error handling, mobile responsiveness, and documentation.
+TaskDescriptionE2E TestingFull workflow: Lead → User → Board → Contact → FeedbackError HandlingGraceful failures, retry logic, friendly messagesLoading StatesSkeletons, spinners, optimistic updatesMobile ResponsiveAdmin dashboard works on tablet/phonePermission AuditVerify admin-only routes are protectedDocumentationAPI docs, workflow guides
+
+Paste This for Segment 9:
+## SEGMENT 9: NOTIFICATIONS & ALERTS SYSTEM
+
+### Purpose
+Build a notification system so:
+1. Admin sees alerts for new leads, overdue follow-ups
+2. Users see updates from their recruiting team
+3. Both have unread count badge in navigation
+
+---
+
+### Task 1: Create Notifications Table
+
+Add to shared/schema.ts:
+```typescript
+// ============================================
+// NOTIFICATIONS TABLE
+// ============================================
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: varchar('user_id'),  // null = admin notification
+  type: varchar('type', { length: 50 }).notNull(), 
+  // Types: new_lead, follow_up_reminder, action_summary, coach_update, subscription_change
+  title: varchar('title', { length: 255 }).notNull(),
+  message: text('message'),
+  link: varchar('link', { length: 500 }), // Optional link to relevant page
+  isRead: boolean('is_read').default(false),
+  metadata: jsonb('metadata'), // Extra data (leadId, coachId, etc.)
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export type Notification = typeof notifications.$inferSelect;
+export type NewNotification = typeof notifications.$inferInsert;
+```
+
+Run migration:
+```bash
+npx drizzle-kit generate
+npx drizzle-kit migrate
+```
+
+---
+
+### Task 2: Add Notification API Endpoints to server/routes.ts
+```typescript
+// ============================================
+// SEGMENT 9: NOTIFICATIONS API
+// ============================================
+
+// 1. GET USER NOTIFICATIONS
+app.get('/api/notifications', async (req, res) => {
+  const userId = String((req.session as any)?.userId || '');
+  
+  if (!userId) {
+    return res.status(401).json({ error: 'Not authenticated' });
+  }
+
+  try {
+    const userNotifications = await db.select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(50);
+
+    res.json(userNotifications);
+  } catch (error) {
+    console.error('Error fetching notifications:', error);
+    res.status(500).json({ error: 'Failed to fetch notifications' });
+  }
+});
+
+// 2. GET ADMIN NOTIFICATIONS
+app.get('/api/admin/notifications', async (req, res) => {
+  if (!(req.session as any)?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+
+  try {
+    // Admin sees notifications where userId is null (system/admin notifications)
+    const adminNotifications = await db.select()
+      .from(notifications)
+      .where(sql`${notifications.userId} IS NULL`)
+      .orderBy(desc(notifications.createdAt))
+      .limit(50);
+
+    res.json(adminNotifications);
+  } catch (error) {
+    console.error('Error fetching admin notifications:', error);
+    res.status(500).json({ error: 'Failed to fetch notifications' });
+  }
+});
+
+// 3. GET UNREAD COUNT
+app.get('/api/notifications/unread-count', async (req, res) => {
+  const userId = String((req.session as any)?.userId || '');
+  const isAdmin = (req.session as any)?.isAdmin;
+
+  try {
+    let count = 0;
+
+    if (isAdmin) {
+      // Admin: count unread where userId is null
+      const result = await db.select({ count: sql<number>`count(*)::int` })
+        .from(notifications)
+        .where(sql`${notifications.userId} IS NULL AND ${notifications.isRead} = false`);
+      count = result[0]?.count || 0;
+    } else if (userId) {
+      // User: count unread for their userId
+      const result = await db.select({ count: sql<number>`count(*)::int` })
+        .from(notifications)
+        .where(sql`${notifications.userId} = ${userId} AND ${notifications.isRead} = false`);
+      count = result[0]?.count || 0;
+    }
+
+    res.json({ count });
+  } catch (error) {
+    console.error('Error fetching unread count:', error);
+    res.status(500).json({ error: 'Failed to fetch count' });
+  }
+});
+
+// 4. MARK NOTIFICATION AS READ
+app.patch('/api/notifications/:id/read', async (req, res) => {
+  const notificationId = String(req.params.id);
+  const userId = String((req.session as any)?.userId || '');
+  const isAdmin = (req.session as any)?.isAdmin;
+
+  try {
+    // Verify ownership
+    const [notification] = await db.select()
+      .from(notifications)
+      .where(eq(notifications.id, notificationId));
+
+    if (!notification) {
+      return res.status(404).json({ error: 'Notification not found' });
+    }
+
+    // Check permission
+    if (notification.userId && notification.userId !== userId && !isAdmin) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    await db.update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.id, notificationId));
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error marking notification read:', error);
+    res.status(500).json({ error: 'Failed to update notification' });
+  }
+});
+
+// 5. MARK ALL AS READ
+app.post('/api/notifications/mark-all-read', async (req, res) => {
+  const userId = String((req.session as any)?.userId || '');
+  const isAdmin = (req.session as any)?.isAdmin;
+
+  try {
+    if (isAdmin) {
+      await db.update(notifications)
+        .set({ isRead: true })
+        .where(sql`${notifications.userId} IS NULL`);
+    } else if (userId) {
+      await db.update(notifications)
+        .set({ isRead: true })
+        .where(eq(notifications.userId, userId));
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error marking all read:', error);
+    res.status(500).json({ error: 'Failed to update notifications' });
+  }
+});
+
+// 6. CREATE NOTIFICATION (Internal helper - used by other routes)
+// Add this as a helper function above the routes:
+async function createNotification(data: {
+  userId?: string | null;
+  type: string;
+  title: string;
+  message?: string;
+  link?: string;
+  metadata?: any;
+}) {
+  try {
+    const [notification] = await db.insert(notifications).values({
+      userId: data.userId || null,
+      type: data.type,
+      title: data.title,
+      message: data.message,
+      link: data.link,
+      metadata: data.metadata
+    }).returning();
+    return notification;
+  } catch (error) {
+    console.error('Error creating notification:', error);
+    return null;
+  }
+}
+
+// 7. UPDATE EXISTING ROUTES TO CREATE NOTIFICATIONS
+
+// In the lead conversion route (POST /api/admin/leads/:leadId/convert), add after successful conversion:
+await createNotification({
+  userId: newUser.id,
+  type: 'account_created',
+  title: 'Welcome to CFB Portal!',
+  message: 'Your account has been set up by our recruiting team. Start exploring coaches matched to your profile.',
+  link: '/my-board'
+});
+
+// In the email-coach route, add after logging:
+await createNotification({
+  userId: userId,
+  type: 'coach_contacted',
+  title: 'Coach Contacted',
+  message: `Our team reached out to ${coachName} on your behalf.`,
+  link: '/my-board',
+  metadata: { coachId, coachName }
+});
+
+// In the log-call route, add after logging:
+await createNotification({
+  userId: userId,
+  type: 'coach_contacted',
+  title: 'Coach Called',
+  message: `Our team called ${coachName} on your behalf.`,
+  link: '/my-board',
+  metadata: { coachId, coachName }
+});
+```
+
+---
+
+### Task 3: Create Notification Bell Component
+
+Create file: `client/src/components/NotificationBell.tsx`
+```typescript
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Bell, Check, ExternalLink, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Link } from 'wouter';
+
+interface NotificationBellProps {
+  isAdmin?: boolean;
+}
+
+export function NotificationBell({ isAdmin = false }: NotificationBellProps) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Fetch unread count
+  const { data: countData } = useQuery({
+    queryKey: ['notification-count'],
+    queryFn: () => fetch('/api/notifications/unread-count', { credentials: 'include' }).then(r => r.json()),
+    refetchInterval: 30000 // Check every 30 seconds
+  });
+
+  // Fetch notifications
+  const { data: notifications, isLoading } = useQuery({
+    queryKey: ['notifications', isAdmin],
+    queryFn: () => {
+      const url = isAdmin ? '/api/admin/notifications' : '/api/notifications';
+      return fetch(url, { credentials: 'include' }).then(r => r.json());
+    },
+    enabled: open // Only fetch when popover is open
+  });
+
+  // Mark as read mutation
+  const markReadMutation = useMutation({
+    mutationFn: (id: string) => 
+      fetch(`/api/notifications/${id}/read`, { 
+        method: 'PATCH', 
+        credentials: 'include' 
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notification-count'] });
+    }
+  });
+
+  // Mark all read mutation
+  const markAllReadMutation = useMutation({
+    mutationFn: () => 
+      fetch('/api/notifications/mark-all-read', { 
+        method: 'POST', 
+        credentials: 'include' 
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notification-count'] });
+    }
+  });
+
+  const unreadCount = countData?.count || 0;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" className="relative">
+          <Bell className="h-5 w-5" />
+          {unreadCount > 0 && (
+            <Badge 
+              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-red-500"
+            >
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </Badge>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 p-0" align="end">
+        <div className="flex items-center justify-between p-3 border-b">
+          <h4 className="font-semibold">Notifications</h4>
+          {unreadCount > 0 && (
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => markAllReadMutation.mutate()}
+              disabled={markAllReadMutation.isPending}
+            >
+              <Check className="h-4 w-4 mr-1" />
+              Mark all read
+            </Button>
+          )}
+        </div>
+        
+        <div className="max-h-80 overflow-y-auto">
+          {isLoading ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </div>
+          ) : !notifications || notifications.length === 0 ? (
+            <div className="text-center py-8 text-sm text-muted-foreground">
+              No notifications
+            </div>
+          ) : (
+            <div>
+              {notifications.map((n: any) => (
+                <div 
+                  key={n.id}
+                  className={`p-3 border-b hover:bg-muted/50 cursor-pointer ${!n.isRead ? 'bg-blue-50' : ''}`}
+                  onClick={() => {
+                    if (!n.isRead) markReadMutation.mutate(n.id);
+                  }}
+                >
+                  <div className="flex justify-between items-start">
+                    <p className="text-sm font-medium">{n.title}</p>
+                    {!n.isRead && (
+                      <span className="h-2 w-2 bg-blue-500 rounded-full flex-shrink-0 mt-1" />
+                    )}
+                  </div>
+                  {n.message && (
+                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                      {n.message}
+                    </p>
+                  )}
+                  <div className="flex justify-between items-center mt-2">
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(n.createdAt).toLocaleDateString()}
+                    </span>
+                    {n.link && (
+                      <Link href={n.link}>
+                        <Button variant="ghost" size="sm" className="h-6 text-xs">
+                          View <ExternalLink className="h-3 w-3 ml-1" />
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+```
+
+---
+
+### Task 4: Add NotificationBell to Navigation
+
+In your header/nav component:
+```typescript
+import { NotificationBell } from '@/components/NotificationBell';
+
+// In the nav bar, add:
+<NotificationBell isAdmin={user?.isAdmin} />
+```
+
+---
+
+### Task 5: Create Notification Triggers
+
+Update the n8n webhook endpoint to create admin notifications for new leads:
+```typescript
+// In POST /api/automation/ingest-depth-charts or your webhook endpoint
+// After inserting a new lead:
+
+if (lead.confidence_score >= 0.8) {
+  await createNotification({
+    userId: null, // null = admin notification
+    type: 'new_lead',
+    title: `High-Confidence Lead: ${lead.player_name}`,
+    message: `${lead.position || 'Unknown position'} from ${lead.current_school || 'Unknown school'} - ${Math.round(lead.confidence_score * 100)}% confidence`,
+    link: '/admin/leads',
+    metadata: { leadId: lead.id }
+  });
+}
+```
+
+---
+
+### Verification Checklist
+- [ ] notifications table created in database
+- [ ] GET /api/notifications returns user's notifications
+- [ ] GET /api/admin/notifications returns admin notifications
+- [ ] GET /api/notifications/unread-count returns count
+- [ ] PATCH /api/notifications/:id/read marks as read
+- [ ] POST /api/notifications/mark-all-read marks all read
+- [ ] NotificationBell shows unread count badge
+- [ ] Clicking bell opens popover with notifications
+- [ ] Unread notifications highlighted in blue
+- [ ] Clicking notification marks it as read
+- [ ] "Mark all read" button works
+- [ ] Links in notifications navigate correctly
+- [ ] Lead conversion creates user notification
+- [ ] Email/call logging creates user notification
+- [ ] High-confidence leads create admin notification
+
+Paste This for Segment 10:
+## SEGMENT 10: TESTING, POLISH & DOCUMENTATION
+
+### Purpose
+Final polish: error handling, loading states, mobile responsiveness, and verification.
+
+---
+
+### Task 1: Add Global Error Boundary
+
+Create file: `client/src/components/ErrorBoundary.tsx`
+```typescript
+import { Component, ErrorInfo, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { AlertTriangle } from 'lucide-react';
+
+interface Props {
+  children: ReactNode;
+}
+
+interface State {
+  hasError: boolean;
+  error: Error | null;
+}
+
+export class ErrorBoundary extends Component<Props, State> {
+  constructor(props: Props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('Error caught by boundary:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex items-center justify-center p-4">
+          <div className="text-center max-w-md">
+            <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+            <h1 className="text-xl font-bold mb-2">Something went wrong</h1>
+            <p className="text-muted-foreground mb-4">
+              {this.state.error?.message || 'An unexpected error occurred'}
+            </p>
+            <Button onClick={() => window.location.reload()}>
+              Reload Page
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+```
+
+Wrap your App in index.tsx or App.tsx:
+```typescript
+<ErrorBoundary>
+  <App />
+</ErrorBoundary>
+```
+
+---
+
+### Task 2: Add Loading Skeleton Components
+
+Create file: `client/src/components/ui/skeleton-cards.tsx`
+```typescript
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+
+export function TableSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex gap-4 p-3 border rounded">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-4 flex-1" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CardSkeleton() {
+  return (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-5 w-32" />
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-1/2" />
+      </CardContent>
+    </Card>
+  );
+}
+
+export function StatCardSkeleton() {
+  return (
+    <Card>
+      <CardContent className="pt-4">
+        <Skeleton className="h-8 w-16 mb-2" />
+        <Skeleton className="h-4 w-24" />
+      </CardContent>
+    </Card>
+  );
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div className="space-y-6 p-6">
+      <div className="flex justify-between">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-9 w-24" />
+      </div>
+      <div className="grid grid-cols-4 gap-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <StatCardSkeleton key={i} />
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-6">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <CardSkeleton key={i} />
+        ))}
+      </div>
+    </div>
+  );
+}
+```
+
+---
+
+### Task 3: Add Mobile Responsive Styles
+
+Update admin pages with responsive classes:
+```typescript
+// Stats grid - responsive
+<div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+
+// Three column layout - stack on mobile
+<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+// Two column detail view - stack on mobile
+<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div className="lg:col-span-2">...</div>
+  <div>...</div>
+</div>
+
+// Table horizontal scroll on mobile
+<div className="overflow-x-auto">
+  <Table>...</Table>
+</div>
+
+// Hide columns on mobile
+<TableHead className="hidden md:table-cell">Details</TableHead>
+<TableCell className="hidden md:table-cell">...</TableCell>
+```
+
+---
+
+### Task 4: Add API Error Handling Helper
+
+Create file: `client/src/lib/api.ts`
+```typescript
+export class ApiError extends Error {
+  status: number;
+  
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function apiRequest<T>(
+  url: string, 
+  options: RequestInit = {}
+): Promise<T> {
+  const res = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Request failed' }));
+    throw new ApiError(error.error || 'Request failed', res.status);
+  }
+
+  return res.json();
+}
+
+// Usage:
+// const data = await apiRequest<User[]>('/api/admin/users');
+// const result = await apiRequest('/api/admin/leads/123/convert', { 
+//   method: 'POST', 
+//   body: JSON.stringify({ email }) 
+// });
+```
+
+---
+
+### Task 5: Add Toast Error Handler
+
+Create file: `client/src/lib/handle-error.ts`
+```typescript
+import { toast } from '@/hooks/use-toast';
+
+export function handleApiError(error: unknown) {
+  console.error('API Error:', error);
+  
+  if (error instanceof Error) {
+    toast({
+      title: 'Error',
+      description: error.message,
+      variant: 'destructive'
+    });
+  } else {
+    toast({
+      title: 'Error',
+      description: 'An unexpected error occurred',
+      variant: 'destructive'
+    });
+  }
+}
+
+// Usage in mutations:
+// onError: handleApiError
+```
+
+---
+
+### Task 6: Permission Audit - Verify All Admin Routes
+
+Run this check on server/routes.ts:
+```typescript
+// Every /api/admin/* route MUST start with:
+if (!(req.session as any)?.isAdmin) {
+  return res.status(403).json({ error: 'Admin access required' });
+}
+
+// Verify these routes are protected:
+// - GET /api/admin/users
+// - GET /api/admin/users/:userId
+// - PATCH /api/admin/users/:userId/subscription
+// - POST /api/admin/users/:userId/board
+// - PATCH /api/admin/users/:userId/board/:boardId
+// - DELETE /api/admin/users/:userId/board/:boardId
+// - POST /api/admin/users/:userId/notes
+// - GET /api/admin/users/:userId/notes
+// - POST /api/admin/users/:userId/email-coach
+// - POST /api/admin/users/:userId/log-call
+// - POST /api/admin/leads/:leadId/convert
+// - POST /api/admin/leads/:leadId/assign
+// - GET /api/admin/dashboard/*
+// - GET /api/admin/depth-charts/*
+// - GET /api/admin/notifications
+```
+
+---
+
+### Task 7: Add Health Check Endpoint
+```typescript
+// Add to server/routes.ts
+app.get('/api/health', (req, res) => {
+  res.json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    version: '1.0.0'
+  });
+});
+```
+
+---
+
+### Task 8: Create E2E Test Checklist Component (Optional)
+
+Create file: `client/src/pages/admin/AdminTestChecklist.tsx`
+```typescript
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
+
+const testCases = [
+  { id: 1, category: 'Auth', test: 'Admin can log in' },
+  { id: 2, category: 'Auth', test: 'Non-admin cannot access /admin routes' },
+  { id: 3, category: 'Users', test: 'Admin Users page loads with stats' },
+  { id: 4, category: 'Users', test: 'User detail page shows board + notes' },
+  { id: 5, category: 'Users', test: 'Grant Pro updates subscription' },
+  { id: 6, category: 'Users', test: 'Add note creates visible note for user' },
+  { id: 7, category: 'Leads', test: 'Leads page shows Twitter leads' },
+  { id: 8, category: 'Leads', test: 'Convert lead creates new user' },
+  { id: 9, category: 'Leads', test: 'Assign lead links to existing user' },
+  { id: 10, category: 'Leads', test: 'Dismiss lead updates status' },
+  { id: 11, category: 'Concierge', test: 'Log email creates action + note' },
+  { id: 12, category: 'Concierge', test: 'Log call creates action + note' },
+  { id: 13, category: 'Concierge', test: 'User sees shared notes on dashboard' },
+  { id: 14, category: 'Depth Charts', test: 'Admin can view all depth charts' },
+  { id: 15, category: 'Depth Charts', test: 'User sees opportunities for their position' },
+  { id: 16, category: 'Dashboard', test: 'Activity dashboard shows today stats' },
+  { id: 17, category: 'Dashboard', test: 'Activity feed shows recent actions' },
+  { id: 18, category: 'Notifications', test: 'Bell shows unread count' },
+  { id: 19, category: 'Notifications', test: 'Mark as read updates count' },
+  { id: 20, category: 'Mobile', test: 'Admin pages work on tablet' },
+];
+
+export default function AdminTestChecklist() {
+  const [checked, setChecked] = useState<number[]>([]);
+  
+  const toggle = (id: number) => {
+    setChecked(prev => 
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const categories = [...new Set(testCases.map(t => t.category))];
+  const progress = Math.round((checked.length / testCases.length) * 100);
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">E2E Test Checklist</h1>
+        <Badge className={progress === 100 ? 'bg-green-500' : ''}>
+          {checked.length}/{testCases.length} ({progress}%)
+        </Badge>
+      </div>
+
+      {categories.map(cat => (
+        <Card key={cat}>
+          <CardHeader>
+            <CardTitle className="text-base">{cat}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {testCases.filter(t => t.category === cat).map(t => (
+              <div key={t.id} className="flex items-center gap-2">
+                <Checkbox 
+                  id={`test-${t.id}`}
+                  checked={checked.includes(t.id)}
+                  onCheckedChange={() => toggle(t.id)}
+                />
+                <label 
+                  htmlFor={`test-${t.id}`}
+                  className={`text-sm ${checked.includes(t.id) ? 'line-through text-muted-foreground' : ''}`}
+                >
+                  {t.test}
+                </label>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+```
+
+Add route: `/admin/test-checklist`
+
+---
+
+### Verification Checklist
+- [ ] ErrorBoundary catches and displays errors gracefully
+- [ ] Loading skeletons appear while data fetches
+- [ ] Admin pages are responsive on mobile/tablet
+- [ ] API errors show toast notifications
+- [ ] All /api/admin/* routes check isAdmin
+- [ ] Health check endpoint returns ok
+- [ ] E2E checklist passes all 20 tests
+
+---
+
+### Final Documentation: API Endpoints Reference
+
+| Endpoint | Method | Auth | Purpose |
+|----------|--------|------|---------|
+| `/api/admin/users` | GET | Admin | List all users |
+| `/api/admin/users/:id` | GET | Admin | User detail + board |
+| `/api/admin/users/:id/subscription` | PATCH | Admin | Update subscription |
+| `/api/admin/users/:id/board` | POST | Admin | Add coach to board |
+| `/api/admin/users/:id/board/:bid` | PATCH | Admin | Update board status |
+| `/api/admin/users/:id/notes` | GET/POST | Admin | User notes |
+| `/api/admin/users/:id/email-coach` | POST | Admin | Log email |
+| `/api/admin/users/:id/log-call` | POST | Admin | Log call |
+| `/api/admin/leads/:id/convert` | POST | Admin | Convert lead to user |
+| `/api/admin/leads/:id/assign` | POST | Admin | Assign lead to user |
+| `/api/admin/dashboard/summary` | GET | Admin | Activity summary |
+| `/api/admin/dashboard/activity` | GET | Admin | Recent activity |
+| `/api/admin/depth-charts/*` | GET | Admin | Depth chart data |
+| `/api/admin/notifications` | GET | Admin | Admin notifications |
+| `/api/user/notes` | GET | User | Shared notes |
+| `/api/user/opportunities` | GET | User | Position opportunities |
+| `/api/notifications` | GET | User | User notifications |
+| `/api/depth-charts/*` | GET | Both | Public depth data |
+
+Summary: All 10 Segments
+SegmentFeatureStatus After This1Database Schema✅ Complete2User Management API✅ Complete3Admin Notes & Communication✅ Complete4Admin Users Frontend✅ Complete5User-Facing Notes✅ Complete6Player Dashboard Integration✅ Complete7Lead-to-User Pipeline✅ Complete8Admin Activity Dashboard✅ Complete9Notifications System✅ Complete10Testing & Polish✅ Complete
+
+Paste Segment 9 first, then Segment 10 when ready. Let me know if you want me to adjust anything!Claude is AI and can make mistakes. Please double-check responses.

@@ -1261,6 +1261,28 @@ export const insertAdminActionSchema = createInsertSchema(adminActions).omit({
 export type InsertAdminAction = z.infer<typeof insertAdminActionSchema>;
 export type AdminAction = typeof adminActions.$inferSelect;
 
+// ============================================
+// NOTIFICATIONS TABLE
+// ============================================
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: varchar('user_id'),
+  type: varchar('type', { length: 50 }).notNull(),
+  title: varchar('title', { length: 255 }).notNull(),
+  message: text('message'),
+  link: varchar('link', { length: 500 }),
+  isRead: boolean('is_read').default(false),
+  metadata: jsonb('metadata'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+
 // Dashboard Stats Interface - for Admin Activity Dashboard
 export interface DashboardStats {
   totalUsers: number;
