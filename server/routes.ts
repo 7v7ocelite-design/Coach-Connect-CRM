@@ -10126,5 +10126,33 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 9. GET ALL RECENT ADMIN ACTIONS (Admin Dashboard Overview)
+  app.get('/api/admin/actions/recent', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { limit = 50 } = req.query;
+
+    try {
+      const actions = await db.select({
+        id: adminActions.id,
+        userId: adminActions.userId,
+        actionType: adminActions.actionType,
+        targetType: adminActions.targetType,
+        details: adminActions.details,
+        createdAt: adminActions.createdAt
+      })
+        .from(adminActions)
+        .orderBy(desc(adminActions.createdAt))
+        .limit(Number(limit));
+
+      res.json(actions);
+    } catch (error) {
+      console.error('Error fetching recent actions:', error);
+      res.status(500).json({ error: 'Failed to fetch actions' });
+    }
+  });
+
   return httpServer;
 }
