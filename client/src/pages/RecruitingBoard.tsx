@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Mail, StickyNote, RefreshCw, GripVertical, Users } from "lucide-react";
+import { StickyNote, RefreshCw, GripVertical, Users } from "lucide-react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import CoachContactButtons from "@/components/CoachContactButtons";
 
 type SavedCoachWithDetails = {
   id: string;
@@ -64,13 +65,11 @@ function SortableCoachCard({
   coach, 
   onStatusChange, 
   onNoteClick, 
-  onEmailClick,
   hasSubscription
 }: { 
   coach: SavedCoachWithDetails;
   onStatusChange: (id: string, status: string) => void;
   onNoteClick: (coach: SavedCoachWithDetails) => void;
-  onEmailClick: (email: string) => void;
   hasSubscription: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: coach.id });
@@ -79,6 +78,15 @@ function SortableCoachCard({
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.5 : 1,
+  };
+
+  const contactCoach = {
+    firstName: coach.coach?.firstName || '',
+    lastName: coach.coach?.lastName || '',
+    email: coach.coach?.email || null,
+    twitter: coach.coach?.socialMedia || null,
+    phone: coach.coach?.phone || null,
+    schoolName: coach.coach?.schoolName || null,
   };
 
   return (
@@ -127,17 +135,13 @@ function SortableCoachCard({
                 >
                   <StickyNote className="h-4 w-4" />
                 </Button>
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="h-7 w-7"
-                  onClick={() => hasSubscription && coach.coach?.email && onEmailClick(coach.coach.email)}
-                  disabled={!hasSubscription || !coach.coach?.email}
-                  title={hasSubscription ? "Send Email" : "Subscription required"}
-                  data-testid={`button-email-${coach.id}`}
-                >
-                  <Mail className="h-4 w-4" />
-                </Button>
+                {hasSubscription && (
+                  <CoachContactButtons 
+                    coach={contactCoach} 
+                    size="sm" 
+                    showLabels={false} 
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -152,14 +156,12 @@ function PriorityColumn({
   coaches, 
   onStatusChange, 
   onNoteClick, 
-  onEmailClick,
   hasSubscription 
 }: { 
   column: typeof PRIORITY_COLUMNS[0];
   coaches: SavedCoachWithDetails[];
   onStatusChange: (id: string, status: string) => void;
   onNoteClick: (coach: SavedCoachWithDetails) => void;
-  onEmailClick: (email: string) => void;
   hasSubscription: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({
@@ -187,7 +189,6 @@ function PriorityColumn({
                 coach={coach}
                 onStatusChange={onStatusChange}
                 onNoteClick={onNoteClick}
-                onEmailClick={onEmailClick}
                 hasSubscription={hasSubscription}
               />
             ))}
@@ -304,10 +305,6 @@ export default function RecruitingBoard() {
     }
   };
 
-  const handleEmailClick = (email: string) => {
-    window.location.href = `mailto:${email}`;
-  };
-
   const hasSubscription = user?.hasActiveSubscription || false;
   const isLoggedIn = !!user?.user;
 
@@ -378,7 +375,6 @@ export default function RecruitingBoard() {
                   coaches={coachesByPriority[column.id] || []}
                   onStatusChange={handleStatusChange}
                   onNoteClick={handleNoteClick}
-                  onEmailClick={handleEmailClick}
                   hasSubscription={hasSubscription}
                 />
               ))}

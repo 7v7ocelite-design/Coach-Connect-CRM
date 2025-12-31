@@ -1,0 +1,33 @@
+Here is the complete, enhanced prompt to Paste into Replit Agent:
+## INTENT: FIX CONTACT BUTTONS (Email & Twitter) GLOBALLY
+# Context: 
+# 1. "My Board" Email button is dead; Tweet button is missing.
+# 2. "Coach Database" Email button is dead; Tweet button exists but is broken.
+# 3. "GM/Directors" page works correctly (Reference implementation).
+
+# ACTION: Unify the contact button logic across all three pages.
+
+# TASK 1: FIX "MY BOARD" (BoardCoachCard.tsx)
+# - Locate the component rendering coaches on /my-board.
+# - REPLACE the broken email/tweet UI with the `CoachContactButtons` component (from Source 187).
+# - IF `CoachContactButtons` cannot be used directly, copy its logic:
+#   - Check `gmailStatus?.connected` (Source 144).
+#   - IF connected: Use `/api/gmail/send`.
+#   - ELSE: Use `mailto:` with pre-filled Subject: "${user.position} Player Interest - ${user.name}".
+# - ENSURE the Tweet button opens `https://twitter.com/intent/tweet?text=...&via=${coach.twitterHandle}`.
+
+# TASK 2: FIX "COACH DATABASE" (CoachCard.tsx)
+# - The Email button is not triggering the action. Wire it up to the same handler as Task 1.
+# - The Tweet button (X icon) is broken. Verify it uses the correct `twitter_handle` field from the database.
+
+# TASK 3: ADD "CONTACT SUPPORT"
+# - In the navigation or footer, add a "Concierge Help" button.
+# - Action: Open a mailto to `support@cfbportal.live` or your admin email.
+# - Subject: "Help with Recruiting Board - ${user.name}"
+
+# GOAL: Clicking "Email" on ANY coach card (Board or Database) should open the Gmail composer (if connected) or default mail client immediately.
+🧠 Why this is better
+1. Gmail API Integration: Your previous work set up a gmailService and CoachContactButtons component [Source 187, 165]. Using this instead of a raw mailto allows the app to send emails directly from the dashboard, which is a premium feature.
+2. Twitter Intent: The prompt explicitly fixes the "Broken X Icon" by forcing the standard Twitter Intent URL structure, ensuring the twitter_handle is actually being read from the database [Source 133].
+3. CRM Logging: By unifying the components, you ensure that when a user clicks "Email," the system can eventually log that interaction in the Coach Action Center, which tracks user activity [Source 130, 134].
+Paste the prompt above into the Agent to fix all contact issues simultaneously.
