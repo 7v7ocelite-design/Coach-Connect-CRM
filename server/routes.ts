@@ -1678,11 +1678,18 @@ export async function registerRoutes(
       req.session.adminId = admin.id;
       req.session.isAdmin = true;
 
-      console.log(
-        "[ADMIN LOGIN] SUCCESS - Session created, adminId:",
-        admin.id,
-      );
-      res.json({ success: true, message: "Logged in successfully" });
+      // Explicitly save session before responding to ensure persistence
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          console.error("[ADMIN LOGIN] Session save error:", saveErr);
+          return res.status(500).json({ error: "Failed to save session" });
+        }
+        console.log(
+          "[ADMIN LOGIN] SUCCESS - Session saved, adminId:",
+          admin.id,
+        );
+        res.json({ success: true, message: "Logged in successfully" });
+      });
     } catch (error) {
       console.error("[ADMIN LOGIN] Error:", error);
       res.status(500).json({ error: "Login failed" });
