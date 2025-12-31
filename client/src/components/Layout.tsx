@@ -239,7 +239,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </form>
 
           <div className="flex items-center gap-3">
-            {user && <NotificationBell />}
+            {user && <NotificationBell isAdmin={isAdmin} />}
             
             {user ? (
               hasActiveSubscription ? (

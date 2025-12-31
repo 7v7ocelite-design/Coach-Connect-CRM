@@ -5744,6 +5744,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         .where(eq(playerLeads.id, leadId));
 
       console.log(`[LEAD CONVERT] Lead ${leadId} converted to user ${newUser.id} (${email})`);
+
+      // Create admin notification for lead conversion
+      await db.insert(userNotifications).values({
+        userId: null,
+        type: 'lead_converted',
+        title: 'Lead Converted',
+        message: `${lead.playerName || email} has been converted to a user account.`,
+        link: '/admin?tab=leads',
+      });
+
       res.json({ success: true, userId: newUser.id, email: newUser.email });
     } catch (error) {
       console.error("Error converting lead:", error);
