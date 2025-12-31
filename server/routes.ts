@@ -10719,7 +10719,7 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     },
   );
 
-  // POST /api/admin/depth-charts/scrape - admin endpoint to get depth chart stats
+  // POST /api/admin/depth-charts/scrape - admin endpoint to trigger Apify rescrape
   app.post("/api/admin/depth-charts/scrape", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
       return res.status(403).json({ error: "Admin access required" });
@@ -10738,11 +10738,51 @@ If tweet is not about transfer portal, set isRelevant: false.`,
 
       const lastScraped = recentPlayers[0]?.scrapedAt || null;
 
+      // Check if Apify is configured and trigger actor run
+      const apifyToken = process.env.APIFY_API_TOKEN;
+      const apifyActorId = process.env.APIFY_DEPTH_CHART_ACTOR_ID || "ourlads-depth-charts";
+      let triggerResult = null;
+      
+      if (apifyToken) {
+        try {
+          // Trigger Apify actor run
+          const apifyResponse = await fetch(
+            `https://api.apify.com/v2/acts/${apifyActorId}/runs?token=${apifyToken}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                webhooks: [{
+                  eventTypes: ["ACTOR.RUN.SUCCEEDED"],
+                  requestUrl: `${process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || "https://cfb-pipeline.replit.app"}/api/automation/ingest-depth-charts`
+                }]
+              })
+            }
+          );
+          
+          if (apifyResponse.ok) {
+            const runData = await apifyResponse.json();
+            triggerResult = { triggered: true, runId: runData.data?.id };
+            console.log("[DepthChart] Apify actor triggered:", runData.data?.id);
+          } else {
+            const errorText = await apifyResponse.text();
+            console.error("[DepthChart] Apify trigger failed:", errorText);
+            triggerResult = { triggered: false, error: "Failed to trigger Apify" };
+          }
+        } catch (apifyError: any) {
+          console.error("[DepthChart] Apify API error:", apifyError.message);
+          triggerResult = { triggered: false, error: apifyError.message };
+        }
+      }
+
       res.json({
         success: true,
         count,
         lastScraped,
-        message: `Found ${count} schools with depth chart data. Data is updated via Apify webhook.`
+        apify: triggerResult || { triggered: false, reason: "APIFY_API_TOKEN not configured" },
+        message: triggerResult?.triggered 
+          ? `Apify scraper triggered! ${count} schools currently in database.`
+          : `Found ${count} schools with depth chart data. Configure APIFY_API_TOKEN to enable manual refresh.`
       });
     } catch (error: any) {
       console.error("[DepthChart] Scrape endpoint error:", error);
