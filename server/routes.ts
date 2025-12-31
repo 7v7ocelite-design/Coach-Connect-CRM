@@ -9607,5 +9607,65 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 5. CONCIERGE: ADD COACH TO USER BOARD
+  app.post('/api/admin/users/:userId/board', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+    const { coachId, notes, status } = req.body;
+
+    try {
+      // Check for duplicate
+      const existing = await db.select()
+        .from(savedCoaches)
+        .where(and(
+          eq(savedCoaches.userId, userId),
+          eq(savedCoaches.coachId, coachId)
+        ));
+
+      if (existing.length > 0) {
+        return res.status(400).json({ message: 'Coach already on board' });
+      }
+
+      // Get coach name for logging
+      const [coach] = await db.select({
+        firstName: coaches.firstName,
+        lastName: coaches.lastName,
+        school: coaches.schoolName
+      }).from(coaches).where(eq(coaches.id, coachId));
+
+      // Add to board
+      const [saved] = await db.insert(savedCoaches).values({
+        userId,
+        coachId,
+        status: status || 'Target',
+        notes: notes || 'Added by Concierge Admin'
+      }).returning();
+
+      // Log to audit trail
+      await db.insert(adminActions).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        actionType: 'coach_saved',
+        targetType: 'coach',
+        targetId: coachId,
+        details: {
+          coachName: coach ? `${coach.firstName} ${coach.lastName}` : 'Unknown',
+          school: coach?.school,
+          method: 'admin_concierge',
+          addedAt: new Date().toISOString()
+        }
+      });
+
+      console.log(`[ADMIN] Added coach ${coachId} to user ${userId}'s board`);
+      res.json({ success: true, saved });
+    } catch (error) {
+      console.error('Error adding coach:', error);
+      res.status(500).json({ error: 'Failed to add coach' });
+    }
+  });
+
   return httpServer;
 }
