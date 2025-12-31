@@ -2,14 +2,48 @@ interface SearchResult {
   title: string;
   link: string;
   snippet: string;
+  publishedDate?: string;
 }
 
 interface GoogleSearchResponse {
-  items?: SearchResult[];
+  items?: any[];
   searchInformation?: {
     totalResults: string;
   };
 }
+
+interface CoachingNewsResult {
+  school: string;
+  headline: string;
+  snippet: string;
+  news_type: 'hire' | 'fire' | 'resignation' | 'promotion' | 'rumor';
+  position_affected: string | null;
+  coach_name: string | null;
+  source_url: string;
+  published_at: string | null;
+  signal_strength: number;
+}
+
+const HIRE_KEYWORDS = ['hire', 'hired', 'hires', 'hiring', 'names', 'named', 'announces', 'adds', 'brings in', 'tabs'];
+const FIRE_KEYWORDS = ['fire', 'fired', 'fires', 'firing', 'dismiss', 'dismissed', 'let go', 'parting ways', 'out as'];
+const RESIGN_KEYWORDS = ['resign', 'resigned', 'resigns', 'resignation', 'steps down', 'leaving', 'departs'];
+const PROMOTE_KEYWORDS = ['promote', 'promoted', 'promotion', 'elevate', 'elevated'];
+
+const POSITION_KEYWORDS: Record<string, string[]> = {
+  'Head Coach': ['head coach', 'hc'],
+  'Offensive Coordinator': ['offensive coordinator', 'oc', 'play caller'],
+  'Defensive Coordinator': ['defensive coordinator', 'dc'],
+  'QB Coach': ['quarterback coach', 'qb coach', 'quarterbacks coach'],
+  'RB Coach': ['running back coach', 'rb coach', 'running backs coach'],
+  'WR Coach': ['wide receiver coach', 'wr coach', 'receivers coach'],
+  'OL Coach': ['offensive line coach', 'ol coach', 'o-line coach'],
+  'DL Coach': ['defensive line coach', 'dl coach', 'd-line coach'],
+  'LB Coach': ['linebacker coach', 'lb coach', 'linebackers coach'],
+  'DB Coach': ['defensive back coach', 'db coach', 'secondary coach'],
+  'Special Teams': ['special teams coordinator', 'special teams coach'],
+  'Recruiting Coordinator': ['recruiting coordinator', 'director of recruiting'],
+  'Director of Player Personnel': ['player personnel', 'director of player personnel', 'gm'],
+};
 
 export class GoogleSearchService {
   private apiKey: string;
@@ -51,11 +85,148 @@ export class GoogleSearchService {
       }
 
       const data: GoogleSearchResponse = await response.json();
-      return data.items || [];
+      return (data.items || []).map((item: any) => ({
+        title: item.title,
+        snippet: item.snippet,
+        link: item.link,
+        publishedDate: item.pagemap?.metatags?.[0]?.['article:published_time'] || null
+      }));
     } catch (error) {
       console.error('[GoogleSearch] Search error:', error);
       return [];
     }
+  }
+
+  async searchCoachingNewsEnhanced(school: string): Promise<CoachingNewsResult[]> {
+    if (!this.isConfigured()) {
+      console.error('[GoogleSearch] Not configured for enhanced news search');
+      return [];
+    }
+
+    const results: CoachingNewsResult[] = [];
+    
+    const queries = [
+      `"${school}" football coach hired`,
+      `"${school}" football coach fired`,
+      `"${school}" football coaching staff`,
+      `"${school}" football coordinator`
+    ];
+
+    for (const query of queries) {
+      try {
+        const url = new URL(this.baseUrl);
+        url.searchParams.set('key', this.apiKey);
+        url.searchParams.set('cx', this.searchEngineId);
+        url.searchParams.set('q', query);
+        url.searchParams.set('num', '10');
+        url.searchParams.set('dateRestrict', 'd7');
+        url.searchParams.set('sort', 'date');
+
+        const response = await fetch(url.toString());
+        
+        if (!response.ok) {
+          continue;
+        }
+
+        const data: GoogleSearchResponse = await response.json();
+        const searchResults: SearchResult[] = (data.items || []).map((item: any) => ({
+          title: item.title,
+          snippet: item.snippet,
+          link: item.link,
+          publishedDate: item.pagemap?.metatags?.[0]?.['article:published_time'] || null
+        }));
+        
+        for (const result of searchResults) {
+          const processed = this.processNewsResult(school, result);
+          if (processed) {
+            results.push(processed);
+          }
+        }
+      } catch (error) {
+        console.error(`[GoogleSearch] Search error for "${query}":`, error);
+      }
+    }
+
+    const unique = results.filter((r, i, arr) => 
+      arr.findIndex(x => x.headline === r.headline) === i
+    );
+
+    return unique;
+  }
+
+  private processNewsResult(school: string, result: SearchResult): CoachingNewsResult | null {
+    const text = `${result.title} ${result.snippet}`.toLowerCase();
+    
+    let news_type: CoachingNewsResult['news_type'] = 'rumor';
+    let signal_strength = 3;
+    
+    if (HIRE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'hire';
+      signal_strength = 9;
+    } else if (FIRE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'fire';
+      signal_strength = 8;
+    } else if (RESIGN_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'resignation';
+      signal_strength = 7;
+    } else if (PROMOTE_KEYWORDS.some(k => text.includes(k))) {
+      news_type = 'promotion';
+      signal_strength = 6;
+    } else {
+      return null;
+    }
+
+    let position_affected: string | null = null;
+    for (const [position, keywords] of Object.entries(POSITION_KEYWORDS)) {
+      if (keywords.some(k => text.includes(k))) {
+        position_affected = position;
+        break;
+      }
+    }
+
+    const coach_name = this.extractCoachName(result.title);
+
+    return {
+      school,
+      headline: result.title,
+      snippet: result.snippet,
+      news_type,
+      position_affected,
+      coach_name,
+      source_url: result.link,
+      published_at: result.publishedDate || new Date().toISOString(),
+      signal_strength
+    };
+  }
+
+  private extractCoachName(title: string): string | null {
+    const patterns = [
+      /(?:hire[sd]?|name[sd]?|fire[sd]?|promote[sd]?)\s+([A-Z][a-z]+\s+[A-Z][a-z]+)/i,
+      /([A-Z][a-z]+\s+[A-Z][a-z]+)\s+(?:as|hired|fired|named)/i
+    ];
+    
+    for (const pattern of patterns) {
+      const match = title.match(pattern);
+      if (match) {
+        return match[1];
+      }
+    }
+    
+    return null;
+  }
+
+  async processAllSchools(schools: string[]): Promise<Map<string, CoachingNewsResult[]>> {
+    const results = new Map<string, CoachingNewsResult[]>();
+    
+    for (const school of schools) {
+      console.log(`[GoogleSearch] Processing: ${school}`);
+      const news = await this.searchCoachingNewsEnhanced(school);
+      results.set(school, news);
+      
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    
+    return results;
   }
 
   async findCoachTwitter(coachName: string, schoolName: string): Promise<{
@@ -188,3 +359,4 @@ export class GoogleSearchService {
 }
 
 export const googleSearch = new GoogleSearchService();
+export const googleSearchService = googleSearch;
