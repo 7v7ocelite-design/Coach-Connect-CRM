@@ -1273,13 +1273,13 @@ export interface DashboardStats {
     id: string;
     type: 'signup' | 'lead_converted' | 'subscription';
     name: string;
-    timestamp: Date;
+    timestamp: string;
   }[];
   conciergeQueue: {
     userId: string;
     userName: string;
     email: string;
-    createdAt: Date;
+    createdAt: string;
     hasBoard: boolean;
   }[];
   systemHealth: {
