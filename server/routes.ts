@@ -9468,5 +9468,46 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 2. GET ALL USERS (List View with Saved Coach Counts)
+  app.get('/api/admin/users', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    try {
+      const allUsers = await db.select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        position: users.position,
+        gpa: users.gpa,
+        eligibilityYears: users.eligibilityYears,
+        levelOfPlay: users.levelOfPlay,
+        twitterHandle: users.twitterHandle,
+        phone: users.phone,
+        subscriptionStatus: users.subscriptionStatus,
+        subscriptionTier: users.subscriptionTier,
+        profileCompleted: users.profileCompleted,
+        createdAt: users.createdAt,
+      }).from(users).orderBy(desc(users.createdAt));
+
+      // Get saved coach counts per user
+      const savedCounts = await db.select({
+        userId: savedCoaches.userId,
+        count: sql<number>`count(*)::int`.as('count')
+      }).from(savedCoaches).groupBy(savedCoaches.userId);
+
+      const usersWithStats = allUsers.map(user => ({
+        ...user,
+        savedCoachesCount: savedCounts.find(s => s.userId === user.id)?.count || 0
+      }));
+
+      res.json(usersWithStats);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      res.status(500).json({ error: 'Failed to fetch users' });
+    }
+  });
+
   return httpServer;
 }
