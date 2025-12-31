@@ -91,6 +91,41 @@ export default function AdminSettings() {
     }
   });
 
+  const connectGmailMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/auth/google", { credentials: "include" });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        toast({ title: "Error", description: "Could not get Gmail authorization URL", variant: "destructive" });
+      }
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to initiate Gmail connection", variant: "destructive" });
+    }
+  });
+
+  const disconnectGmailMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/gmail/disconnect", {
+        method: "POST",
+        credentials: "include"
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Gmail Disconnected", description: "Gmail has been disconnected. Click Connect to re-authorize." });
+      refetchGmail();
+      refetchStatus();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to disconnect Gmail", variant: "destructive" });
+    }
+  });
+
   const refreshDepthMutation = useMutation({
     mutationFn: async () => {
       const res = await fetch("/api/admin/depth-charts/scrape", {
@@ -202,31 +237,72 @@ export default function AdminSettings() {
                 />
               </div>
 
-              <div className="flex gap-2">
-                <Button 
-                  variant="outline" 
-                  className="flex-1"
-                  onClick={() => refetchGmail()}
-                  data-testid="button-refresh-gmail"
-                >
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Refresh
-                </Button>
-                <Button 
-                  variant="default"
-                  className="flex-1"
-                  onClick={() => testGmailMutation.mutate()}
-                  disabled={!gmailStatus?.connected || testGmailMutation.isPending}
-                  data-testid="button-test-gmail"
-                >
-                  {testGmailMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4 mr-2" />
-                  )}
-                  Test Email
-                </Button>
-              </div>
+              {!gmailStatus?.connected ? (
+                <div className="space-y-3">
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                    <p className="text-sm text-amber-700">
+                      <strong>Fix "Mailto" Behavior:</strong> Click Connect Gmail to authorize the app. 
+                      This will enable sending emails directly from the CRM instead of opening your mail app.
+                    </p>
+                  </div>
+                  <Button 
+                    variant="default"
+                    className="w-full bg-blue-600 hover:bg-blue-700"
+                    onClick={() => connectGmailMutation.mutate()}
+                    disabled={connectGmailMutation.isPending}
+                    data-testid="button-connect-gmail"
+                  >
+                    {connectGmailMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Mail className="h-4 w-4 mr-2" />
+                    )}
+                    Connect Gmail
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Button 
+                      variant="default"
+                      className="flex-1"
+                      onClick={() => testGmailMutation.mutate()}
+                      disabled={testGmailMutation.isPending}
+                      data-testid="button-test-gmail"
+                    >
+                      {testGmailMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4 mr-2" />
+                      )}
+                      Test Connection
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="flex-1"
+                      onClick={() => refetchGmail()}
+                      data-testid="button-refresh-gmail"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Refresh
+                    </Button>
+                  </div>
+                  <Button 
+                    variant="outline"
+                    className="w-full text-red-600 border-red-200 hover:bg-red-50"
+                    onClick={() => disconnectGmailMutation.mutate()}
+                    disabled={disconnectGmailMutation.isPending}
+                    data-testid="button-disconnect-gmail"
+                  >
+                    {disconnectGmailMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <XCircle className="h-4 w-4 mr-2" />
+                    )}
+                    Disconnect Gmail
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
