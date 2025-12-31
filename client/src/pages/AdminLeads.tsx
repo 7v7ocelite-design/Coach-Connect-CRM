@@ -1,11 +1,23 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Users, TrendingUp, Clock, CheckCircle, ExternalLink, Sparkles, Search, XCircle, UserPlus, Trash2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Users, TrendingUp, Clock, CheckCircle, ExternalLink, Sparkles, Search, XCircle, UserPlus, Trash2, Loader2, UserCheck } from "lucide-react";
 import { format, isAfter, subDays } from "date-fns";
 import PlayerCards from "@/components/admin/PlayerCards";
+import { useToast } from "@/hooks/use-toast";
 
 interface PlayerLead {
   id: string;
@@ -34,6 +46,9 @@ interface LeadStats {
 
 export default function AdminLeads() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [convertModal, setConvertModal] = useState<PlayerLead | null>(null);
+  const [assignModal, setAssignModal] = useState<PlayerLead | null>(null);
 
   const { data: statsData } = useQuery<LeadStats>({
     queryKey: ["/api/admin/leads/stats"],
