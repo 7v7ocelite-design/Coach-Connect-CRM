@@ -10555,6 +10555,37 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     },
   );
 
+  // POST /api/admin/depth-charts/scrape - admin endpoint to get depth chart stats
+  app.post("/api/admin/depth-charts/scrape", async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    try {
+      // Get current depth chart stats
+      const count = await storage.getDepthChartCount();
+      
+      // Get the most recent scrape time by checking players
+      const recentPlayers = await db
+        .select({ scrapedAt: depthChartPlayers.scrapedAt })
+        .from(depthChartPlayers)
+        .orderBy(desc(depthChartPlayers.scrapedAt))
+        .limit(1);
+
+      const lastScraped = recentPlayers[0]?.scrapedAt || null;
+
+      res.json({
+        success: true,
+        count,
+        lastScraped,
+        message: `Found ${count} schools with depth chart data. Data is updated via Apify webhook.`
+      });
+    } catch (error: any) {
+      console.error("[DepthChart] Scrape endpoint error:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // GET /api/depth-charts - returns distinct schools
   app.get("/api/depth-charts", async (req, res) => {
     try {
