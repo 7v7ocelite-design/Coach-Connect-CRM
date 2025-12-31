@@ -53,9 +53,10 @@ interface Stats {
 
 interface Coach {
   id: string;
-  name: string;
-  school: string | null;
-  position: string | null;
+  firstName: string;
+  lastName: string;
+  schoolName: string | null;
+  positionTitle: string | null;
 }
 
 const INTERACTION_TYPES = [
@@ -251,8 +252,8 @@ export default function AdminOutreach() {
                         className="w-full text-left px-3 py-2 hover:bg-gray-50 border-b last:border-0"
                         data-testid={`coach-option-${coach.id}`}
                       >
-                        <div className="font-medium">{coach.name}</div>
-                        <div className="text-sm text-gray-500">{coach.position} - {coach.school}</div>
+                        <div className="font-medium">{coach.firstName} {coach.lastName}</div>
+                        <div className="text-sm text-gray-500">{coach.positionTitle} - {coach.schoolName}</div>
                       </button>
                     ))}
                   </div>
@@ -260,8 +261,8 @@ export default function AdminOutreach() {
                 {selectedCoach && (
                   <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between">
                     <div>
-                      <div className="font-medium">{selectedCoach.name}</div>
-                      <div className="text-sm text-gray-600">{selectedCoach.position} - {selectedCoach.school}</div>
+                      <div className="font-medium">{selectedCoach.firstName} {selectedCoach.lastName}</div>
+                      <div className="text-sm text-gray-600">{selectedCoach.positionTitle} - {selectedCoach.schoolName}</div>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => setSelectedCoach(null)}>Change</Button>
                   </div>

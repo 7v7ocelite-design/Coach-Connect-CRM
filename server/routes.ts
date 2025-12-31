@@ -5484,16 +5484,25 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         duration: coachInteractions.duration,
         contactedAt: coachInteractions.contactedAt,
         createdAt: coachInteractions.createdAt,
-        coachName: coaches.name,
-        coachSchool: coaches.school,
-        coachPosition: coaches.position,
+        coachFirstName: coaches.firstName,
+        coachLastName: coaches.lastName,
+        coachSchool: coaches.schoolName,
+        coachPosition: coaches.positionTitle,
       })
       .from(coachInteractions)
       .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
       .orderBy(desc(coachInteractions.createdAt))
       .limit(200);
       
-      res.json({ interactions });
+      // Map to include coachName for frontend compatibility
+      const mappedInteractions = interactions.map(i => ({
+        ...i,
+        coachName: i.coachFirstName && i.coachLastName 
+          ? `${i.coachFirstName} ${i.coachLastName}` 
+          : i.coachFirstName || i.coachLastName || null,
+      }));
+      
+      res.json({ interactions: mappedInteractions });
     } catch (error) {
       console.error("Error fetching outreach:", error);
       res.status(500).json({ error: "Failed to fetch outreach" });
@@ -5546,9 +5555,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         notes: coachInteractions.notes,
         followUpDate: coachInteractions.followUpDate,
         coachReaction: coachInteractions.coachReaction,
-        coachName: coaches.name,
-        coachSchool: coaches.school,
-        coachPosition: coaches.position,
+        coachFirstName: coaches.firstName,
+        coachLastName: coaches.lastName,
+        coachSchool: coaches.schoolName,
+        coachPosition: coaches.positionTitle,
       })
       .from(coachInteractions)
       .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
@@ -5560,7 +5570,15 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       )
       .orderBy(coachInteractions.followUpDate);
       
-      res.json({ followUps });
+      // Map to include coachName for frontend compatibility
+      const mappedFollowUps = followUps.map(fu => ({
+        ...fu,
+        coachName: fu.coachFirstName && fu.coachLastName 
+          ? `${fu.coachFirstName} ${fu.coachLastName}` 
+          : fu.coachFirstName || fu.coachLastName || null,
+      }));
+      
+      res.json({ followUps: mappedFollowUps });
     } catch (error) {
       console.error("Error fetching follow-ups:", error);
       res.status(500).json({ error: "Failed to fetch follow-ups" });
@@ -5577,20 +5595,26 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         coachReaction: coachInteractions.coachReaction,
         notes: coachInteractions.notes,
         createdAt: coachInteractions.createdAt,
-        coachName: coaches.name,
-        coachSchool: coaches.school,
+        coachFirstName: coaches.firstName,
+        coachLastName: coaches.lastName,
+        coachSchool: coaches.schoolName,
       })
       .from(coachInteractions)
       .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
       .where(sql`${coachInteractions.coachReaction} IS NOT NULL`)
       .orderBy(desc(coachInteractions.createdAt));
       
-      // Group by reaction type
+      // Group by reaction type with mapped coachName
       const byReaction: Record<string, any[]> = {};
       allInteractions.forEach(i => {
         const reaction = i.coachReaction || 'unknown';
         if (!byReaction[reaction]) byReaction[reaction] = [];
-        byReaction[reaction].push(i);
+        byReaction[reaction].push({
+          ...i,
+          coachName: i.coachFirstName && i.coachLastName 
+            ? `${i.coachFirstName} ${i.coachLastName}` 
+            : i.coachFirstName || i.coachLastName || null,
+        });
       });
       
       res.json({ reactions: byReaction, total: allInteractions.length });
