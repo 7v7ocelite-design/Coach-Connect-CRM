@@ -19,6 +19,13 @@ import { format, isAfter, subDays } from "date-fns";
 import PlayerCards from "@/components/admin/PlayerCards";
 import { useToast } from "@/hooks/use-toast";
 
+// Sanitize n8n placeholder data like {{ $json.player_name }}
+const cleanLeadText = (text: string | null, fallback = "Unknown"): string => {
+  if (!text) return fallback;
+  if (text.includes("{{") || text.includes("$json")) return fallback;
+  return text.trim();
+};
+
 interface PlayerLead {
   id: string;
   playerName: string | null;
@@ -258,7 +265,7 @@ export default function AdminLeads() {
                         <div className="flex items-center gap-2">
                           <div>
                             <div className="font-medium flex items-center gap-2">
-                              {lead.playerName || "Unknown"}
+                              {cleanLeadText(lead.playerName)}
                               {isNewLead(lead) && (
                                 <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0">
                                   <Sparkles className="h-3 w-3 mr-0.5" />
@@ -267,9 +274,9 @@ export default function AdminLeads() {
                               )}
                             </div>
                             <div className="text-sm text-gray-500">
-                              {lead.twitterHandle && `@${lead.twitterHandle}`}
-                              {lead.position && ` · ${lead.position}`}
-                              {lead.currentSchool && ` · ${lead.currentSchool}`}
+                              {cleanLeadText(lead.twitterHandle, "") && `@${cleanLeadText(lead.twitterHandle, "")}`}
+                              {cleanLeadText(lead.position, "") && ` · ${cleanLeadText(lead.position, "")}`}
+                              {cleanLeadText(lead.currentSchool, "") && ` · ${cleanLeadText(lead.currentSchool, "")}`}
                             </div>
                           </div>
                         </div>
@@ -471,16 +478,16 @@ function ConvertLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onCl
         <DialogHeader>
           <DialogTitle>Convert Lead to User</DialogTitle>
           <DialogDescription>
-            Create a user account for {lead.playerName}
+            Create a user account for {cleanLeadText(lead.playerName)}
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4 py-4">
           <div className="p-3 bg-muted rounded-lg text-sm">
-            <p><strong>Player:</strong> {lead.playerName}</p>
-            <p><strong>Position:</strong> {lead.position || 'Unknown'}</p>
-            <p><strong>School:</strong> {lead.currentSchool || 'Unknown'}</p>
-            <p><strong>Twitter:</strong> @{lead.twitterHandle}</p>
+            <p><strong>Player:</strong> {cleanLeadText(lead.playerName)}</p>
+            <p><strong>Position:</strong> {cleanLeadText(lead.position)}</p>
+            <p><strong>School:</strong> {cleanLeadText(lead.currentSchool)}</p>
+            {cleanLeadText(lead.twitterHandle, "") && <p><strong>Twitter:</strong> @{cleanLeadText(lead.twitterHandle, "")}</p>}
           </div>
           
           <div>
@@ -573,15 +580,15 @@ function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClo
         <DialogHeader>
           <DialogTitle>Assign Lead to Existing User</DialogTitle>
           <DialogDescription>
-            Link {lead.playerName} to an existing user account
+            Link {cleanLeadText(lead.playerName)} to an existing user account
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4 py-4">
           <div className="p-3 bg-muted rounded-lg text-sm">
-            <p><strong>Player:</strong> {lead.playerName}</p>
-            <p><strong>Position:</strong> {lead.position || 'Unknown'}</p>
-            <p><strong>School:</strong> {lead.currentSchool || 'Unknown'}</p>
+            <p><strong>Player:</strong> {cleanLeadText(lead.playerName)}</p>
+            <p><strong>Position:</strong> {cleanLeadText(lead.position)}</p>
+            <p><strong>School:</strong> {cleanLeadText(lead.currentSchool)}</p>
           </div>
           
           <div>

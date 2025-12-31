@@ -1,0 +1,119 @@
+### Task A6: Add Assign Modal Component
+```typescript
+function AssignLeadModal({ lead, onClose, onSuccess }: {
+  lead: any;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  // Fetch existing users
+  const { data: users } = useQuery({
+    queryKey: ['admin-users-list'],
+    queryFn: () => fetch('/api/admin/users', { credentials: 'include' }).then(r => r.json())
+  });
+
+  const handleAssign = async () => {
+    if (!selectedUserId) {
+      toast({ title: "Error", description: "Select a user", variant: "destructive" });
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/admin/leads/${lead.id}/assign`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ existingUserId: selectedUserId })
+      });
+      
+      const data = await res.json();
+      
+      if (!res.ok) throw new Error(data.error || 'Failed to assign');
+      
+      toast({ title: "Success", description: "Lead assigned successfully" });
+      onSuccess();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Assign Lead to Existing User</DialogTitle>
+          <DialogDescription>
+            Link this lead to an existing user account
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 py-4">
+          <div className="p-3 bg-muted rounded-lg text-sm">
+            <p><strong>Lead:</strong> {cleanText(lead.player_name)}</p>
+            <p><strong>Position:</strong> {cleanText(lead.position)}</p>
+          </div>
+          
+          <div>
+            <Label>Select User</Label>
+            <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose a user..." />
+              </SelectTrigger>
+              <SelectContent>
+                {users?.map((user: any) => (
+                  <SelectItem key={user.id} value={user.id}>
+                    {user.name || user.email} {user.position ? `(${user.position})` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isLoading}>
+            Cancel
+          </Button>
+          <Button onClick={handleAssign} disabled={!selectedUserId || isLoading}>
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+            Assign Lead
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```
+
+### Task A7: Add Modal Renders at Bottom of Component
+```typescript
+// Before the closing tag of the main component, add:
+{convertModal && (
+  <ConvertLeadModal 
+    lead={convertModal} 
+    onClose={() => setConvertModal(null)}
+    onSuccess={() => {
+      queryClient.invalidateQueries({ queryKey: ['admin-leads'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-leads-stats'] });
+      setConvertModal(null);
+    }}
+  />
+)}
+
+{assignModal && (
+  <AssignLeadModal
+    lead={assignModal}
+    onClose={() => setAssignModal(null)}
+    onSuccess={() => {
+      queryClient.invalidateQueries({ queryKey: ['admin-leads'] });
+      setAssignModal(null);
+    }}
+  />
+)}
+```

@@ -1,0 +1,101 @@
+
+### Task A5: Add Convert Modal Component
+```typescript
+function ConvertLeadModal({ lead, onClose, onSuccess }: { 
+  lead: any; 
+  onClose: () => void; 
+  onSuccess: () => void; 
+}) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleConvert = async () => {
+    if (!email) {
+      toast({ title: "Error", description: "Email is required", variant: "destructive" });
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/admin/leads/${lead.id}/convert`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          email, 
+          temporaryPassword: password || 'Welcome123!' 
+        })
+      });
+      
+      const data = await res.json();
+      
+      if (!res.ok) throw new Error(data.error || 'Failed to convert');
+      
+      toast({ title: "Success", description: `Created account for ${cleanText(lead.player_name)}` });
+      onSuccess();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Convert Lead to User</DialogTitle>
+          <DialogDescription>
+            Create a user account for this player lead
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 py-4">
+          <div className="p-3 bg-muted rounded-lg text-sm space-y-1">
+            <p><strong>Player:</strong> {cleanText(lead.player_name)}</p>
+            <p><strong>Position:</strong> {cleanText(lead.position)}</p>
+            <p><strong>School:</strong> {cleanText(lead.current_school)}</p>
+            <p><strong>Twitter:</strong> @{lead.twitter_handle || 'Unknown'}</p>
+            <p><strong>Confidence:</strong> {Math.round((lead.confidence_score || 0) * 100)}%</p>
+          </div>
+          
+          <div>
+            <Label>Email Address *</Label>
+            <Input 
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="player@email.com"
+            />
+          </div>
+          
+          <div>
+            <Label>Temporary Password</Label>
+            <Input 
+              type="text"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Welcome123! (default)"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Leave blank for default password
+            </p>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isLoading}>
+            Cancel
+          </Button>
+          <Button onClick={handleConvert} disabled={!email || isLoading}>
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+            Create Account
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```

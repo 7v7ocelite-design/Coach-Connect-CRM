@@ -1,0 +1,31 @@
+# INTENT: UPDATE ADMIN LEADS UI (Add Convert/Assign Actions)
+# Context: Backend routes for `/convert` and `/assign` exist. The Frontend leads table is missing these buttons.
+# Target File: `client/src/pages/admin/Leads.tsx` (or the component rendering the leads table).
+
+# ACTION:
+# 1. ADD "CONVERT LEAD" ACTION
+#    - Add a "Convert to User" button (UserPlus icon) to the table row actions.
+#    - Behavior: Opens a Dialog/Modal.
+#    - Inputs: Email (default to lead data if available), Temporary Password.
+#    - Submit: POST to `/api/admin/leads/:id/convert`.
+#    - On Success: Show toast "User Created", remove lead from "New" view.
+
+# 2. ADD "ASSIGN LEAD" ACTION
+#    - Add an "Assign to Existing" button (Link icon).
+#    - Behavior: Opens a Dialog with a User Search/Select dropdown.
+#    - Submit: POST to `/api/admin/leads/:id/assign` with `{ existingUserId }`.
+
+# 3. FIX DATA RENDERING (Sanitization)
+#    - Problem: Some legacy data shows `{{ $json.player_name }}` from n8n errors.
+#    - Fix: Create a helper function `cleanText(text)` that renders "Unknown" if it detects `{{`.
+#    - Apply this to the Name, School, and Position columns so the table looks clean.
+
+# VIBE CHECK:
+# - Use Shadcn Dialog and Form components.
+# - Ensure icons match the "Clean Opulence" style (Lucide React).
+# - Handle loading states (disable button while converting).
+🧠 Why this fixes it:
+1. Bridges the Gap: It connects the API endpoints you just built to the actual screen you are looking at [Source 154].
+2. Solves the "Ugly Data": The cleanText helper is a quick UI patch to hide the n8n errors ({{ $json... }}) so your dashboard looks professional immediately, even before you fix the n8n workflow.
+3. Completes the Workflow: This enables the "Lead Pipeline" workflow defined in your architecture [Source 139], allowing you to finally turn a Twitter lead into a paying user.
+Next Step: Once the buttons appear, try clicking "Convert" on a valid lead (not one of the broken placeholder ones) to generate a user account.
