@@ -534,8 +534,8 @@ function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClo
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
-  const { data: usersData } = useQuery<{ id: string; firstName: string; lastName: string; email: string }[]>({
-    queryKey: ["/api/admin/users-list"],
+  const { data: usersData } = useQuery<{ id: string; firstName: string; lastName: string; email: string; position: string | null }[]>({
+    queryKey: ["admin-users-list"],
     queryFn: async () => {
       const res = await fetch("/api/admin/users", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch users");
@@ -545,7 +545,7 @@ function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClo
 
   const handleAssign = async () => {
     if (!selectedUserId) {
-      toast({ title: "Error", description: "Please select a user", variant: "destructive" });
+      toast({ title: "Error", description: "Select a user", variant: "destructive" });
       return;
     }
     
@@ -560,11 +560,9 @@ function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClo
       
       const data = await res.json();
       
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to assign');
-      }
+      if (!res.ok) throw new Error(data.error || 'Failed to assign');
       
-      toast({ title: "Success", description: `Assigned ${lead.playerName} to existing user` });
+      toast({ title: "Success", description: "Lead assigned successfully" });
       onSuccess();
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -581,15 +579,14 @@ function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClo
         <DialogHeader>
           <DialogTitle>Assign Lead to Existing User</DialogTitle>
           <DialogDescription>
-            Link {cleanLeadText(lead.playerName)} to an existing user account
+            Link this lead to an existing user account
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4 py-4">
           <div className="p-3 bg-muted rounded-lg text-sm">
-            <p><strong>Player:</strong> {cleanLeadText(lead.playerName)}</p>
+            <p><strong>Lead:</strong> {cleanLeadText(lead.playerName)}</p>
             <p><strong>Position:</strong> {cleanLeadText(lead.position)}</p>
-            <p><strong>School:</strong> {cleanLeadText(lead.currentSchool)}</p>
           </div>
           
           <div>
@@ -601,22 +598,19 @@ function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClo
               <SelectContent>
                 {users.map((user) => (
                   <SelectItem key={user.id} value={user.id}>
-                    {user.firstName} {user.lastName} ({user.email})
+                    {user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.email} {user.position ? `(${user.position})` : ''}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground mt-1">
-              The lead's profile data will fill in any empty fields on the user's profile.
-            </p>
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={isLoading}>Cancel</Button>
           <Button onClick={handleAssign} disabled={!selectedUserId || isLoading} data-testid="assign-submit">
             {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            Assign to User
+            Assign Lead
           </Button>
         </DialogFooter>
       </DialogContent>
