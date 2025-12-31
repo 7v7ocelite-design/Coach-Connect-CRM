@@ -33,6 +33,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ChatWidget from "@/components/ChatWidget";
 import FeaturedGMs from "@/components/FeaturedGMs";
 import ResearchInsightsPanel from "@/components/ResearchInsightsPanel";
+import ConciergeFeed from "@/components/ConciergeFeed";
 import ProfileBanner from "@/components/ProfileBanner";
 import {
   Dialog,
@@ -574,9 +575,10 @@ export default function Dashboard() {
           </Button>
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid lg:grid-cols-3 gap-6">
           <FeaturedGMs />
           <ResearchInsightsPanel />
+          <ConciergeFeed />
         </div>
 
         <div className="grid lg:grid-cols-2 gap-6">

@@ -1,0 +1,117 @@
+@workspace
+## MASTER ARCHITECTURAL MANIFEST & CONTEXT
+# We are entering the "Concierge Value" phase. You must adhere to these STRICT constraints regarding Auth, Schema, and Workflows.
+
+# 1. AUTHENTICATION PATTERN (⛔ HARD CONSTRAINT)
+# We use Custom Express Sessions, NOT Supabase Auth.
+# Do NOT use `supabase.auth.getUser()` or RLS policies dependent on `auth.uid()`.
+
+# Backend Logic (server/routes.ts):
+# - Pattern: `const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);`
+# - Admin Check: `const isAdmin = (req.session as any)?.isAdmin;`
+# - ID Validation: You MUST continue to use `parseInt(req.params.id)` for all ID parameters to prevent Postgres type errors.
+
+# Frontend Logic (client/src/api/*):
+# - All fetch calls MUST include: `{ credentials: 'include' }` to pass the session cookie.
+
+# 2. DATABASE SCHEMA "SOURCE OF TRUTH"
+# Tables are in Supabase (PostgreSQL). Use these exact field names:
+# A. Coaches Table (`coaches`):
+#    - Use: `firstName`, `lastName` (NOT 'name')
+#    - Use: `schoolName` (NOT 'school')
+#    - Use: `positionTitle` (NOT 'position')
+#    - GM Fields: `previous_schools` (JSONB), `move_history` (JSONB)
+
+# B. Workflow Tables:
+#    - `users`: Player accounts.
+#    - `saved_coaches`: User's recruiting board.
+#    - `player_leads`: Raw Twitter leads from n8n [Source: Automation Guide].
+#    - `coach_interactions`: CRM action log (The "Concierge" history).
+#    - `intel_extractions`: Parsed transfer intel awaiting approval.
+
+# 3. CORE WORKFLOWS
+# A. Lead Pipeline (The Input):
+#    n8n Automation -> `player_leads` table -> Admin Triage Dashboard -> Verify/Convert -> User Created.
+# B. Concierge Loop (The Output):
+#    Admin logs action in `coach_interactions` -> User sees "Recruiting Team Update" on Dashboard.
+
+# 4. IMMEDIATE GOAL: SEGMENT 5 & 6
+# We are building the bridge between the "Lead Pipeline" and the "User Dashboard."
+# - Step 1: Build Admin Leads Dashboard (to triage `player_leads`).
+# - Step 2: Build User-Facing Notes (to display `coach_interactions`).
+
+# ACTION:
+# Acknowledge this architecture. Confirm you will use `req.session` for auth and `firstName/lastName` for coaches.
+🔍 Why This Prompt is Critical
+1. Prevents Auth Hallucination: Source and standard Replit templates often default to Supabase Auth. Your prompt explicitly forces the Agent to use the req.session pattern you defined, preventing it from writing code that checks for non-existent Supabase tokens.
+2. Schema Protection: By specifying firstName vs name, you prevent SQL errors where the Agent guesses column names. This aligns with the "Clean Opulence" design system where data precision is key [Source 373].
+3. Workflow Awareness: It connects the n8n automation (Source 347) to the Admin Triage (Source 143), ensuring the Agent understands that data is pushed into the DB externally, not just created within the app.
+Next Step: Once you paste this, we will immediately generate the code for Segment 5: Admin Leads Dashboard.
+Describe the three stages of the CFB profile wizard.
+Explain the primary function of Supabase Row Level Security.
+List the four ways Apify calculates user billing charges.
+DATABASE_URL - PostgreSQL connection
+STRIPE_SECRET_KEY - Payments
+SPORTSDATA_API_KEY - News feed
+TWITTER_BEARER_TOKEN - Twitter API
+Auto-configured:
+
+
+Session secrets managed by Express
+Project Structure
+├── client/src/
+│   ├── pages/           # Route components
+│   ├── components/
+│   │   ├── ui/          # Shadcn components
+│   │   └── admin/       # Admin-specific components
+│   ├── context/         # AuthContext
+│   └── lib/             # queryClient, utilities
+├── server/
+│   ├── routes.ts        # API endpoints
+│   ├── storage.ts       # Database operations
+│   └── services/        # Background services
+├── shared/
+│   └── schema.ts        # Drizzle tables + Zod schemas
+This documentation should give your team complete context for continuing development. The platform is production-ready for the December 30th launch target.
+
+This documentation confirms that your project structure is perfectly aligned with the Hybrid Vibe Stack (React + Express + Drizzle) [Source 350]. It also verifies that the critical files we’ve been modifying—server/routes.ts (API logic) and shared/schema.ts (Database definitions)—are in their correct locations.
+With the Admin Leads Dashboard (Segment 5) complete and the project structure verified, we must now execute Segment 6.
+Current Problem: You (Admin) can see the leads and work the pipeline, but the User (Player) sees a static, empty dashboard. The Fix: Build the Concierge UI to project your admin activity onto the user's screen.
+Here is the Vibe Coded Prompt to build Segment 6, tailored specifically to the file structure you just provided.
+🚀 Segment 6: User-Facing Concierge UI
+Copy and paste this into Replit Agent:
+## INTENT: BUILD USER-FACING CONCIERGE WIDGET (Segment 6)
+# Context: We have the project structure: `client/src/components`, `server/routes.ts`, `shared/schema.ts`.
+# Goal: Surface Admin "Concierge" notes to the Player Dashboard so they see the value of their subscription.
+# Design Theme: "Clean Opulence" (White backgrounds, Live Green #2D6A4F accents).
+
+# 1. NEW COMPONENT: `ConciergeFeed.tsx`
+# Create: `client/src/components/dashboard/ConciergeFeed.tsx`
+# Logic:
+#   - Fetch `GET /api/user/notes` (Endpoint exists in Segment 3).
+#   - Filter client-side: Only render notes where `isVisibleToUser: true`.
+#   - Empty State: "Your recruiting team is analyzing your profile. Updates will appear here."
+#   - UI:
+#     - Use a "Timeline" or "Activity Feed" layout.
+#     - Icons: Phone (Call), Mail (Email), Clipboard (Note).
+#     - Color: Use Live Green (#2D6A4F) for the icons to signify verified team activity.
+
+# 2. INTEGRATION: PLAYER DASHBOARD (`Dashboard.tsx`)
+# Action: Import `ConciergeFeed` and place it in `client/src/pages/Dashboard.tsx`.
+# Layout: Place it in the right-hand column (Sidebar area) or as a prominent row below the stats.
+# Constraint: Do not break the existing "My Board" or "Stats" layout.
+
+# 3. INTEGRATION: COACH CARD (`CoachCard.tsx`)
+# Action: Update `client/src/components/CoachCard.tsx`.
+# Logic:
+#   - If a note exists for this specific `coachId`, display a small "Team Note" badge (Gold/Green).
+#   - Interaction: Hovering the badge shows the note content (e.g., "Admin: Verified email 12/30").
+
+# 4. VIBE CHECK (Safety & Style)
+# - Security: Ensure `server/routes.ts` continues to use `parseInt()` for ID validation (Protects our Error 42883 fix).
+# - Privacy: Ensure private admin notes (`isVisibleToUser: false`) are NEVER rendered in the DOM.
+🧠 Strategic Why:
+• Project Structure Alignment: The prompt targets client/src/components/dashboard/, keeping your component library organized as per your provided tree.
+• Value Signaling: By creating ConciergeFeed.tsx, you provide a visual receipt for the $199/mo subscription. The user logs in and sees "Recruiting Team contacted Coach Smith on your behalf" [Source 218].
+• Safety First: It explicitly reinforces the parseInt() fix we deployed earlier [Source 204], ensuring this new feature doesn't regress the database stability.
+Action: Paste this prompt into Replit. Once built, log in as a User to verify you can see the test notes you created as an Admin.

@@ -30,6 +30,7 @@ import {
   Gamepad2,
   List,
   Map,
+  MessageSquare,
 } from "lucide-react";
 import { HeaderStatPill } from "@/components/ncaa";
 import CoachContactButtons from "@/components/CoachContactButtons";
@@ -47,6 +48,12 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -1124,6 +1131,7 @@ function CoachCard({
   onSelectSchool,
   onTrackView,
   onTrackContact,
+  teamNote,
 }: any) {
   const [expanded, setExpanded] = useState(false);
   const [hasTrackedView, setHasTrackedView] = useState(false);

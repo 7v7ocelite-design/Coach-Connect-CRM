@@ -1,9 +1,14 @@
 import { cn } from "@/lib/utils";
-import { Mail, Phone, ExternalLink, Heart, Eye } from "lucide-react";
+import { Mail, Phone, ExternalLink, Heart, Eye, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatPills } from "./StatPills";
 import { PositionBadge } from "./PositionBadge";
 import { DivisionBadge } from "./DivisionBadge";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface CoachCardProps {
   id: string;
@@ -17,6 +22,7 @@ interface CoachCardProps {
   twitter?: string;
   stats?: { label: string; value: string | number }[];
   isSaved?: boolean;
+  teamNote?: string;
   onSave?: () => void;
   onViewProfile?: () => void;
   onRecruit?: () => void;
@@ -36,6 +42,7 @@ export function CoachCard({
   twitter,
   stats,
   isSaved = false,
+  teamNote,
   onSave,
   onViewProfile,
   onRecruit,
@@ -74,6 +81,22 @@ export function CoachCard({
           <div className="flex items-center gap-2 mt-2">
             {division && <DivisionBadge division={division} />}
             {position && <PositionBadge position={position} />}
+            {teamNote && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div 
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] text-xs font-medium cursor-help"
+                    data-testid={`team-note-badge-${id}`}
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                    Team Note
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs">
+                  <p className="text-sm">{teamNote}</p>
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
         </div>
       </div>
