@@ -696,6 +696,28 @@ export const insertCoachingNewsSchema = createInsertSchema(coachingNews).omit({
 export type InsertCoachingNews = z.infer<typeof insertCoachingNewsSchema>;
 export type CoachingNews = typeof coachingNews.$inferSelect;
 
+// Coach Twitter Activity (for recruiting signal detection)
+export const coachTwitterActivity = pgTable("coach_twitter_activity", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  coachId: integer("coach_id"),
+  coachName: text("coach_name"),
+  coachTwitter: text("coach_twitter"),
+  school: text("school"),
+  activityType: text("activity_type"),
+  targetHandle: text("target_handle"),
+  targetName: text("target_name"),
+  tweetId: text("tweet_id"),
+  tweetText: text("tweet_text"),
+  activityDate: timestamp("activity_date"),
+  isRecruitingSignal: boolean("is_recruiting_signal").default(false),
+  signalStrength: integer("signal_strength").default(0),
+  metadata: jsonb("metadata"),
+  scrapedAt: timestamp("scraped_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type CoachTwitterActivity = typeof coachTwitterActivity.$inferSelect;
+
 // AI Agent action logs
 export const aiAgentLogs = pgTable("ai_agent_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()::text`),

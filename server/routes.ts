@@ -9041,6 +9041,61 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
     }
   });
 
+  // ============================================
+  // TWITTER SIGNALS API
+  // ============================================
+
+  app.get('/api/twitter-signals', async (req, res) => {
+    const { school, days = 7 } = req.query;
+    
+    try {
+      const { twitterSignalService } = await import('./services/twitter-signals');
+      let data;
+      
+      if (school) {
+        data = await twitterSignalService.getSchoolSignals(String(school), Number(days));
+      } else {
+        data = await twitterSignalService.getHighValueSignals(7, Number(days));
+      }
+      
+      res.json(data || []);
+    } catch (error) {
+      console.error('Error fetching Twitter signals:', error);
+      res.status(500).json({ error: 'Failed to fetch signals' });
+    }
+  });
+
+  app.get('/api/twitter-signals/player/:handle', async (req, res) => {
+    try {
+      const { twitterSignalService } = await import('./services/twitter-signals');
+      const data = await twitterSignalService.getPlayerSignals(req.params.handle);
+      res.json(data || []);
+    } catch (error) {
+      console.error('Error fetching player signals:', error);
+      res.status(500).json({ error: 'Failed to fetch signals' });
+    }
+  });
+
+  app.get('/api/twitter-signals/boost', async (req, res) => {
+    const { school, position } = req.query;
+    
+    if (!school || !position) {
+      return res.status(400).json({ error: 'school and position required' });
+    }
+    
+    try {
+      const { twitterSignalService } = await import('./services/twitter-signals');
+      const boost = await twitterSignalService.calculateSignalBoost(
+        String(school), 
+        String(position)
+      );
+      res.json({ school, position, boost });
+    } catch (error) {
+      console.error('Error calculating boost:', error);
+      res.status(500).json({ error: 'Failed to calculate boost' });
+    }
+  });
+
   // ============= TWITTER FEED ROUTES =============
 
   // Get tweets for public feed (filtered by accounts or division)
