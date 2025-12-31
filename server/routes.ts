@@ -3883,7 +3883,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Get single coach
   app.get("/api/coaches/:id", coachesLimiter, async (req, res) => {
     try {
-      const coach = await storage.getCoach(req.params.id);
+      const idInt = parseInt(req.params.id, 10);
+      if (isNaN(idInt)) {
+        return res.status(400).json({ error: "Invalid coach ID format" });
+      }
+      const coach = await storage.getCoach(idInt);
       if (!coach) {
         return res.status(404).json({ error: "Coach not found" });
       }
@@ -3915,7 +3919,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Update coach (admin only)
   app.patch("/api/coaches/:id", requireAdmin, async (req, res) => {
     try {
-      const coach = await storage.updateCoach(req.params.id, req.body);
+      const idInt = parseInt(req.params.id, 10);
+      if (isNaN(idInt)) {
+        return res.status(400).json({ error: "Invalid coach ID format" });
+      }
+      const coach = await storage.updateCoach(idInt, req.body);
       if (!coach) {
         return res.status(404).json({ error: "Coach not found" });
       }
@@ -3929,7 +3937,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Delete coach (admin only)
   app.delete("/api/coaches/:id", requireAdmin, async (req, res) => {
     try {
-      const deleted = await storage.deleteCoach(req.params.id);
+      const idInt = parseInt(req.params.id, 10);
+      if (isNaN(idInt)) {
+        return res.status(400).json({ error: "Invalid coach ID format" });
+      }
+      const deleted = await storage.deleteCoach(idInt);
       if (!deleted) {
         return res.status(404).json({ error: "Coach not found" });
       }
@@ -3955,7 +3967,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.get("/api/coaches/:id/movements", async (req, res) => {
     try {
-      const movements = await storage.getMovementsByCoach(req.params.id);
+      const idInt = parseInt(req.params.id, 10);
+      if (isNaN(idInt)) {
+        return res.status(400).json({ error: "Invalid coach ID format" });
+      }
+      const movements = await storage.getMovementsByCoach(idInt);
       res.json({ success: true, movements });
     } catch (error: any) {
       console.error("Error fetching coach movements:", error);
@@ -4149,7 +4165,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      await storage.markNotificationRead(req.params.id);
+      const idInt = parseInt(req.params.id, 10);
+      if (isNaN(idInt)) {
+        return res.status(400).json({ error: "Invalid notification ID format" });
+      }
+      await storage.markNotificationRead(idInt);
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4235,6 +4255,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(400).json({ error: 'Coach ID required' });
       }
       
+      // Parse coachId as integer to avoid Postgres type mismatch
+      const coachIdInt = parseInt(String(coachId), 10);
+      if (isNaN(coachIdInt)) {
+        return res.status(400).json({ error: 'Invalid coach ID format' });
+      }
+      
       // Verify user exists in users table (foreign key constraint)
       const userExists = await storage.getUser(sessionUserId);
       console.log('[SaveCoach] User exists check:', userExists ? 'found' : 'not found');
@@ -4245,7 +4271,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       }
       
       // Verify coach exists
-      const coachExists = await storage.getCoach(coachId);
+      const coachExists = await storage.getCoach(coachIdInt);
       console.log('[SaveCoach] Coach exists check:', coachExists ? 'found' : 'not found');
       
       if (!coachExists) {
@@ -4253,7 +4279,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(400).json({ error: 'Coach not found' });
       }
       
-      const saved = await storage.saveCoach(sessionUserId, coachId, priority, status);
+      const saved = await storage.saveCoach(sessionUserId, coachIdInt, priority, status);
       console.log('[SaveCoach] Insert successful:', saved);
       res.status(201).json({ success: true, savedCoach: saved });
     } catch (error: any) {
@@ -4283,9 +4309,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const { coachId } = req.params;
+      const coachIdInt = parseInt(req.params.coachId, 10);
+      if (isNaN(coachIdInt)) {
+        return res.status(400).json({ error: "Invalid coach ID format" });
+      }
 
-      const removed = await storage.unsaveCoach(userId, coachId);
+      const removed = await storage.unsaveCoach(userId, coachIdInt);
       if (!removed) {
         return res.status(404).json({ error: "Saved coach not found" });
       }
@@ -4305,7 +4334,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const { id } = req.params;
+      const idInt = parseInt(req.params.id, 10);
+      if (isNaN(idInt)) {
+        return res.status(400).json({ error: "Invalid ID format" });
+      }
       const { priority, status, notes } = req.body;
 
       const validPriorities = ["dream", "target", "backup", "safety"];
@@ -4329,7 +4361,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (status) updates.status = status;
       if (notes !== undefined) updates.notes = notes;
 
-      const updated = await storage.updateSavedCoach(userId, id, updates);
+      const updated = await storage.updateSavedCoach(userId, idInt, updates);
       if (!updated) {
         return res.status(404).json({ error: "Saved coach not found" });
       }
@@ -4749,7 +4781,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const { schoolId } = req.params;
+      const schoolIdInt = parseInt(req.params.schoolId, 10);
+      if (isNaN(schoolIdInt)) {
+        return res.status(400).json({ error: "Invalid school ID format" });
+      }
       const { notes } = req.body;
 
       // Check if already in watchlist
@@ -4759,7 +4794,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         .where(
           and(
             eq(userWatchlist.userId, userId),
-            eq(userWatchlist.schoolId, schoolId),
+            eq(userWatchlist.schoolId, schoolIdInt),
           ),
         )
         .limit(1);
@@ -4767,7 +4802,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (!existing) {
         await db.insert(userWatchlist).values({
           userId,
-          schoolId,
+          schoolId: schoolIdInt,
           notes,
         });
       }
@@ -4786,14 +4821,17 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const { schoolId } = req.params;
+      const schoolIdInt = parseInt(req.params.schoolId, 10);
+      if (isNaN(schoolIdInt)) {
+        return res.status(400).json({ error: "Invalid school ID format" });
+      }
 
       await db
         .delete(userWatchlist)
         .where(
           and(
             eq(userWatchlist.userId, userId),
-            eq(userWatchlist.schoolId, schoolId),
+            eq(userWatchlist.schoolId, schoolIdInt),
           ),
         );
 
@@ -4814,11 +4852,14 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const { coachId } = req.params;
-      const interactions = await storage.getCoachInteractions(coachId, userId);
-      const lastContact = await storage.getLastContactForCoach(coachId, userId);
+      const coachIdInt = parseInt(req.params.coachId, 10);
+      if (isNaN(coachIdInt)) {
+        return res.status(400).json({ error: "Invalid coach ID format" });
+      }
+      const interactions = await storage.getCoachInteractions(coachIdInt, userId);
+      const lastContact = await storage.getLastContactForCoach(coachIdInt, userId);
       const interactionCount = await storage.getInteractionCountForCoach(
-        coachId,
+        coachIdInt,
         userId,
       );
 
