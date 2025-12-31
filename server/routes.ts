@@ -41,7 +41,12 @@ import * as cheerio from "cheerio";
 import crypto from "crypto";
 import { promisify } from "util";
 import Parser from "rss-parser";
-import { findPotentialDuplicates, mergeCoachRecords, detectCoachingMove, handleCoachingMove } from "./services/coach-dedup";
+import {
+  findPotentialDuplicates,
+  mergeCoachRecords,
+  detectCoachingMove,
+  handleCoachingMove,
+} from "./services/coach-dedup";
 // Extend Express Request type for passport
 declare global {
   namespace Express {
@@ -426,6 +431,106 @@ export async function registerRoutes(
     }
   });
 
+  // TEST: Google Search API
+  app.get("/api/test/google-search", async (req, res) => {
+    const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
+    const GOOGLE_CX = process.env.GOOGLE_SEARCH_ENGINE_ID;
+
+    console.log("API Key exists:", !!GOOGLE_API_KEY);
+    console.log("API Key preview:", GOOGLE_API_KEY?.substring(0, 10) + "...");
+    console.log("CX exists:", !!GOOGLE_CX);
+    console.log("CX value:", GOOGLE_CX);
+
+    if (!GOOGLE_API_KEY || !GOOGLE_CX) {
+      return res.status(500).json({
+        error: "Missing credentials",
+        hasApiKey: !!GOOGLE_API_KEY,
+        hasCX: !!GOOGLE_CX,
+      });
+    }
+
+    try {
+      const url = new URL("https://www.googleapis.com/customsearch/v1");
+      url.searchParams.set("key", GOOGLE_API_KEY);
+      url.searchParams.set("cx", GOOGLE_CX);
+      url.searchParams.set("q", "Alabama football coach");
+      url.searchParams.set("num", "3");
+
+      const response = await fetch(url.toString());
+      const data = await response.json();
+
+      if (!response.ok) {
+        return res.status(response.status).json({
+          error: "Google API Error",
+          details: data,
+        });
+      }
+
+      res.json({
+        success: true,
+        resultCount: data.items?.length || 0,
+        results: data.items?.slice(0, 3).map((item: any) => ({
+          title: item.title,
+          link: item.link,
+        })),
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // TEST: Twitter API
+  app.get("/api/test/twitter", async (req, res) => {
+    const BEARER_TOKEN = process.env.TWITTER_BEARER_TOKEN;
+
+    console.log("Bearer Token exists:", !!BEARER_TOKEN);
+    console.log(
+      "Bearer Token preview:",
+      BEARER_TOKEN?.substring(0, 20) + "...",
+    );
+
+    if (!BEARER_TOKEN) {
+      return res.status(500).json({
+        error: "Missing TWITTER_BEARER_TOKEN in secrets",
+      });
+    }
+
+    try {
+      // Test: Get user by username
+      const testHandle = "CoachPrime"; // Deion Sanders
+
+      const response = await fetch(
+        `https://api.twitter.com/2/users/by/username/${testHandle}?user.fields=description,public_metrics`,
+        {
+          headers: {
+            Authorization: `Bearer ${BEARER_TOKEN}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      console.log("Twitter API Status:", response.status);
+      console.log("Twitter API Response:", JSON.stringify(data, null, 2));
+
+      if (!response.ok) {
+        return res.status(response.status).json({
+          error: "Twitter API Error",
+          status: response.status,
+          details: data,
+        });
+      }
+
+      res.json({
+        success: true,
+        user: data.data,
+      });
+    } catch (error: any) {
+      console.error("Twitter test error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ===== TWITTER INTEL ROUTES =====
 
   // Check Twitter configuration status
@@ -530,12 +635,9 @@ export async function registerRoutes(
       );
 
       if (!isTwitterConfigured()) {
-        return res
-          .status(400)
-          .json({
-            error:
-              "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
-          });
+        return res.status(400).json({
+          error: "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
+        });
       }
 
       const results = await fetchAllMonitoredAccounts();
@@ -591,8 +693,10 @@ export async function registerRoutes(
 
   // Get user activity stats
   app.get("/api/user/activity-stats", async (req, res) => {
-    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
-    
+    const userId =
+      req.session?.userId ||
+      (req.session?.isAdmin ? req.session?.adminId : null);
+
     if (!userId) {
       return res.json({ viewedCount: 0, savedCount: 0, contactedCount: 0 });
     }
@@ -623,8 +727,10 @@ export async function registerRoutes(
 
   // Track coach view
   app.post("/api/user/track-view/:coachId", async (req, res) => {
-    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
-    
+    const userId =
+      req.session?.userId ||
+      (req.session?.isAdmin ? req.session?.adminId : null);
+
     if (!userId) {
       return res.json({ success: false });
     }
@@ -671,8 +777,10 @@ export async function registerRoutes(
 
   // Track coach contact
   app.post("/api/user/track-contact/:coachId", async (req, res) => {
-    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
-    
+    const userId =
+      req.session?.userId ||
+      (req.session?.isAdmin ? req.session?.adminId : null);
+
     if (!userId) {
       return res.json({ success: false });
     }
@@ -719,8 +827,10 @@ export async function registerRoutes(
 
   // Update saved count (called when saving/unsaving)
   app.post("/api/user/update-saved-count", async (req, res) => {
-    const userId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
-    
+    const userId =
+      req.session?.userId ||
+      (req.session?.isAdmin ? req.session?.adminId : null);
+
     if (!userId) {
       return res.json({ success: false });
     }
@@ -986,12 +1096,9 @@ export async function registerRoutes(
       );
 
       if (!isTwitterConfigured()) {
-        return res
-          .status(400)
-          .json({
-            error:
-              "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
-          });
+        return res.status(400).json({
+          error: "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
+        });
       }
 
       const count = await fetchPortalKeywordTweets();
@@ -1013,12 +1120,9 @@ export async function registerRoutes(
       );
 
       if (!isTwitterConfigured()) {
-        return res
-          .status(400)
-          .json({
-            error:
-              "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
-          });
+        return res.status(400).json({
+          error: "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
+        });
       }
 
       const count = await fetchCoachingKeywordTweets();
@@ -1042,12 +1146,9 @@ export async function registerRoutes(
       } = await import("./services/twitter-service");
 
       if (!isTwitterConfigured()) {
-        return res
-          .status(400)
-          .json({
-            error:
-              "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
-          });
+        return res.status(400).json({
+          error: "Twitter API not configured. Please set TWITTER_BEARER_TOKEN.",
+        });
       }
 
       const portalCount = await fetchPortalKeywordTweets();
@@ -1600,54 +1701,60 @@ export async function registerRoutes(
   });
 
   // GET /api/admin/duplicates - List potential duplicates
-  app.get('/api/admin/duplicates', async (req, res) => {
+  app.get("/api/admin/duplicates", async (req, res) => {
     if (!req.session?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
-    
+
     try {
       const duplicates = await findPotentialDuplicates();
       return res.json({ duplicates });
     } catch (error) {
-      console.error('[Admin] Error finding duplicates:', error);
-      return res.status(500).json({ error: 'Failed to find duplicates' });
+      console.error("[Admin] Error finding duplicates:", error);
+      return res.status(500).json({ error: "Failed to find duplicates" });
     }
   });
 
   // POST /api/admin/merge-coaches - Merge duplicate coaches
-  app.post('/api/admin/merge-coaches', async (req, res) => {
+  app.post("/api/admin/merge-coaches", async (req, res) => {
     if (!req.session?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
-    
+
     try {
       const { keepId, archiveIds } = req.body;
-      
+
       if (!keepId || !archiveIds || !Array.isArray(archiveIds)) {
-        return res.status(400).json({ error: 'keepId and archiveIds[] required' });
+        return res
+          .status(400)
+          .json({ error: "keepId and archiveIds[] required" });
       }
-      
+
       const result = await mergeCoachRecords(keepId, archiveIds);
       return res.json(result);
     } catch (error) {
-      console.error('[Admin] Error merging coaches:', error);
-      return res.status(500).json({ error: 'Failed to merge coaches' });
+      console.error("[Admin] Error merging coaches:", error);
+      return res.status(500).json({ error: "Failed to merge coaches" });
     }
   });
 
   // POST /api/admin/batch-merge-duplicates - Merge ALL duplicate coaches at once
-  app.post('/api/admin/batch-merge-duplicates', async (req, res) => {
+  app.post("/api/admin/batch-merge-duplicates", async (req, res) => {
     if (!req.session?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
-    
+
     try {
-      const { batchMergeAllDuplicates } = await import('./services/coach-dedup');
+      const { batchMergeAllDuplicates } = await import(
+        "./services/coach-dedup"
+      );
       const result = await batchMergeAllDuplicates();
       return res.json(result);
     } catch (error) {
-      console.error('[Admin] Error batch merging duplicates:', error);
-      return res.status(500).json({ error: 'Failed to batch merge duplicates' });
+      console.error("[Admin] Error batch merging duplicates:", error);
+      return res
+        .status(500)
+        .json({ error: "Failed to batch merge duplicates" });
     }
   });
 
@@ -1728,7 +1835,8 @@ export async function registerRoutes(
 
       const { sql } = await import("drizzle-orm");
       const { db } = await import("./db");
-      const { users, playerLeads, coachInteractions, savedCoaches } = await import("@shared/schema");
+      const { users, playerLeads, coachInteractions, savedCoaches } =
+        await import("@shared/schema");
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -1738,29 +1846,47 @@ export async function registerRoutes(
       let newUsersToday = 0;
       let activeSubscriptions = 0;
       try {
-        const totalResult = await db.execute(sql`SELECT COUNT(*) as count FROM users`);
+        const totalResult = await db.execute(
+          sql`SELECT COUNT(*) as count FROM users`,
+        );
         totalUsers = Number((totalResult as any).rows?.[0]?.count || 0);
-        
-        const todayResult = await db.execute(sql`SELECT COUNT(*) as count FROM users WHERE created_at >= ${today.toISOString()}`);
+
+        const todayResult = await db.execute(
+          sql`SELECT COUNT(*) as count FROM users WHERE created_at >= ${today.toISOString()}`,
+        );
         newUsersToday = Number((todayResult as any).rows?.[0]?.count || 0);
-        
-        const subsResult = await db.execute(sql`SELECT COUNT(*) as count FROM users WHERE subscription_status = 'active'`);
+
+        const subsResult = await db.execute(
+          sql`SELECT COUNT(*) as count FROM users WHERE subscription_status = 'active'`,
+        );
         activeSubscriptions = Number((subsResult as any).rows?.[0]?.count || 0);
-      } catch (e) { console.error('[Dashboard] Users query error:', e); }
+      } catch (e) {
+        console.error("[Dashboard] Users query error:", e);
+      }
 
       // New leads today
       let newLeadsToday = 0;
       try {
-        const leadsResult = await db.execute(sql`SELECT COUNT(*) as count FROM player_leads WHERE created_at >= ${today.toISOString()}`);
+        const leadsResult = await db.execute(
+          sql`SELECT COUNT(*) as count FROM player_leads WHERE created_at >= ${today.toISOString()}`,
+        );
         newLeadsToday = Number((leadsResult as any).rows?.[0]?.count || 0);
-      } catch (e) { console.error('[Dashboard] Leads query error:', e); }
+      } catch (e) {
+        console.error("[Dashboard] Leads query error:", e);
+      }
 
       // Admin actions today (coach interactions)
       let adminActionsToday = 0;
       try {
-        const actionsResult = await db.execute(sql`SELECT COUNT(*) as count FROM coach_interactions WHERE created_at >= ${today.toISOString()}`);
-        adminActionsToday = Number((actionsResult as any).rows?.[0]?.count || 0);
-      } catch (e) { console.error('[Dashboard] Actions query error:', e); }
+        const actionsResult = await db.execute(
+          sql`SELECT COUNT(*) as count FROM coach_interactions WHERE created_at >= ${today.toISOString()}`,
+        );
+        adminActionsToday = Number(
+          (actionsResult as any).rows?.[0]?.count || 0,
+        );
+      } catch (e) {
+        console.error("[Dashboard] Actions query error:", e);
+      }
 
       // MRR estimate ($19.99 per active subscriber)
       const mrrEstimate = activeSubscriptions * 19.99;
@@ -1776,11 +1902,13 @@ export async function registerRoutes(
         `);
         recentActivity = ((activityResult as any).rows || []).map((r: any) => ({
           id: r.id,
-          type: 'signup',
-          name: r.name || r.email?.split('@')[0] || 'User',
-          timestamp: r.created_at
+          type: "signup",
+          name: r.name || r.email?.split("@")[0] || "User",
+          timestamp: r.created_at,
         }));
-      } catch (e) { console.error('[Dashboard] Activity query error:', e); }
+      } catch (e) {
+        console.error("[Dashboard] Activity query error:", e);
+      }
 
       // Concierge queue (users with active subscriptions but no board items)
       let conciergeQueue: any[] = [];
@@ -1795,18 +1923,20 @@ export async function registerRoutes(
         `);
         conciergeQueue = ((queueResult as any).rows || []).map((r: any) => ({
           userId: r.user_id,
-          userName: r.user_name || r.email?.split('@')[0] || 'User',
+          userName: r.user_name || r.email?.split("@")[0] || "User",
           email: r.email,
           createdAt: r.created_at,
-          hasBoard: Number(r.board_count || 0) > 0
+          hasBoard: Number(r.board_count || 0) > 0,
         }));
-      } catch (e) { console.error('[Dashboard] Concierge query error:', e); }
+      } catch (e) {
+        console.error("[Dashboard] Concierge query error:", e);
+      }
 
       // System health check
       const systemHealth = {
         database: true, // We're here so DB is working
         twitter: false, // Will be checked via Twitter service
-        stripe: false   // Will be checked via Stripe service
+        stripe: false, // Will be checked via Stripe service
       };
 
       try {
@@ -1818,7 +1948,9 @@ export async function registerRoutes(
         if (process.env.TWITTER_BEARER_TOKEN) {
           systemHealth.twitter = true;
         }
-      } catch (e) { console.error('[Dashboard] Health check error:', e); }
+      } catch (e) {
+        console.error("[Dashboard] Health check error:", e);
+      }
 
       res.json({
         totalUsers,
@@ -1829,7 +1961,7 @@ export async function registerRoutes(
         mrrEstimate,
         recentActivity,
         conciergeQueue,
-        systemHealth
+        systemHealth,
       });
     } catch (error) {
       console.error("Error fetching dashboard overview:", error);
@@ -1920,13 +2052,11 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Error fetching portal stats:", error);
-      res
-        .status(500)
-        .json({
-          error: "Failed to fetch portal stats",
-          schoolsLosing: [],
-          recentEntries: [],
-        });
+      res.status(500).json({
+        error: "Failed to fetch portal stats",
+        schoolsLosing: [],
+        recentEntries: [],
+      });
     }
   });
 
@@ -2286,12 +2416,10 @@ export async function registerRoutes(
           .trim();
         parsed = JSON.parse(jsonStr);
       } catch (e) {
-        return res
-          .status(400)
-          .json({
-            error: "Failed to parse AI response as JSON",
-            raw: content.text,
-          });
+        return res.status(400).json({
+          error: "Failed to parse AI response as JSON",
+          raw: content.text,
+        });
       }
 
       if (!Array.isArray(parsed)) {
@@ -2726,11 +2854,9 @@ export async function registerRoutes(
         const { coachName, fromSchool, toSchool, position, movementType } =
           req.body;
         if (!coachName || !position || !movementType) {
-          return res
-            .status(400)
-            .json({
-              error: "coachName, position, and movementType are required",
-            });
+          return res.status(400).json({
+            error: "coachName, position, and movementType are required",
+          });
         }
 
         const { handleCoachDeparture, handleNewCoachHire } = await import(
@@ -2769,11 +2895,9 @@ export async function registerRoutes(
         });
       } catch (error: any) {
         console.error("Error processing coaching change:", error);
-        res
-          .status(500)
-          .json({
-            error: error.message || "Failed to process coaching change",
-          });
+        res.status(500).json({
+          error: error.message || "Failed to process coaching change",
+        });
       }
     },
   );
@@ -2857,11 +2981,9 @@ export async function registerRoutes(
         });
       } catch (error: any) {
         console.error("Error detecting injury opportunities:", error);
-        res
-          .status(500)
-          .json({
-            error: error.message || "Failed to detect injury opportunities",
-          });
+        res.status(500).json({
+          error: error.message || "Failed to detect injury opportunities",
+        });
       }
     },
   );
@@ -3428,12 +3550,10 @@ export async function registerRoutes(
       const { playerPosition, playerDivision, targetSchool, targetDivision } =
         req.body;
       if (!playerPosition || !playerDivision || !targetSchool) {
-        return res
-          .status(400)
-          .json({
-            error:
-              "playerPosition, playerDivision, and targetSchool are required",
-          });
+        return res.status(400).json({
+          error:
+            "playerPosition, playerDivision, and targetSchool are required",
+        });
       }
       const result = await aiAssistant.analyzeSchoolFit({
         playerPosition,
@@ -3598,16 +3718,21 @@ export async function registerRoutes(
       }
 
       req.session.userId = user.id;
-      console.log('[Login] Session created for user:', user.email, 'Session ID:', req.sessionID);
+      console.log(
+        "[Login] Session created for user:",
+        user.email,
+        "Session ID:",
+        req.sessionID,
+      );
 
       const hasActiveSubscription = user.subscriptionStatus === "active";
 
       // Save session explicitly before responding
       req.session.save((err) => {
         if (err) {
-          console.error('[Login] Session save error:', err);
+          console.error("[Login] Session save error:", err);
         }
-        console.log('[Login] Session saved successfully for:', user.email);
+        console.log("[Login] Session saved successfully for:", user.email);
         res.json({
           user: { id: user.id, email: user.email, name: user.name },
           hasActiveSubscription,
@@ -3633,17 +3758,17 @@ export async function registerRoutes(
   // Get current user info
   app.get("/api/me", async (req, res) => {
     try {
-      console.log('[/api/me] Session ID:', req.sessionID);
-      console.log('[/api/me] Session data:', { 
-        userId: req.session?.userId, 
-        isAdmin: req.session?.isAdmin, 
-        adminId: req.session?.adminId 
+      console.log("[/api/me] Session ID:", req.sessionID);
+      console.log("[/api/me] Session data:", {
+        userId: req.session?.userId,
+        isAdmin: req.session?.isAdmin,
+        adminId: req.session?.adminId,
       });
-      
+
       // Check for admin session first
       if (req.session?.isAdmin && req.session?.adminId) {
         const admin = await storage.getUser(req.session.adminId);
-        console.log('[/api/me] Admin session found:', admin?.email);
+        console.log("[/api/me] Admin session found:", admin?.email);
         return res.json({
           user: {
             id: admin?.id || req.session.adminId,
@@ -3656,7 +3781,7 @@ export async function registerRoutes(
       }
 
       if (!req.session?.userId) {
-        console.log('[/api/me] No userId in session');
+        console.log("[/api/me] No userId in session");
         return res.json({ user: null, hasActiveSubscription: false });
       }
 
@@ -3666,13 +3791,17 @@ export async function registerRoutes(
       }
 
       // Get additional profile data
-      const [profileData] = await db.select().from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
+      const [profileData] = await db
+        .select()
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, user.id))
+        .limit(1);
 
       const hasActiveSubscription = user.subscriptionStatus === "active";
 
       res.json({
-        user: { 
-          id: user.id, 
+        user: {
+          id: user.id,
           email: profileData?.email || user.email,
           loginEmail: user.email,
           isAdmin: user.isAdmin,
@@ -3705,9 +3834,22 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const { position, gpa, eligibilityYears, levelOfPlay, stats, email, twitterHandle, phone, highlightsUrl, offersReceived, profileCompleted } = req.body;
+      const {
+        position,
+        gpa,
+        eligibilityYears,
+        levelOfPlay,
+        stats,
+        email,
+        twitterHandle,
+        phone,
+        highlightsUrl,
+        offersReceived,
+        profileCompleted,
+      } = req.body;
 
-      await db.update(users)
+      await db
+        .update(users)
         .set({
           position: position || null,
           gpa: gpa ? gpa.toString() : null,
@@ -3722,9 +3864,14 @@ export async function registerRoutes(
         .where(eq(users.id, userId));
 
       // Also update user_profiles if exists
-      const existingProfile = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1);
+      const existingProfile = await db
+        .select()
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, userId))
+        .limit(1);
       if (existingProfile.length > 0) {
-        await db.update(userProfiles)
+        await db
+          .update(userProfiles)
           .set({
             position: position || null,
             email: email || null,
@@ -3801,22 +3948,25 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // COACH TWITTER HANDLES API (for Apify/n8n)
   // ============================================
 
-  app.get('/api/coaches/twitter-handles', async (req, res) => {
-    const { limit = 100, prioritize = 'gm' } = req.query;
-    
+  app.get("/api/coaches/twitter-handles", async (req, res) => {
+    const { limit = 100, prioritize = "gm" } = req.query;
+
     try {
-      let query = db.select({
-        id: coaches.id,
-        firstName: coaches.firstName,
-        lastName: coaches.lastName,
-        school: coaches.schoolName,
-        position: coaches.positionTitle,
-        twitter: coaches.socialMedia
-      })
-      .from(coaches)
-      .where(sql`${coaches.socialMedia} IS NOT NULL AND ${coaches.socialMedia} != ''`);
-      
-      if (prioritize === 'gm') {
+      let query = db
+        .select({
+          id: coaches.id,
+          firstName: coaches.firstName,
+          lastName: coaches.lastName,
+          school: coaches.schoolName,
+          position: coaches.positionTitle,
+          twitter: coaches.socialMedia,
+        })
+        .from(coaches)
+        .where(
+          sql`${coaches.socialMedia} IS NOT NULL AND ${coaches.socialMedia} != ''`,
+        );
+
+      if (prioritize === "gm") {
         query = query.orderBy(
           sql`CASE 
             WHEN LOWER(${coaches.positionTitle}) LIKE '%director%' THEN 1
@@ -3825,27 +3975,29 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
             WHEN LOWER(${coaches.positionTitle}) LIKE '%coordinator%' THEN 2
             WHEN LOWER(${coaches.positionTitle}) LIKE '%head coach%' THEN 3
             ELSE 4
-          END`
+          END`,
         );
       }
-      
+
       const results = await query.limit(Number(limit));
-      
-      const handles = results.map(c => ({
-        id: c.id,
-        handle: c.twitter?.replace('@', ''),
-        name: `${c.firstName} ${c.lastName}`,
-        school: c.school,
-        position: c.position
-      })).filter(c => c.handle);
-      
+
+      const handles = results
+        .map((c) => ({
+          id: c.id,
+          handle: c.twitter?.replace("@", ""),
+          name: `${c.firstName} ${c.lastName}`,
+          school: c.school,
+          position: c.position,
+        }))
+        .filter((c) => c.handle);
+
       res.json({
         count: handles.length,
-        handles
+        handles,
       });
     } catch (error) {
-      console.error('Error fetching Twitter handles:', error);
-      res.status(500).json({ error: 'Failed to fetch handles' });
+      console.error("Error fetching Twitter handles:", error);
+      res.status(500).json({ error: "Failed to fetch handles" });
     }
   });
 
@@ -4076,11 +4228,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   app.post("/api/coaches", requireAdmin, async (req, res) => {
     try {
       const validatedData = insertCoachSchema.parse(req.body);
-      const result = await storage.upsertCoach(validatedData, 'admin_create');
-      res.status(result.status === 'added' ? 201 : 200).json({
+      const result = await storage.upsertCoach(validatedData, "admin_create");
+      res.status(result.status === "added" ? 201 : 200).json({
         ...result.coach,
         _status: result.status,
-        _movementAlertId: result.movementAlertId
+        _movementAlertId: result.movementAlertId,
       });
     } catch (error) {
       console.error("Error creating coach:", error);
@@ -4339,7 +4491,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
       const idInt = parseInt(req.params.id, 10);
       if (isNaN(idInt)) {
-        return res.status(400).json({ error: "Invalid notification ID format" });
+        return res
+          .status(400)
+          .json({ error: "Invalid notification ID format" });
       }
       await storage.markNotificationRead(idInt);
       res.json({ success: true });
@@ -4402,73 +4556,90 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   // Save a coach
   app.post("/api/saved-coaches", async (req, res) => {
-    console.log('=== [POST /api/saved-coaches] START ===');
-    
+    console.log("=== [POST /api/saved-coaches] START ===");
+
     try {
       // Get user ID from session
-      const sessionUserId = req.session?.userId || (req.session?.isAdmin ? req.session?.adminId : null);
-      console.log('[SaveCoach] Session user ID:', sessionUserId);
-      console.log('[SaveCoach] Session:', { 
-        userId: req.session?.userId, 
-        isAdmin: req.session?.isAdmin, 
+      const sessionUserId =
+        req.session?.userId ||
+        (req.session?.isAdmin ? req.session?.adminId : null);
+      console.log("[SaveCoach] Session user ID:", sessionUserId);
+      console.log("[SaveCoach] Session:", {
+        userId: req.session?.userId,
+        isAdmin: req.session?.isAdmin,
         adminId: req.session?.adminId,
-        sessionId: req.sessionID 
+        sessionId: req.sessionID,
       });
-      
+
       if (!sessionUserId) {
-        console.log('[SaveCoach] No userId found, returning 401');
-        return res.status(401).json({ error: 'Not authenticated', requiresLogin: true });
+        console.log("[SaveCoach] No userId found, returning 401");
+        return res
+          .status(401)
+          .json({ error: "Not authenticated", requiresLogin: true });
       }
-      
+
       const { coachId, priority, status } = req.body;
-      console.log('[SaveCoach] Coach ID from body:', coachId);
-      
+      console.log("[SaveCoach] Coach ID from body:", coachId);
+
       if (!coachId) {
-        return res.status(400).json({ error: 'Coach ID required' });
+        return res.status(400).json({ error: "Coach ID required" });
       }
-      
+
       // Parse coachId as integer to avoid Postgres type mismatch
       const coachIdInt = parseInt(String(coachId), 10);
       if (isNaN(coachIdInt)) {
-        return res.status(400).json({ error: 'Invalid coach ID format' });
+        return res.status(400).json({ error: "Invalid coach ID format" });
       }
-      
+
       // Verify user exists in users table (foreign key constraint)
       const userExists = await storage.getUser(sessionUserId);
-      console.log('[SaveCoach] User exists check:', userExists ? 'found' : 'not found');
-      
+      console.log(
+        "[SaveCoach] User exists check:",
+        userExists ? "found" : "not found",
+      );
+
       if (!userExists) {
-        console.log('[SaveCoach] ERROR: User not found in users table');
-        return res.status(400).json({ error: 'User not found' });
+        console.log("[SaveCoach] ERROR: User not found in users table");
+        return res.status(400).json({ error: "User not found" });
       }
-      
+
       // Verify coach exists
       const coachExists = await storage.getCoach(coachIdInt);
-      console.log('[SaveCoach] Coach exists check:', coachExists ? 'found' : 'not found');
-      
+      console.log(
+        "[SaveCoach] Coach exists check:",
+        coachExists ? "found" : "not found",
+      );
+
       if (!coachExists) {
-        console.log('[SaveCoach] ERROR: Coach not found in coaches table');
-        return res.status(400).json({ error: 'Coach not found' });
+        console.log("[SaveCoach] ERROR: Coach not found in coaches table");
+        return res.status(400).json({ error: "Coach not found" });
       }
-      
-      const saved = await storage.saveCoach(sessionUserId, coachIdInt, priority, status);
-      console.log('[SaveCoach] Insert successful:', saved);
+
+      const saved = await storage.saveCoach(
+        sessionUserId,
+        coachIdInt,
+        priority,
+        status,
+      );
+      console.log("[SaveCoach] Insert successful:", saved);
       res.status(201).json({ success: true, savedCoach: saved });
     } catch (error: any) {
-      console.error('=== [SaveCoach] ERROR ===');
-      console.error('Name:', error.name);
-      console.error('Message:', error.message);
-      console.error('Stack:', error.stack);
-      
+      console.error("=== [SaveCoach] ERROR ===");
+      console.error("Name:", error.name);
+      console.error("Message:", error.message);
+      console.error("Stack:", error.stack);
+
       // Check for specific constraint errors
-      if (error.message?.includes('foreign key constraint')) {
-        return res.status(400).json({ 
-          error: 'Invalid user or coach ID',
-          details: 'The user or coach does not exist in the database'
+      if (error.message?.includes("foreign key constraint")) {
+        return res.status(400).json({
+          error: "Invalid user or coach ID",
+          details: "The user or coach does not exist in the database",
         });
       }
-      
-      res.status(500).json({ error: 'Failed to save coach', details: error.message });
+
+      res
+        .status(500)
+        .json({ error: "Failed to save coach", details: error.message });
     }
   });
 
@@ -4956,7 +5127,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const userId = String(rawUserId);
 
       const schoolId = req.params.schoolId;
-      if (!schoolId || typeof schoolId !== 'string') {
+      if (!schoolId || typeof schoolId !== "string") {
         return res.status(400).json({ error: "Invalid school ID format" });
       }
       const { notes } = req.body;
@@ -4997,7 +5168,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const userId = String(rawUserId);
 
       const schoolId = req.params.schoolId;
-      if (!schoolId || typeof schoolId !== 'string') {
+      if (!schoolId || typeof schoolId !== "string") {
         return res.status(400).json({ error: "Invalid school ID format" });
       }
 
@@ -5031,8 +5202,14 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (isNaN(coachIdInt)) {
         return res.status(400).json({ error: "Invalid coach ID format" });
       }
-      const interactions = await storage.getCoachInteractions(coachIdInt, userId);
-      const lastContact = await storage.getLastContactForCoach(coachIdInt, userId);
+      const interactions = await storage.getCoachInteractions(
+        coachIdInt,
+        userId,
+      );
+      const lastContact = await storage.getLastContactForCoach(
+        coachIdInt,
+        userId,
+      );
       const interactionCount = await storage.getInteractionCountForCoach(
         coachIdInt,
         userId,
@@ -5091,11 +5268,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         "star",
       ];
       if (!validActions.includes(actionType)) {
-        return res
-          .status(400)
-          .json({
-            error: `Invalid actionType. Valid: ${validActions.join(", ")}`,
-          });
+        return res.status(400).json({
+          error: `Invalid actionType. Valid: ${validActions.join(", ")}`,
+        });
       }
 
       const interaction = await storage.createCoachInteraction({
@@ -5223,11 +5398,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const { coachId, taskText, reminderDate } = req.body;
 
       if (!coachId || !taskText || !reminderDate) {
-        return res
-          .status(400)
-          .json({
-            error: "Missing required fields: coachId, taskText, reminderDate",
-          });
+        return res.status(400).json({
+          error: "Missing required fields: coachId, taskText, reminderDate",
+        });
       }
 
       const task = await storage.createCoachTask({
@@ -5667,7 +5840,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   app.get("/api/admin/leads", requireAdmin, async (req, res) => {
     try {
-      const leads = await db.select()
+      const leads = await db
+        .select()
         .from(playerLeads)
         .orderBy(desc(playerLeads.createdAt));
       res.json({ leads });
@@ -5681,9 +5855,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     try {
       const allLeads = await db.select().from(playerLeads);
       const total = allLeads.length;
-      const highConfidence = allLeads.filter(l => (l.confidenceScore || 0) >= 80).length;
-      const newLeads = allLeads.filter(l => l.leadStatus === 'new').length;
-      const contacted = allLeads.filter(l => l.leadStatus === 'contacted').length;
+      const highConfidence = allLeads.filter(
+        (l) => (l.confidenceScore || 0) >= 80,
+      ).length;
+      const newLeads = allLeads.filter((l) => l.leadStatus === "new").length;
+      const contacted = allLeads.filter(
+        (l) => l.leadStatus === "contacted",
+      ).length;
       res.json({ total, highConfidence, newLeads, contacted });
     } catch (error) {
       console.error("Error fetching lead stats:", error);
@@ -5695,22 +5873,23 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     try {
       const { id } = req.params;
       const { leadStatus, priority, notes } = req.body;
-      
+
       const updateData: any = { updatedAt: new Date() };
       if (leadStatus !== undefined) updateData.leadStatus = leadStatus;
       if (priority !== undefined) updateData.priority = priority;
       if (notes !== undefined) updateData.notes = notes;
-      if (leadStatus === 'contacted') updateData.contactedAt = new Date();
-      
-      const [updated] = await db.update(playerLeads)
+      if (leadStatus === "contacted") updateData.contactedAt = new Date();
+
+      const [updated] = await db
+        .update(playerLeads)
         .set(updateData)
         .where(eq(playerLeads.id, id))
         .returning();
-      
+
       if (!updated) {
         return res.status(404).json({ error: "Lead not found" });
       }
-      
+
       res.json({ success: true, lead: updated });
     } catch (error) {
       console.error("Error updating lead:", error);
@@ -5721,15 +5900,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   app.delete("/api/admin/leads/:id", requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
-      
-      const [deleted] = await db.delete(playerLeads)
+
+      const [deleted] = await db
+        .delete(playerLeads)
         .where(eq(playerLeads.id, id))
         .returning();
-      
+
       if (!deleted) {
         return res.status(404).json({ error: "Lead not found" });
       }
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting lead:", error);
@@ -5745,11 +5925,14 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const { email, temporaryPassword } = req.body;
 
       if (!email || !temporaryPassword) {
-        return res.status(400).json({ error: "Email and temporary password are required" });
+        return res
+          .status(400)
+          .json({ error: "Email and temporary password are required" });
       }
 
       // Fetch the lead
-      const [lead] = await db.select()
+      const [lead] = await db
+        .select()
         .from(playerLeads)
         .where(eq(playerLeads.id, leadId))
         .limit(1);
@@ -5758,53 +5941,64 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(404).json({ error: "Lead not found" });
       }
 
-      if (lead.leadStatus === 'converted') {
-        return res.status(400).json({ error: "Lead has already been converted" });
+      if (lead.leadStatus === "converted") {
+        return res
+          .status(400)
+          .json({ error: "Lead has already been converted" });
       }
 
       // Check if email already exists
-      const [existingUser] = await db.select()
+      const [existingUser] = await db
+        .select()
         .from(users)
         .where(eq(users.email, email))
         .limit(1);
 
       if (existingUser) {
-        return res.status(400).json({ error: "Email already registered. Use assign instead." });
+        return res
+          .status(400)
+          .json({ error: "Email already registered. Use assign instead." });
       }
 
       // Hash the password
       const hashedPassword = await hashPassword(temporaryPassword);
 
       // Create new user with lead data
-      const [newUser] = await db.insert(users).values({
-        email,
-        password: hashedPassword,
-        name: lead.playerName || null,
-        position: lead.position || null,
-        twitterHandle: lead.twitterHandle || null,
-        subscriptionStatus: 'inactive',
-        profileCompleted: false,
-      }).returning();
+      const [newUser] = await db
+        .insert(users)
+        .values({
+          email,
+          password: hashedPassword,
+          name: lead.playerName || null,
+          position: lead.position || null,
+          twitterHandle: lead.twitterHandle || null,
+          subscriptionStatus: "inactive",
+          profileCompleted: false,
+        })
+        .returning();
 
       // Update the lead to mark as converted
-      await db.update(playerLeads)
+      await db
+        .update(playerLeads)
         .set({
-          leadStatus: 'converted',
+          leadStatus: "converted",
           userId: newUser.id,
           convertedAt: new Date(),
           updatedAt: new Date(),
         })
         .where(eq(playerLeads.id, leadId));
 
-      console.log(`[LEAD CONVERT] Lead ${leadId} converted to user ${newUser.id} (${email})`);
+      console.log(
+        `[LEAD CONVERT] Lead ${leadId} converted to user ${newUser.id} (${email})`,
+      );
 
       // Create admin notification for lead conversion
       await db.insert(userNotifications).values({
         userId: null,
-        type: 'lead_converted',
-        title: 'Lead Converted',
+        type: "lead_converted",
+        title: "Lead Converted",
         message: `${lead.playerName || email} has been converted to a user account.`,
-        link: '/admin?tab=leads',
+        link: "/admin?tab=leads",
       });
 
       res.json({ success: true, userId: newUser.id, email: newUser.email });
@@ -5828,7 +6022,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const userId = String(existingUserId);
 
       // Fetch the lead
-      const [lead] = await db.select()
+      const [lead] = await db
+        .select()
         .from(playerLeads)
         .where(eq(playerLeads.id, leadId))
         .limit(1);
@@ -5838,7 +6033,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       }
 
       // Validate the existing user
-      const [existingUser] = await db.select()
+      const [existingUser] = await db
+        .select()
         .from(users)
         .where(eq(users.id, userId))
         .limit(1);
@@ -5848,9 +6044,10 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       }
 
       // Update the lead
-      await db.update(playerLeads)
+      await db
+        .update(playerLeads)
         .set({
-          leadStatus: 'converted',
+          leadStatus: "converted",
           userId: userId,
           convertedAt: new Date(),
           updatedAt: new Date(),
@@ -5870,13 +6067,17 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       }
 
       if (Object.keys(updateData).length > 0) {
-        await db.update(users)
-          .set(updateData)
-          .where(eq(users.id, userId));
+        await db.update(users).set(updateData).where(eq(users.id, userId));
       }
 
-      console.log(`[LEAD ASSIGN] Lead ${leadId} assigned to existing user ${userId}`);
-      res.json({ success: true, userId, fieldsUpdated: Object.keys(updateData) });
+      console.log(
+        `[LEAD ASSIGN] Lead ${leadId} assigned to existing user ${userId}`,
+      );
+      res.json({
+        success: true,
+        userId,
+        fieldsUpdated: Object.keys(updateData),
+      });
     } catch (error) {
       console.error("Error assigning lead:", error);
       res.status(500).json({ error: "Failed to assign lead" });
@@ -5885,120 +6086,138 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   // BULK ADD COACHES TO USER BOARD
   // Admin sets up a user's board with matching coaches instantly
-  app.post("/api/admin/users/:userId/bulk-add-coaches", requireAdmin, async (req, res) => {
-    try {
-      const userId = String(req.params.userId);
-      const { filters } = req.body;
+  app.post(
+    "/api/admin/users/:userId/bulk-add-coaches",
+    requireAdmin,
+    async (req, res) => {
+      try {
+        const userId = String(req.params.userId);
+        const { filters } = req.body;
 
-      // Validate user exists
-      const [targetUser] = await db.select()
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
+        // Validate user exists
+        const [targetUser] = await db
+          .select()
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
 
-      if (!targetUser) {
-        return res.status(404).json({ error: "User not found" });
-      }
+        if (!targetUser) {
+          return res.status(404).json({ error: "User not found" });
+        }
 
-      // Build query conditions
-      const conditions: any[] = [];
-      
-      if (filters?.state) {
-        conditions.push(eq(coaches.state, filters.state));
-      }
-      if (filters?.division) {
-        conditions.push(eq(coaches.divisionLevel, filters.division));
-      }
-      if (filters?.position) {
-        conditions.push(ilike(coaches.positionTitle, `%${filters.position}%`));
-      }
+        // Build query conditions
+        const conditions: any[] = [];
 
-      // Query matching coaches
-      let matchingCoaches;
-      if (conditions.length > 0) {
-        matchingCoaches = await db.select({ id: coaches.id })
-          .from(coaches)
-          .where(and(...conditions))
-          .limit(50); // Cap at 50 coaches per bulk add
-      } else {
-        matchingCoaches = await db.select({ id: coaches.id })
-          .from(coaches)
-          .limit(50);
-      }
+        if (filters?.state) {
+          conditions.push(eq(coaches.state, filters.state));
+        }
+        if (filters?.division) {
+          conditions.push(eq(coaches.divisionLevel, filters.division));
+        }
+        if (filters?.position) {
+          conditions.push(
+            ilike(coaches.positionTitle, `%${filters.position}%`),
+          );
+        }
 
-      // Get existing saved coaches for this user
-      const existingSaved = await db.select({ coachId: savedCoaches.coachId })
-        .from(savedCoaches)
-        .where(eq(savedCoaches.userId, userId));
+        // Query matching coaches
+        let matchingCoaches;
+        if (conditions.length > 0) {
+          matchingCoaches = await db
+            .select({ id: coaches.id })
+            .from(coaches)
+            .where(and(...conditions))
+            .limit(50); // Cap at 50 coaches per bulk add
+        } else {
+          matchingCoaches = await db
+            .select({ id: coaches.id })
+            .from(coaches)
+            .limit(50);
+        }
 
-      const existingCoachIds = new Set(existingSaved.map(s => s.coachId));
+        // Get existing saved coaches for this user
+        const existingSaved = await db
+          .select({ coachId: savedCoaches.coachId })
+          .from(savedCoaches)
+          .where(eq(savedCoaches.userId, userId));
 
-      // Insert new coaches (skip duplicates)
-      let addedCount = 0;
-      for (const coach of matchingCoaches) {
-        if (!existingCoachIds.has(coach.id)) {
-          try {
-            await db.insert(savedCoaches).values({
-              userId,
-              coachId: coach.id,
-              status: 'researching',
-              priority: 'target',
-            });
-            addedCount++;
-          } catch (err: any) {
-            // Skip duplicate constraint errors silently
-            if (err.code !== '23505') {
-              console.error(`Error adding coach ${coach.id}:`, err.message);
+        const existingCoachIds = new Set(existingSaved.map((s) => s.coachId));
+
+        // Insert new coaches (skip duplicates)
+        let addedCount = 0;
+        for (const coach of matchingCoaches) {
+          if (!existingCoachIds.has(coach.id)) {
+            try {
+              await db.insert(savedCoaches).values({
+                userId,
+                coachId: coach.id,
+                status: "researching",
+                priority: "target",
+              });
+              addedCount++;
+            } catch (err: any) {
+              // Skip duplicate constraint errors silently
+              if (err.code !== "23505") {
+                console.error(`Error adding coach ${coach.id}:`, err.message);
+              }
             }
           }
         }
-      }
 
-      console.log(`[BULK ADD] Added ${addedCount} coaches to user ${userId}'s board`);
-      res.json({ success: true, count: addedCount, totalMatched: matchingCoaches.length });
-    } catch (error) {
-      console.error("Error bulk adding coaches:", error);
-      res.status(500).json({ error: "Failed to bulk add coaches" });
-    }
-  });
+        console.log(
+          `[BULK ADD] Added ${addedCount} coaches to user ${userId}'s board`,
+        );
+        res.json({
+          success: true,
+          count: addedCount,
+          totalMatched: matchingCoaches.length,
+        });
+      } catch (error) {
+        console.error("Error bulk adding coaches:", error);
+        res.status(500).json({ error: "Failed to bulk add coaches" });
+      }
+    },
+  );
 
   // ===== ADMIN OUTREACH (Coach Business Development) =====
 
   // Get all outreach interactions with coach info
   app.get("/api/admin/outreach", requireAdmin, async (req, res) => {
     try {
-      const interactions = await db.select({
-        id: coachInteractions.id,
-        coachId: coachInteractions.coachId,
-        userId: coachInteractions.userId,
-        actionType: coachInteractions.actionType,
-        interactionType: coachInteractions.interactionType,
-        direction: coachInteractions.direction,
-        status: coachInteractions.status,
-        coachReaction: coachInteractions.coachReaction,
-        notes: coachInteractions.notes,
-        followUpDate: coachInteractions.followUpDate,
-        duration: coachInteractions.duration,
-        contactedAt: coachInteractions.contactedAt,
-        createdAt: coachInteractions.createdAt,
-        coachFirstName: coaches.firstName,
-        coachLastName: coaches.lastName,
-        coachSchool: coaches.schoolName,
-        coachPosition: coaches.positionTitle,
-      })
-      .from(coachInteractions)
-      .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
-      .orderBy(desc(coachInteractions.createdAt))
-      .limit(200);
-      
+      const interactions = await db
+        .select({
+          id: coachInteractions.id,
+          coachId: coachInteractions.coachId,
+          userId: coachInteractions.userId,
+          actionType: coachInteractions.actionType,
+          interactionType: coachInteractions.interactionType,
+          direction: coachInteractions.direction,
+          status: coachInteractions.status,
+          coachReaction: coachInteractions.coachReaction,
+          notes: coachInteractions.notes,
+          followUpDate: coachInteractions.followUpDate,
+          duration: coachInteractions.duration,
+          contactedAt: coachInteractions.contactedAt,
+          createdAt: coachInteractions.createdAt,
+          coachFirstName: coaches.firstName,
+          coachLastName: coaches.lastName,
+          coachSchool: coaches.schoolName,
+          coachPosition: coaches.positionTitle,
+        })
+        .from(coachInteractions)
+        .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
+        .orderBy(desc(coachInteractions.createdAt))
+        .limit(200);
+
       // Map to include coachName for frontend compatibility
-      const mappedInteractions = interactions.map(i => ({
+      const mappedInteractions = interactions.map((i) => ({
         ...i,
-        coachName: i.coachFirstName && i.coachLastName 
-          ? `${i.coachFirstName} ${i.coachLastName}` 
-          : i.coachFirstName || i.coachLastName || null,
+        coachName:
+          i.coachFirstName && i.coachLastName
+            ? `${i.coachFirstName} ${i.coachLastName}`
+            : i.coachFirstName || i.coachLastName || null,
       }));
-      
+
       res.json({ interactions: mappedInteractions });
     } catch (error) {
       console.error("Error fetching outreach:", error);
@@ -6010,31 +6229,40 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   app.get("/api/admin/outreach/stats", requireAdmin, async (req, res) => {
     try {
       const allInteractions = await db.select().from(coachInteractions);
-      
+
       const now = new Date();
       const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
       const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      
-      const thisWeek = allInteractions.filter(i => 
-        i.createdAt && new Date(i.createdAt) >= weekAgo
+
+      const thisWeek = allInteractions.filter(
+        (i) => i.createdAt && new Date(i.createdAt) >= weekAgo,
       ).length;
-      
-      const pendingFollowups = allInteractions.filter(i => 
-        i.followUpDate && new Date(i.followUpDate) <= now && i.status !== 'completed'
+
+      const pendingFollowups = allInteractions.filter(
+        (i) =>
+          i.followUpDate &&
+          new Date(i.followUpDate) <= now &&
+          i.status !== "completed",
       ).length;
-      
-      const positiveReactions = allInteractions.filter(i => 
-        i.coachReaction === 'positive' || i.coachReaction === 'interested'
+
+      const positiveReactions = allInteractions.filter(
+        (i) =>
+          i.coachReaction === "positive" || i.coachReaction === "interested",
       ).length;
-      
+
       // Count unique coaches contacted this month
       const coachesThisMonth = new Set(
         allInteractions
-          .filter(i => i.createdAt && new Date(i.createdAt) >= monthAgo)
-          .map(i => i.coachId)
+          .filter((i) => i.createdAt && new Date(i.createdAt) >= monthAgo)
+          .map((i) => i.coachId),
       ).size;
-      
-      res.json({ thisWeek, pendingFollowups, positiveReactions, coachesThisMonth });
+
+      res.json({
+        thisWeek,
+        pendingFollowups,
+        positiveReactions,
+        coachesThisMonth,
+      });
     } catch (error) {
       console.error("Error fetching outreach stats:", error);
       res.status(500).json({ error: "Failed to fetch stats" });
@@ -6045,36 +6273,38 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   app.get("/api/admin/outreach/follow-ups", requireAdmin, async (req, res) => {
     try {
       const now = new Date();
-      const followUps = await db.select({
-        id: coachInteractions.id,
-        coachId: coachInteractions.coachId,
-        interactionType: coachInteractions.interactionType,
-        notes: coachInteractions.notes,
-        followUpDate: coachInteractions.followUpDate,
-        coachReaction: coachInteractions.coachReaction,
-        coachFirstName: coaches.firstName,
-        coachLastName: coaches.lastName,
-        coachSchool: coaches.schoolName,
-        coachPosition: coaches.positionTitle,
-      })
-      .from(coachInteractions)
-      .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
-      .where(
-        and(
-          sql`${coachInteractions.followUpDate} IS NOT NULL`,
-          sql`${coachInteractions.followUpDate} <= ${now}`
+      const followUps = await db
+        .select({
+          id: coachInteractions.id,
+          coachId: coachInteractions.coachId,
+          interactionType: coachInteractions.interactionType,
+          notes: coachInteractions.notes,
+          followUpDate: coachInteractions.followUpDate,
+          coachReaction: coachInteractions.coachReaction,
+          coachFirstName: coaches.firstName,
+          coachLastName: coaches.lastName,
+          coachSchool: coaches.schoolName,
+          coachPosition: coaches.positionTitle,
+        })
+        .from(coachInteractions)
+        .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
+        .where(
+          and(
+            sql`${coachInteractions.followUpDate} IS NOT NULL`,
+            sql`${coachInteractions.followUpDate} <= ${now}`,
+          ),
         )
-      )
-      .orderBy(coachInteractions.followUpDate);
-      
+        .orderBy(coachInteractions.followUpDate);
+
       // Map to include coachName for frontend compatibility
-      const mappedFollowUps = followUps.map(fu => ({
+      const mappedFollowUps = followUps.map((fu) => ({
         ...fu,
-        coachName: fu.coachFirstName && fu.coachLastName 
-          ? `${fu.coachFirstName} ${fu.coachLastName}` 
-          : fu.coachFirstName || fu.coachLastName || null,
+        coachName:
+          fu.coachFirstName && fu.coachLastName
+            ? `${fu.coachFirstName} ${fu.coachLastName}`
+            : fu.coachFirstName || fu.coachLastName || null,
       }));
-      
+
       res.json({ followUps: mappedFollowUps });
     } catch (error) {
       console.error("Error fetching follow-ups:", error);
@@ -6085,35 +6315,37 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Get reactions dashboard data
   app.get("/api/admin/outreach/reactions", requireAdmin, async (req, res) => {
     try {
-      const allInteractions = await db.select({
-        id: coachInteractions.id,
-        coachId: coachInteractions.coachId,
-        interactionType: coachInteractions.interactionType,
-        coachReaction: coachInteractions.coachReaction,
-        notes: coachInteractions.notes,
-        createdAt: coachInteractions.createdAt,
-        coachFirstName: coaches.firstName,
-        coachLastName: coaches.lastName,
-        coachSchool: coaches.schoolName,
-      })
-      .from(coachInteractions)
-      .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
-      .where(sql`${coachInteractions.coachReaction} IS NOT NULL`)
-      .orderBy(desc(coachInteractions.createdAt));
-      
+      const allInteractions = await db
+        .select({
+          id: coachInteractions.id,
+          coachId: coachInteractions.coachId,
+          interactionType: coachInteractions.interactionType,
+          coachReaction: coachInteractions.coachReaction,
+          notes: coachInteractions.notes,
+          createdAt: coachInteractions.createdAt,
+          coachFirstName: coaches.firstName,
+          coachLastName: coaches.lastName,
+          coachSchool: coaches.schoolName,
+        })
+        .from(coachInteractions)
+        .leftJoin(coaches, eq(coachInteractions.coachId, coaches.id))
+        .where(sql`${coachInteractions.coachReaction} IS NOT NULL`)
+        .orderBy(desc(coachInteractions.createdAt));
+
       // Group by reaction type with mapped coachName
       const byReaction: Record<string, any[]> = {};
-      allInteractions.forEach(i => {
-        const reaction = i.coachReaction || 'unknown';
+      allInteractions.forEach((i) => {
+        const reaction = i.coachReaction || "unknown";
         if (!byReaction[reaction]) byReaction[reaction] = [];
         byReaction[reaction].push({
           ...i,
-          coachName: i.coachFirstName && i.coachLastName 
-            ? `${i.coachFirstName} ${i.coachLastName}` 
-            : i.coachFirstName || i.coachLastName || null,
+          coachName:
+            i.coachFirstName && i.coachLastName
+              ? `${i.coachFirstName} ${i.coachLastName}`
+              : i.coachFirstName || i.coachLastName || null,
         });
       });
-      
+
       res.json({ reactions: byReaction, total: allInteractions.length });
     } catch (error) {
       console.error("Error fetching reactions:", error);
@@ -6124,27 +6356,42 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Create new outreach interaction
   app.post("/api/admin/outreach", requireAdmin, async (req, res) => {
     try {
-      const adminId = (req.session as any)?.userId || (req.session as any)?.adminId;
-      const { coachId, interactionType, direction, status, coachReaction, notes, followUpDate, duration } = req.body;
-      
-      if (!coachId || !interactionType) {
-        return res.status(400).json({ error: "coachId and interactionType are required" });
-      }
-      
-      const [interaction] = await db.insert(coachInteractions).values({
+      const adminId =
+        (req.session as any)?.userId || (req.session as any)?.adminId;
+      const {
         coachId,
-        userId: adminId,
-        actionType: interactionType, // keep for backward compatibility
         interactionType,
-        direction: direction || 'outbound',
-        status: status || 'completed',
+        direction,
+        status,
         coachReaction,
         notes,
-        followUpDate: followUpDate ? new Date(followUpDate) : null,
+        followUpDate,
         duration,
-        contactedAt: new Date(),
-      }).returning();
-      
+      } = req.body;
+
+      if (!coachId || !interactionType) {
+        return res
+          .status(400)
+          .json({ error: "coachId and interactionType are required" });
+      }
+
+      const [interaction] = await db
+        .insert(coachInteractions)
+        .values({
+          coachId,
+          userId: adminId,
+          actionType: interactionType, // keep for backward compatibility
+          interactionType,
+          direction: direction || "outbound",
+          status: status || "completed",
+          coachReaction,
+          notes,
+          followUpDate: followUpDate ? new Date(followUpDate) : null,
+          duration,
+          contactedAt: new Date(),
+        })
+        .returning();
+
       res.json({ success: true, interaction });
     } catch (error) {
       console.error("Error creating outreach:", error);
@@ -6157,22 +6404,24 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
     try {
       const { id } = req.params;
       const { status, coachReaction, notes, followUpDate } = req.body;
-      
+
       const updateData: any = {};
       if (status !== undefined) updateData.status = status;
       if (coachReaction !== undefined) updateData.coachReaction = coachReaction;
       if (notes !== undefined) updateData.notes = notes;
-      if (followUpDate !== undefined) updateData.followUpDate = followUpDate ? new Date(followUpDate) : null;
-      
-      const [updated] = await db.update(coachInteractions)
+      if (followUpDate !== undefined)
+        updateData.followUpDate = followUpDate ? new Date(followUpDate) : null;
+
+      const [updated] = await db
+        .update(coachInteractions)
         .set(updateData)
         .where(eq(coachInteractions.id, id))
         .returning();
-      
+
       if (!updated) {
         return res.status(404).json({ error: "Interaction not found" });
       }
-      
+
       res.json({ success: true, interaction: updated });
     } catch (error) {
       console.error("Error updating outreach:", error);
@@ -6526,10 +6775,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
               results.conflicts += mergeResult.conflicts.length;
             } else {
               // Use upsert to catch duplicates by name even if school differs
-              const upsertResult = await storage.upsertCoach(incomingData, 'manual_import');
-              if (upsertResult.status === 'added') {
+              const upsertResult = await storage.upsertCoach(
+                incomingData,
+                "manual_import",
+              );
+              if (upsertResult.status === "added") {
                 results.added++;
-              } else if (upsertResult.status === 'movement_detected') {
+              } else if (upsertResult.status === "movement_detected") {
                 results.updated++;
               }
             }
@@ -6561,12 +6813,12 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   app.get("/api/stripe/config", (req, res) => {
     try {
       const publishableKey = getStripePublishableKey();
-      res.json({ 
+      res.json({
         publishableKey,
         prices: {
           plus: process.env.STRIPE_PRICE_PLUS || null,
           pro: process.env.STRIPE_PRICE_PRO || null,
-        }
+        },
       });
     } catch (error) {
       console.error("Error getting Stripe config:", error);
@@ -7671,10 +7923,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
             results.updated++;
           } else {
             // Use upsert to catch duplicates by name at different schools
-            const upsertResult = await storage.upsertCoach(coach, 'greenbook_sync');
-            if (upsertResult.status === 'added') {
+            const upsertResult = await storage.upsertCoach(
+              coach,
+              "greenbook_sync",
+            );
+            if (upsertResult.status === "added") {
               results.added++;
-            } else if (upsertResult.status === 'movement_detected') {
+            } else if (upsertResult.status === "movement_detected") {
               results.updated++;
             }
           }
@@ -8048,7 +8303,16 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
                       twitter = part.substring(1);
                     } else if (/^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(part)) {
                       // Likely Twitter handle without @
-                      const skipWords = ["None", "Yes", "No", "Cell", "Phone", "Coach", "Staff", "Director"];
+                      const skipWords = [
+                        "None",
+                        "Yes",
+                        "No",
+                        "Cell",
+                        "Phone",
+                        "Coach",
+                        "Staff",
+                        "Director",
+                      ];
                       if (!skipWords.includes(part) && !isAssignCode(part)) {
                         twitter = part;
                       }
@@ -8160,20 +8424,41 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
                 if (words.length >= 2) {
                   // Check if last word looks like a Twitter handle (starts with letter, alphanumeric)
                   const lastWord = words[words.length - 1];
-                  const skipWords = ["None", "Yes", "No", "Cell", "Phone", "Coach", "Staff", "Director", "Jr", "Sr", "II", "III", "IV"];
-                  const isTwitterHandle = /^@?[A-Za-z][A-Za-z0-9_]{2,19}$/.test(lastWord) && 
-                                          !skipWords.some(s => lastWord.toLowerCase() === s.toLowerCase()) &&
-                                          !/^(Jr\.?|Sr\.?|II|III|IV)$/i.test(lastWord);
-                  
+                  const skipWords = [
+                    "None",
+                    "Yes",
+                    "No",
+                    "Cell",
+                    "Phone",
+                    "Coach",
+                    "Staff",
+                    "Director",
+                    "Jr",
+                    "Sr",
+                    "II",
+                    "III",
+                    "IV",
+                  ];
+                  const isTwitterHandle =
+                    /^@?[A-Za-z][A-Za-z0-9_]{2,19}$/.test(lastWord) &&
+                    !skipWords.some(
+                      (s) => lastWord.toLowerCase() === s.toLowerCase(),
+                    ) &&
+                    !/^(Jr\.?|Sr\.?|II|III|IV)$/i.test(lastWord);
+
                   if (isTwitterHandle) {
-                    twitter = lastWord.startsWith('@') ? lastWord.substring(1) : lastWord;
+                    twitter = lastWord.startsWith("@")
+                      ? lastWord.substring(1)
+                      : lastWord;
                     // Remove Twitter from words for name parsing
                     words.pop();
                   }
 
                   // Check for suffix
                   const nameLastWord = words[words.length - 1];
-                  const hasSuffix = /^(Jr\.?|Sr\.?|II|III|IV)$/i.test(nameLastWord);
+                  const hasSuffix = /^(Jr\.?|Sr\.?|II|III|IV)$/i.test(
+                    nameLastWord,
+                  );
 
                   if (hasSuffix && words.length >= 3) {
                     name = words.slice(-3).join(" ");
@@ -8962,50 +9247,56 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
   });
 
   // Get coaching news with filtering
-  app.get('/api/coaching-news', async (req, res) => {
+  app.get("/api/coaching-news", async (req, res) => {
     const { school, days = 7 } = req.query;
-    
+
     try {
-      const cutoffDate = new Date(Date.now() - Number(days) * 24 * 60 * 60 * 1000);
-      
+      const cutoffDate = new Date(
+        Date.now() - Number(days) * 24 * 60 * 60 * 1000,
+      );
+
       let query = db
         .select()
         .from(coachingNews)
         .where(gte(coachingNews.publishedAt, cutoffDate))
         .orderBy(desc(coachingNews.publishedAt))
         .limit(50);
-      
+
       const news = await query;
-      
-      const filtered = school 
-        ? news.filter(n => n.relatedSchool?.toLowerCase().includes((school as string).toLowerCase()))
+
+      const filtered = school
+        ? news.filter((n) =>
+            n.relatedSchool
+              ?.toLowerCase()
+              .includes((school as string).toLowerCase()),
+          )
         : news;
-      
+
       res.json(filtered);
     } catch (error) {
-      console.error('Error fetching coaching news:', error);
-      res.status(500).json({ error: 'Failed to fetch coaching news' });
+      console.error("Error fetching coaching news:", error);
+      res.status(500).json({ error: "Failed to fetch coaching news" });
     }
   });
 
   // Get schools with coaching changes (high-value opportunities)
-  app.get('/api/coaching-news/opportunities', async (req, res) => {
+  app.get("/api/coaching-news/opportunities", async (req, res) => {
     try {
       const cutoffDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      
+
       const news = await db
         .select()
         .from(coachingNews)
         .where(
           and(
             gte(coachingNews.publishedAt, cutoffDate),
-            inArray(coachingNews.newsType, ['hire', 'fire', 'resignation'])
-          )
+            inArray(coachingNews.newsType, ["hire", "fire", "resignation"]),
+          ),
         )
         .orderBy(desc(coachingNews.confidenceScore));
-      
+
       const bySchool = news.reduce((acc: any, item) => {
-        const schoolKey = item.relatedSchool || 'Unknown';
+        const schoolKey = item.relatedSchool || "Unknown";
         if (!acc[schoolKey]) {
           acc[schoolKey] = { school: schoolKey, changes: [], total_signal: 0 };
         }
@@ -9013,86 +9304,102 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
           position: item.position,
           news_type: item.newsType,
           published_at: item.publishedAt,
-          headline: item.headline
+          headline: item.headline,
         });
         acc[schoolKey].total_signal += (item.confidenceScore || 0) * 10;
         return acc;
       }, {});
-      
-      const opportunities = Object.values(bySchool)
-        .sort((a: any, b: any) => b.total_signal - a.total_signal);
-      
+
+      const opportunities = Object.values(bySchool).sort(
+        (a: any, b: any) => b.total_signal - a.total_signal,
+      );
+
       res.json(opportunities);
     } catch (error) {
-      console.error('Error fetching opportunities:', error);
-      res.status(500).json({ error: 'Failed to fetch opportunities' });
+      console.error("Error fetching opportunities:", error);
+      res.status(500).json({ error: "Failed to fetch opportunities" });
     }
   });
 
   // Admin: Manual refresh of coaching news
-  app.post('/api/admin/coaching-news/refresh', requireAdmin, async (req, res) => {
-    try {
-      const { runCoachingNewsJob } = await import('./jobs/coaching-news-job');
-      runCoachingNewsJob();
-      res.json({ success: true, message: 'Coaching news refresh started' });
-    } catch (error) {
-      console.error('Error starting job:', error);
-      res.status(500).json({ error: 'Failed to start refresh' });
-    }
-  });
+  app.post(
+    "/api/admin/coaching-news/refresh",
+    requireAdmin,
+    async (req, res) => {
+      try {
+        const { runCoachingNewsJob } = await import("./jobs/coaching-news-job");
+        runCoachingNewsJob();
+        res.json({ success: true, message: "Coaching news refresh started" });
+      } catch (error) {
+        console.error("Error starting job:", error);
+        res.status(500).json({ error: "Failed to start refresh" });
+      }
+    },
+  );
 
   // ============================================
   // TWITTER SIGNALS API
   // ============================================
 
-  app.get('/api/twitter-signals', async (req, res) => {
+  app.get("/api/twitter-signals", async (req, res) => {
     const { school, days = 7 } = req.query;
-    
+
     try {
-      const { twitterSignalService } = await import('./services/twitter-signals');
+      const { twitterSignalService } = await import(
+        "./services/twitter-signals"
+      );
       let data;
-      
+
       if (school) {
-        data = await twitterSignalService.getSchoolSignals(String(school), Number(days));
+        data = await twitterSignalService.getSchoolSignals(
+          String(school),
+          Number(days),
+        );
       } else {
         data = await twitterSignalService.getHighValueSignals(7, Number(days));
       }
-      
+
       res.json(data || []);
     } catch (error) {
-      console.error('Error fetching Twitter signals:', error);
-      res.status(500).json({ error: 'Failed to fetch signals' });
+      console.error("Error fetching Twitter signals:", error);
+      res.status(500).json({ error: "Failed to fetch signals" });
     }
   });
 
-  app.get('/api/twitter-signals/player/:handle', async (req, res) => {
+  app.get("/api/twitter-signals/player/:handle", async (req, res) => {
     try {
-      const { twitterSignalService } = await import('./services/twitter-signals');
-      const data = await twitterSignalService.getPlayerSignals(req.params.handle);
+      const { twitterSignalService } = await import(
+        "./services/twitter-signals"
+      );
+      const data = await twitterSignalService.getPlayerSignals(
+        req.params.handle,
+      );
       res.json(data || []);
     } catch (error) {
-      console.error('Error fetching player signals:', error);
-      res.status(500).json({ error: 'Failed to fetch signals' });
+      console.error("Error fetching player signals:", error);
+      res.status(500).json({ error: "Failed to fetch signals" });
     }
   });
 
-  app.get('/api/twitter-signals/boost', async (req, res) => {
+  app.get("/api/twitter-signals/boost", async (req, res) => {
     const { school, position } = req.query;
-    
+
     if (!school || !position) {
-      return res.status(400).json({ error: 'school and position required' });
+      return res.status(400).json({ error: "school and position required" });
     }
-    
+
     try {
-      const { twitterSignalService } = await import('./services/twitter-signals');
+      const { twitterSignalService } = await import(
+        "./services/twitter-signals"
+      );
       const boost = await twitterSignalService.calculateSignalBoost(
-        String(school), 
-        String(position)
+        String(school),
+        String(position),
       );
       res.json({ school, position, boost });
     } catch (error) {
-      console.error('Error calculating boost:', error);
-      res.status(500).json({ error: 'Failed to calculate boost' });
+      console.error("Error calculating boost:", error);
+      res.status(500).json({ error: "Failed to calculate boost" });
     }
   });
 
@@ -9246,13 +9553,14 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
   // ===== SEGMENT 9: NOTIFICATIONS API =====
 
   // GET admin notifications (userId is null)
-  app.get('/api/admin/notifications', async (req, res) => {
+  app.get("/api/admin/notifications", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     try {
-      const adminNotifications = await db.select()
+      const adminNotifications = await db
+        .select()
         .from(userNotifications)
         .where(sql`${userNotifications.userId} IS NULL`)
         .orderBy(desc(userNotifications.createdAt))
@@ -9260,60 +9568,65 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
 
       res.json(adminNotifications);
     } catch (error: any) {
-      console.error('Error fetching admin notifications:', error);
-      res.status(500).json({ error: 'Failed to fetch notifications' });
+      console.error("Error fetching admin notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
     }
   });
 
   // GET admin unread count
-  app.get('/api/admin/notifications/unread-count', async (req, res) => {
+  app.get("/api/admin/notifications/unread-count", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
       return res.json({ count: 0 });
     }
 
     try {
-      const [result] = await db.select({ count: sql<number>`count(*)::int` })
+      const [result] = await db
+        .select({ count: sql<number>`count(*)::int` })
         .from(userNotifications)
-        .where(sql`${userNotifications.userId} IS NULL AND ${userNotifications.isRead} = false`);
+        .where(
+          sql`${userNotifications.userId} IS NULL AND ${userNotifications.isRead} = false`,
+        );
       res.json({ count: result?.count || 0 });
     } catch (error: any) {
-      console.error('Error fetching admin unread count:', error);
-      res.status(500).json({ error: 'Failed to fetch count' });
+      console.error("Error fetching admin unread count:", error);
+      res.status(500).json({ error: "Failed to fetch count" });
     }
   });
 
   // PATCH mark admin notification as read
-  app.patch('/api/admin/notifications/:id/read', async (req, res) => {
+  app.patch("/api/admin/notifications/:id/read", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     try {
       const notificationId = String(req.params.id);
-      await db.update(userNotifications)
+      await db
+        .update(userNotifications)
         .set({ isRead: true })
         .where(eq(userNotifications.id, notificationId));
       res.json({ success: true });
     } catch (error: any) {
-      console.error('Error marking notification read:', error);
-      res.status(500).json({ error: 'Failed to update notification' });
+      console.error("Error marking notification read:", error);
+      res.status(500).json({ error: "Failed to update notification" });
     }
   });
 
   // POST mark all admin notifications as read
-  app.post('/api/admin/notifications/mark-all-read', async (req, res) => {
+  app.post("/api/admin/notifications/mark-all-read", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     try {
-      await db.update(userNotifications)
+      await db
+        .update(userNotifications)
         .set({ isRead: true })
         .where(sql`${userNotifications.userId} IS NULL`);
       res.json({ success: true });
     } catch (error: any) {
-      console.error('Error marking all read:', error);
-      res.status(500).json({ error: 'Failed to update notifications' });
+      console.error("Error marking all read:", error);
+      res.status(500).json({ error: "Failed to update notifications" });
     }
   });
 
@@ -9406,7 +9719,9 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       const { id } = req.params;
       const { gmDiscovery } = await import("@shared/schema");
       const { determineGMPriority } = await import("./services/gm-discovery");
-      const { detectCoachingMove, handleCoachingMove } = await import("./services/coach-dedup");
+      const { detectCoachingMove, handleCoachingMove } = await import(
+        "./services/coach-dedup"
+      );
 
       // Get the discovery record
       const [discovery] = await db
@@ -9427,16 +9742,22 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
         firstName,
         lastName,
         discovery.schoolName || "",
-        discovery.gmTitle || ""
+        discovery.gmTitle || "",
       );
 
       let resultCoach;
-      
+
       if (isMove && existingCoach) {
         // Coach moved schools - update existing record with history
-        console.log(`[GM Approve] Coaching move detected: ${firstName} ${lastName}`);
-        await handleCoachingMove(existingCoach.id, discovery.schoolName || "", discovery.gmTitle || "");
-        
+        console.log(
+          `[GM Approve] Coaching move detected: ${firstName} ${lastName}`,
+        );
+        await handleCoachingMove(
+          existingCoach.id,
+          discovery.schoolName || "",
+          discovery.gmTitle || "",
+        );
+
         // Update GM fields on existing record
         const [updated] = await db
           .update(coaches)
@@ -9452,11 +9773,13 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
           })
           .where(eq(coaches.id, existingCoach.id))
           .returning();
-        
+
         resultCoach = updated;
       } else if (existingCoach) {
         // Same school, just update GM fields
-        console.log(`[GM Approve] Updating existing coach: ${firstName} ${lastName}`);
+        console.log(
+          `[GM Approve] Updating existing coach: ${firstName} ${lastName}`,
+        );
         const [updated] = await db
           .update(coaches)
           .set({
@@ -9472,11 +9795,13 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
           })
           .where(eq(coaches.id, existingCoach.id))
           .returning();
-        
+
         resultCoach = updated;
       } else {
         // New coach - insert
-        console.log(`[GM Approve] Creating new coach: ${firstName} ${lastName}`);
+        console.log(
+          `[GM Approve] Creating new coach: ${firstName} ${lastName}`,
+        );
         const [newCoach] = await db
           .insert(coaches)
           .values({
@@ -9493,7 +9818,7 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
             featuredContact: priority === 1,
           })
           .returning();
-        
+
         resultCoach = newCoach;
       }
 
@@ -9905,7 +10230,10 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
       const startTime = Date.now();
       try {
         const token = req.headers["x-apify-token"] as string;
-        if (token !== process.env.APIFY_WEBHOOK_TOKEN && token !== "cfb_portal_webhook_2025_secure_key") {
+        if (
+          token !== process.env.APIFY_WEBHOOK_TOKEN &&
+          token !== "cfb_portal_webhook_2025_secure_key"
+        ) {
           return res.status(401).json({ error: "Invalid webhook token" });
         }
 
@@ -9918,7 +10246,8 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
         let created = 0;
         let skipped = 0;
 
-        for (const tweet of tweets.slice(0, 50)) { // Limit to 50 per batch
+        for (const tweet of tweets.slice(0, 50)) {
+          // Limit to 50 per batch
           try {
             const text = tweet.text || tweet.full_text || "";
             if (!text) continue;
@@ -9954,7 +10283,7 @@ If tweet is not about transfer portal, set isRelevant: false.`,
               jsonStr = jsonStr.slice(0, -3);
             }
             jsonStr = jsonStr.trim();
-            
+
             const extraction = JSON.parse(jsonStr);
 
             if (extraction.isRelevant && extraction.playerName) {
@@ -9984,7 +10313,12 @@ If tweet is not about transfer portal, set isRelevant: false.`,
         // Log the webhook call
         await storage.createAutomationLog({
           endpoint: "/api/automation/ingest-tweets",
-          payload: sanitizePayloadForLog({ count: tweets.length, processed, created, skipped }),
+          payload: sanitizePayloadForLog({
+            count: tweets.length,
+            processed,
+            created,
+            skipped,
+          }),
           success: true,
           errorMessage: null,
           source: "apify_twitter",
@@ -10031,8 +10365,16 @@ If tweet is not about transfer portal, set isRelevant: false.`,
 
         for (const player of players) {
           try {
-            const { school, position, playerName, depthPosition, isTransfer, isFreshman, sourceUrl } = player;
-            
+            const {
+              school,
+              position,
+              playerName,
+              depthPosition,
+              isTransfer,
+              isFreshman,
+              sourceUrl,
+            } = player;
+
             if (!school || !position || !playerName) {
               skipped++;
               continue;
@@ -10051,7 +10393,11 @@ If tweet is not about transfer portal, set isRelevant: false.`,
                 scrapedAt: new Date(),
               })
               .onConflictDoUpdate({
-                target: [depthChartPlayers.school, depthChartPlayers.position, depthChartPlayers.playerName],
+                target: [
+                  depthChartPlayers.school,
+                  depthChartPlayers.position,
+                  depthChartPlayers.playerName,
+                ],
                 set: {
                   depthPosition: depthPosition || 1,
                   isTransfer: isTransfer || false,
@@ -10138,84 +10484,98 @@ If tweet is not about transfer portal, set isRelevant: false.`,
   // ==========================================
 
   // 1. GET USER STATS (Dashboard Analytics)
-  app.get('/api/admin/users/stats', async (req, res) => {
+  app.get("/api/admin/users/stats", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     try {
-      const allUsers = await db.select({
-        subscriptionStatus: users.subscriptionStatus,
-        profileCompleted: users.profileCompleted,
-        createdAt: users.createdAt,
-      }).from(users);
+      const allUsers = await db
+        .select({
+          subscriptionStatus: users.subscriptionStatus,
+          profileCompleted: users.profileCompleted,
+          createdAt: users.createdAt,
+        })
+        .from(users);
 
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
       const total = allUsers.length;
-      const premium = allUsers.filter(u => u.subscriptionStatus === 'active').length;
+      const premium = allUsers.filter(
+        (u) => u.subscriptionStatus === "active",
+      ).length;
 
       res.json({
         total,
         premium,
         free: total - premium,
-        profileComplete: allUsers.filter(u => u.profileCompleted).length,
-        profileIncomplete: allUsers.filter(u => !u.profileCompleted).length,
-        recentSignups: allUsers.filter(u => u.createdAt && new Date(u.createdAt) > sevenDaysAgo).length,
-        conversionRate: total > 0 ? ((premium / total) * 100).toFixed(1) + '%' : '0%'
+        profileComplete: allUsers.filter((u) => u.profileCompleted).length,
+        profileIncomplete: allUsers.filter((u) => !u.profileCompleted).length,
+        recentSignups: allUsers.filter(
+          (u) => u.createdAt && new Date(u.createdAt) > sevenDaysAgo,
+        ).length,
+        conversionRate:
+          total > 0 ? ((premium / total) * 100).toFixed(1) + "%" : "0%",
       });
     } catch (error) {
-      console.error('Stats error:', error);
-      res.status(500).json({ error: 'Failed to fetch stats' });
+      console.error("Stats error:", error);
+      res.status(500).json({ error: "Failed to fetch stats" });
     }
   });
 
   // 2. GET ALL USERS (List View with Saved Coach Counts)
-  app.get('/api/admin/users', async (req, res) => {
+  app.get("/api/admin/users", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     try {
-      const allUsers = await db.select({
-        id: users.id,
-        email: users.email,
-        name: users.name,
-        position: users.position,
-        gpa: users.gpa,
-        eligibilityYears: users.eligibilityYears,
-        levelOfPlay: users.levelOfPlay,
-        twitterHandle: users.twitterHandle,
-        phone: users.phone,
-        subscriptionStatus: users.subscriptionStatus,
-        subscriptionTier: users.subscriptionTier,
-        profileCompleted: users.profileCompleted,
-        createdAt: users.createdAt,
-      }).from(users).orderBy(desc(users.createdAt));
+      const allUsers = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          position: users.position,
+          gpa: users.gpa,
+          eligibilityYears: users.eligibilityYears,
+          levelOfPlay: users.levelOfPlay,
+          twitterHandle: users.twitterHandle,
+          phone: users.phone,
+          subscriptionStatus: users.subscriptionStatus,
+          subscriptionTier: users.subscriptionTier,
+          profileCompleted: users.profileCompleted,
+          createdAt: users.createdAt,
+        })
+        .from(users)
+        .orderBy(desc(users.createdAt));
 
       // Get saved coach counts per user
-      const savedCounts = await db.select({
-        userId: savedCoaches.userId,
-        count: sql<number>`count(*)::int`.as('count')
-      }).from(savedCoaches).groupBy(savedCoaches.userId);
+      const savedCounts = await db
+        .select({
+          userId: savedCoaches.userId,
+          count: sql<number>`count(*)::int`.as("count"),
+        })
+        .from(savedCoaches)
+        .groupBy(savedCoaches.userId);
 
-      const usersWithStats = allUsers.map(user => ({
+      const usersWithStats = allUsers.map((user) => ({
         ...user,
-        savedCoachesCount: savedCounts.find(s => s.userId === user.id)?.count || 0
+        savedCoachesCount:
+          savedCounts.find((s) => s.userId === user.id)?.count || 0,
       }));
 
       res.json(usersWithStats);
     } catch (error) {
-      console.error('Error fetching users:', error);
-      res.status(500).json({ error: 'Failed to fetch users' });
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
     }
   });
 
   // 3. GET SINGLE USER DETAILS (Concierge View)
-  app.get('/api/admin/users/:userId', async (req, res) => {
+  app.get("/api/admin/users/:userId", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
@@ -10223,46 +10583,49 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     try {
       // Fetch user profile
       const [user] = await db.select().from(users).where(eq(users.id, userId));
-      if (!user) return res.status(404).json({ error: 'User not found' });
+      if (!user) return res.status(404).json({ error: "User not found" });
 
       // Fetch their Board (Saved Coaches with coach details)
-      const board = await db.select({
-        id: savedCoaches.id,
-        status: savedCoaches.status,
-        notes: savedCoaches.notes,
-        createdAt: savedCoaches.createdAt,
-        updatedAt: savedCoaches.updatedAt,
-        coachId: savedCoaches.coachId,
-        coach: coaches
-      })
+      const board = await db
+        .select({
+          id: savedCoaches.id,
+          status: savedCoaches.status,
+          notes: savedCoaches.notes,
+          createdAt: savedCoaches.createdAt,
+          updatedAt: savedCoaches.updatedAt,
+          coachId: savedCoaches.coachId,
+          coach: coaches,
+        })
         .from(savedCoaches)
         .leftJoin(coaches, eq(savedCoaches.coachId, coaches.id))
         .where(eq(savedCoaches.userId, userId))
         .orderBy(desc(savedCoaches.updatedAt));
 
       // Fetch Admin Notes (CRM history with this user)
-      const notes = await db.select()
+      const notes = await db
+        .select()
         .from(adminNotes)
         .where(eq(adminNotes.userId, userId))
         .orderBy(desc(adminNotes.createdAt));
 
       // Fetch Admin Actions (audit trail)
-      const actions = await db.select()
+      const actions = await db
+        .select()
         .from(adminActions)
         .where(eq(adminActions.userId, userId))
         .orderBy(desc(adminActions.createdAt));
 
       res.json({ user, board, adminNotes: notes, adminActions: actions });
     } catch (error) {
-      console.error('Error fetching user details:', error);
-      res.status(500).json({ error: 'Failed to fetch user details' });
+      console.error("Error fetching user details:", error);
+      res.status(500).json({ error: "Failed to fetch user details" });
     }
   });
 
   // 4. MANUAL SUBSCRIPTION OVERRIDE (Gift/White-Label)
-  app.patch('/api/admin/users/:userId/subscription', async (req, res) => {
+  app.patch("/api/admin/users/:userId/subscription", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
@@ -10270,10 +10633,13 @@ If tweet is not about transfer portal, set isRelevant: false.`,
 
     try {
       // Get current status for audit
-      const [currentUser] = await db.select({
-        subscriptionStatus: users.subscriptionStatus,
-        subscriptionTier: users.subscriptionTier
-      }).from(users).where(eq(users.id, userId));
+      const [currentUser] = await db
+        .select({
+          subscriptionStatus: users.subscriptionStatus,
+          subscriptionTier: users.subscriptionTier,
+        })
+        .from(users)
+        .where(eq(users.id, userId));
 
       // Update subscription
       const [updatedUser] = await db
@@ -10281,7 +10647,7 @@ If tweet is not about transfer portal, set isRelevant: false.`,
         .set({
           subscriptionStatus: status,
           subscriptionTier: tier,
-          updatedAt: new Date()
+          updatedAt: new Date(),
         })
         .where(eq(users.id, userId))
         .returning();
@@ -10290,30 +10656,32 @@ If tweet is not about transfer portal, set isRelevant: false.`,
       await db.insert(adminActions).values({
         userId,
         adminId: (req.session as any).adminId,
-        actionType: 'subscription_override',
-        targetType: 'user',
+        actionType: "subscription_override",
+        targetType: "user",
         targetId: userId,
         details: {
           oldStatus: currentUser?.subscriptionStatus,
           oldTier: currentUser?.subscriptionTier,
           newStatus: status,
           newTier: tier,
-          overrideAt: new Date().toISOString()
-        }
+          overrideAt: new Date().toISOString(),
+        },
       });
 
-      console.log(`[ADMIN] Subscription override: User ${updatedUser.email} → ${tier}/${status}`);
+      console.log(
+        `[ADMIN] Subscription override: User ${updatedUser.email} → ${tier}/${status}`,
+      );
       res.json(updatedUser);
     } catch (error) {
-      console.error('Error updating subscription:', error);
-      res.status(500).json({ error: 'Failed to update subscription' });
+      console.error("Error updating subscription:", error);
+      res.status(500).json({ error: "Failed to update subscription" });
     }
   });
 
   // 5. CONCIERGE: ADD COACH TO USER BOARD
-  app.post('/api/admin/users/:userId/board', async (req, res) => {
+  app.post("/api/admin/users/:userId/board", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
@@ -10321,59 +10689,68 @@ If tweet is not about transfer portal, set isRelevant: false.`,
 
     try {
       // Check for duplicate
-      const existing = await db.select()
+      const existing = await db
+        .select()
         .from(savedCoaches)
-        .where(and(
-          eq(savedCoaches.userId, userId),
-          eq(savedCoaches.coachId, coachId)
-        ));
+        .where(
+          and(
+            eq(savedCoaches.userId, userId),
+            eq(savedCoaches.coachId, coachId),
+          ),
+        );
 
       if (existing.length > 0) {
-        return res.status(400).json({ message: 'Coach already on board' });
+        return res.status(400).json({ message: "Coach already on board" });
       }
 
       // Get coach name for logging
-      const [coach] = await db.select({
-        firstName: coaches.firstName,
-        lastName: coaches.lastName,
-        school: coaches.schoolName
-      }).from(coaches).where(eq(coaches.id, coachId));
+      const [coach] = await db
+        .select({
+          firstName: coaches.firstName,
+          lastName: coaches.lastName,
+          school: coaches.schoolName,
+        })
+        .from(coaches)
+        .where(eq(coaches.id, coachId));
 
       // Add to board
-      const [saved] = await db.insert(savedCoaches).values({
-        userId,
-        coachId,
-        status: status || 'Target',
-        notes: notes || 'Added by Concierge Admin'
-      }).returning();
+      const [saved] = await db
+        .insert(savedCoaches)
+        .values({
+          userId,
+          coachId,
+          status: status || "Target",
+          notes: notes || "Added by Concierge Admin",
+        })
+        .returning();
 
       // Log to audit trail
       await db.insert(adminActions).values({
         userId,
         adminId: (req.session as any).adminId,
-        actionType: 'coach_saved',
-        targetType: 'coach',
+        actionType: "coach_saved",
+        targetType: "coach",
         targetId: coachId,
         details: {
-          coachName: coach ? `${coach.firstName} ${coach.lastName}` : 'Unknown',
+          coachName: coach ? `${coach.firstName} ${coach.lastName}` : "Unknown",
           school: coach?.school,
-          method: 'admin_concierge',
-          addedAt: new Date().toISOString()
-        }
+          method: "admin_concierge",
+          addedAt: new Date().toISOString(),
+        },
       });
 
       console.log(`[ADMIN] Added coach ${coachId} to user ${userId}'s board`);
       res.json({ success: true, saved });
     } catch (error) {
-      console.error('Error adding coach:', error);
-      res.status(500).json({ error: 'Failed to add coach' });
+      console.error("Error adding coach:", error);
+      res.status(500).json({ error: "Failed to add coach" });
     }
   });
 
   // 6. CONCIERGE: UPDATE USER'S BOARD ITEM
-  app.patch('/api/admin/users/:userId/board/:boardId', async (req, res) => {
+  app.patch("/api/admin/users/:userId/board/:boardId", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId, boardId } = req.params;
@@ -10381,94 +10758,104 @@ If tweet is not about transfer portal, set isRelevant: false.`,
 
     try {
       // Get current status for audit
-      const [current] = await db.select({
-        status: savedCoaches.status,
-        coachId: savedCoaches.coachId
-      }).from(savedCoaches).where(eq(savedCoaches.id, boardId));
+      const [current] = await db
+        .select({
+          status: savedCoaches.status,
+          coachId: savedCoaches.coachId,
+        })
+        .from(savedCoaches)
+        .where(eq(savedCoaches.id, boardId));
 
       // Update board item
-      const [updated] = await db.update(savedCoaches)
+      const [updated] = await db
+        .update(savedCoaches)
         .set({
           status,
           notes,
-          updatedAt: new Date()
+          updatedAt: new Date(),
         })
-        .where(and(
-          eq(savedCoaches.id, boardId),
-          eq(savedCoaches.userId, userId)
-        ))
+        .where(
+          and(eq(savedCoaches.id, boardId), eq(savedCoaches.userId, userId)),
+        )
         .returning();
 
       if (!updated) {
-        return res.status(404).json({ error: 'Board item not found' });
+        return res.status(404).json({ error: "Board item not found" });
       }
 
       // Log to audit trail
       await db.insert(adminActions).values({
         userId,
         adminId: (req.session as any).adminId,
-        actionType: 'status_updated',
-        targetType: 'board',
+        actionType: "status_updated",
+        targetType: "board",
         targetId: boardId,
         details: {
           oldStatus: current?.status,
           newStatus: status,
           notes,
-          updatedAt: new Date().toISOString()
-        }
+          updatedAt: new Date().toISOString(),
+        },
       });
 
-      console.log(`[ADMIN] Updated board item ${boardId} for user ${userId}: ${current?.status} → ${status}`);
+      console.log(
+        `[ADMIN] Updated board item ${boardId} for user ${userId}: ${current?.status} → ${status}`,
+      );
       res.json(updated);
     } catch (error) {
-      console.error('Error updating board item:', error);
-      res.status(500).json({ error: 'Failed to update board item' });
+      console.error("Error updating board item:", error);
+      res.status(500).json({ error: "Failed to update board item" });
     }
   });
 
   // 7. CONCIERGE: REMOVE COACH FROM USER BOARD
-  app.delete('/api/admin/users/:userId/board/:boardId', async (req, res) => {
+  app.delete("/api/admin/users/:userId/board/:boardId", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId, boardId } = req.params;
 
     try {
       // Get coach info before delete for audit
-      const [item] = await db.select({
-        coachId: savedCoaches.coachId
-      }).from(savedCoaches).where(eq(savedCoaches.id, boardId));
+      const [item] = await db
+        .select({
+          coachId: savedCoaches.coachId,
+        })
+        .from(savedCoaches)
+        .where(eq(savedCoaches.id, boardId));
 
-      const [deleted] = await db.delete(savedCoaches)
-        .where(and(
-          eq(savedCoaches.id, boardId),
-          eq(savedCoaches.userId, userId)
-        ))
+      const [deleted] = await db
+        .delete(savedCoaches)
+        .where(
+          and(eq(savedCoaches.id, boardId), eq(savedCoaches.userId, userId)),
+        )
         .returning();
 
       if (!deleted) {
-        return res.status(404).json({ error: 'Board item not found' });
+        return res.status(404).json({ error: "Board item not found" });
       }
 
       // Log to audit trail
       await db.insert(adminActions).values({
         userId,
         adminId: (req.session as any).adminId,
-        actionType: 'coach_removed',
-        targetType: 'board',
+        actionType: "coach_removed",
+        targetType: "board",
         targetId: boardId,
         details: {
           coachId: item?.coachId,
-          removedAt: new Date().toISOString()
-        }
+          removedAt: new Date().toISOString(),
+        },
       });
 
-      console.log(`[ADMIN] Removed board item ${boardId} from user ${userId}'s board`);
+      console.log(
+        `[ADMIN] Removed board item ${boardId} from user ${userId}'s board`,
+      );
       res.json({ success: true });
     } catch (error) {
-      console.error('Error removing board item:', error);
-      res.status(500).json({ error: 'Failed to remove board item' });
+      console.error("Error removing board item:", error);
+      res.status(500).json({ error: "Failed to remove board item" });
     }
   });
 
@@ -10481,88 +10868,95 @@ If tweet is not about transfer portal, set isRelevant: false.`,
   // 1. ADD ADMIN NOTE (Private CRM or Shared Feedback)
   // noteType: 'general', 'call_log', 'email_log', 'board_update', 'coaching_advice', 'gm_intel'
   // isVisibleToUser: true = Player sees this in their dashboard
-  app.post('/api/admin/users/:userId/notes', async (req, res) => {
+  app.post("/api/admin/users/:userId/notes", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
     const { note, noteType, isVisibleToUser, relatedCoachId } = req.body;
 
-    if (!note || note.trim() === '') {
-      return res.status(400).json({ error: 'Note content is required' });
+    if (!note || note.trim() === "") {
+      return res.status(400).json({ error: "Note content is required" });
     }
 
     try {
-      const [newNote] = await db.insert(adminNotes).values({
-        userId,
-        adminId: (req.session as any).adminId,
-        note: note.trim(),
-        noteType: noteType || 'general',
-        isVisibleToUser: isVisibleToUser || false,
-        relatedCoachId: relatedCoachId || null
-      }).returning();
+      const [newNote] = await db
+        .insert(adminNotes)
+        .values({
+          userId,
+          adminId: (req.session as any).adminId,
+          note: note.trim(),
+          noteType: noteType || "general",
+          isVisibleToUser: isVisibleToUser || false,
+          relatedCoachId: relatedCoachId || null,
+        })
+        .returning();
 
-      console.log(`[ADMIN] Added ${isVisibleToUser ? 'shared' : 'private'} ${noteType || 'general'} note for user ${userId}`);
+      console.log(
+        `[ADMIN] Added ${isVisibleToUser ? "shared" : "private"} ${noteType || "general"} note for user ${userId}`,
+      );
       res.json(newNote);
     } catch (error) {
-      console.error('Error adding note:', error);
-      res.status(500).json({ error: 'Failed to add note' });
+      console.error("Error adding note:", error);
+      res.status(500).json({ error: "Failed to add note" });
     }
   });
 
   // 2. GET NOTES FOR USER (Admin Only - sees all notes)
-  app.get('/api/admin/users/:userId/notes', async (req, res) => {
+  app.get("/api/admin/users/:userId/notes", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
 
     try {
-      const notes = await db.select()
+      const notes = await db
+        .select()
         .from(adminNotes)
         .where(eq(adminNotes.userId, userId))
         .orderBy(desc(adminNotes.createdAt));
 
       res.json(notes);
     } catch (error) {
-      console.error('Error fetching notes:', error);
-      res.status(500).json({ error: 'Failed to fetch notes' });
+      console.error("Error fetching notes:", error);
+      res.status(500).json({ error: "Failed to fetch notes" });
     }
   });
 
   // 3. DELETE NOTE (Admin Only)
-  app.delete('/api/admin/users/:userId/notes/:noteId', async (req, res) => {
+  app.delete("/api/admin/users/:userId/notes/:noteId", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { noteId } = req.params;
 
     try {
-      const [deleted] = await db.delete(adminNotes)
+      const [deleted] = await db
+        .delete(adminNotes)
         .where(eq(adminNotes.id, noteId))
         .returning();
 
       if (!deleted) {
-        return res.status(404).json({ error: 'Note not found' });
+        return res.status(404).json({ error: "Note not found" });
       }
 
       console.log(`[ADMIN] Deleted note ${noteId}`);
       res.json({ success: true });
     } catch (error) {
-      console.error('Error deleting note:', error);
-      res.status(500).json({ error: 'Failed to delete note' });
+      console.error("Error deleting note:", error);
+      res.status(500).json({ error: "Failed to delete note" });
     }
   });
 
   // 4. LOG CONCIERGE ACTION (Generic Manual Work Log)
   // Use for any admin action: calls, emails, DMs, etc.
   // This populates the "Audit Trail" so parents see value for their subscription.
-  app.post('/api/admin/users/:userId/actions', async (req, res) => {
+  app.post("/api/admin/users/:userId/actions", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
@@ -10571,56 +10965,63 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     // details example: { "coach_name": "Coach Smith", "outcome": "Left Voicemail", "duration": 5 }
 
     try {
-      const [action] = await db.insert(adminActions).values({
-        userId,
-        adminId: (req.session as any).adminId,
-        actionType: actionType,
-        targetType: targetType || 'manual_entry',
-        targetId: targetId || null,
-        details: details || {}
-      }).returning();
+      const [action] = await db
+        .insert(adminActions)
+        .values({
+          userId,
+          adminId: (req.session as any).adminId,
+          actionType: actionType,
+          targetType: targetType || "manual_entry",
+          targetId: targetId || null,
+          details: details || {},
+        })
+        .returning();
 
       console.log(`[ADMIN] Logged action "${actionType}" for user ${userId}`);
       res.json(action);
     } catch (error) {
-      console.error('Error logging action:', error);
-      res.status(500).json({ error: 'Failed to log action' });
+      console.error("Error logging action:", error);
+      res.status(500).json({ error: "Failed to log action" });
     }
   });
 
   // 5. LOG EMAIL SENT ON BEHALF OF USER (Specialized Concierge Action)
   // This logs the action, adds a visible note, AND updates board status
-  app.post('/api/admin/users/:userId/email-coach', async (req, res) => {
+  app.post("/api/admin/users/:userId/email-coach", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
     const { coachId, coachEmail, coachName, subject, body } = req.body;
 
     if (!coachId || !coachEmail) {
-      return res.status(400).json({ error: 'Coach ID and email are required' });
+      return res.status(400).json({ error: "Coach ID and email are required" });
     }
 
     try {
       // Get user info for context
-      const [user] = await db.select({
-        firstName: users.firstName,
-        lastName: users.lastName,
-        email: users.email,
-        position: users.position
-      }).from(users).where(eq(users.id, userId));
+      const [user] = await db
+        .select({
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          position: users.position,
+        })
+        .from(users)
+        .where(eq(users.id, userId));
 
-      const userName = user?.firstName && user?.lastName 
-        ? `${user.firstName} ${user.lastName}` 
-        : user?.email;
+      const userName =
+        user?.firstName && user?.lastName
+          ? `${user.firstName} ${user.lastName}`
+          : user?.email;
 
       // Log to admin_actions (audit trail)
       await db.insert(adminActions).values({
         userId,
         adminId: (req.session as any).adminId,
-        actionType: 'email_sent',
-        targetType: 'coach',
+        actionType: "email_sent",
+        targetType: "coach",
         targetId: coachId,
         details: {
           coachName,
@@ -10628,8 +11029,8 @@ If tweet is not about transfer portal, set isRelevant: false.`,
           subject,
           bodyPreview: body?.substring(0, 200),
           sentAt: new Date().toISOString(),
-          sentOnBehalfOf: userName
-        }
+          sentOnBehalfOf: userName,
+        },
       });
 
       // Add a note visible to user (they see "Email sent to Coach X")
@@ -10637,189 +11038,205 @@ If tweet is not about transfer portal, set isRelevant: false.`,
         userId,
         adminId: (req.session as any).adminId,
         note: `Email sent to ${coachName} (${coachEmail}) - Subject: "${subject}"`,
-        noteType: 'email_log',
+        noteType: "email_log",
         isVisibleToUser: true,
-        relatedCoachId: coachId
+        relatedCoachId: coachId,
       });
 
       // Update coach status on user's board to "Contacted"
-      await db.update(savedCoaches)
-        .set({ 
-          status: 'Contacted', 
-          updatedAt: new Date() 
+      await db
+        .update(savedCoaches)
+        .set({
+          status: "Contacted",
+          updatedAt: new Date(),
         })
-        .where(and(
-          eq(savedCoaches.userId, userId),
-          eq(savedCoaches.coachId, coachId)
-        ));
+        .where(
+          and(
+            eq(savedCoaches.userId, userId),
+            eq(savedCoaches.coachId, coachId),
+          ),
+        );
 
       console.log(`[ADMIN] Logged email to ${coachName} for user ${userId}`);
-      res.json({ 
-        success: true, 
+      res.json({
+        success: true,
         message: `Email logged for ${coachName}`,
-        boardStatusUpdated: true
+        boardStatusUpdated: true,
       });
     } catch (error) {
-      console.error('Error logging email:', error);
-      res.status(500).json({ error: 'Failed to log email' });
+      console.error("Error logging email:", error);
+      res.status(500).json({ error: "Failed to log email" });
     }
   });
 
   // 6. LOG CALL MADE ON BEHALF OF USER (Specialized Concierge Action)
-  app.post('/api/admin/users/:userId/log-call', async (req, res) => {
+  app.post("/api/admin/users/:userId/log-call", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
-    const { coachId, coachName, coachPhone, duration, notes, outcome } = req.body;
+    const { coachId, coachName, coachPhone, duration, notes, outcome } =
+      req.body;
     // outcome: 'completed', 'no_answer', 'left_voicemail', 'callback_scheduled'
 
     if (!coachId) {
-      return res.status(400).json({ error: 'Coach ID is required' });
+      return res.status(400).json({ error: "Coach ID is required" });
     }
 
     try {
       // Get user info
-      const [user] = await db.select({
-        firstName: users.firstName,
-        lastName: users.lastName,
-        email: users.email
-      }).from(users).where(eq(users.id, userId));
+      const [user] = await db
+        .select({
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+        })
+        .from(users)
+        .where(eq(users.id, userId));
 
-      const userName = user?.firstName && user?.lastName 
-        ? `${user.firstName} ${user.lastName}` 
-        : user?.email;
+      const userName =
+        user?.firstName && user?.lastName
+          ? `${user.firstName} ${user.lastName}`
+          : user?.email;
 
       // Log to admin_actions (audit trail)
       await db.insert(adminActions).values({
         userId,
         adminId: (req.session as any).adminId,
-        actionType: 'call_made',
-        targetType: 'coach',
+        actionType: "call_made",
+        targetType: "coach",
         targetId: coachId,
         details: {
           coachName,
           coachPhone,
           duration,
-          outcome: outcome || 'completed',
+          outcome: outcome || "completed",
           notes,
           calledAt: new Date().toISOString(),
-          calledOnBehalfOf: userName
-        }
+          calledOnBehalfOf: userName,
+        },
       });
 
       // Add a note visible to user
-      const noteText = duration 
-        ? `Called ${coachName} (${duration} min) - ${outcome || 'Completed'}${notes ? ': ' + notes : ''}`
-        : `Called ${coachName} - ${outcome || 'Completed'}${notes ? ': ' + notes : ''}`;
+      const noteText = duration
+        ? `Called ${coachName} (${duration} min) - ${outcome || "Completed"}${notes ? ": " + notes : ""}`
+        : `Called ${coachName} - ${outcome || "Completed"}${notes ? ": " + notes : ""}`;
 
       await db.insert(adminNotes).values({
         userId,
         adminId: (req.session as any).adminId,
         note: noteText,
-        noteType: 'call_log',
+        noteType: "call_log",
         isVisibleToUser: true,
-        relatedCoachId: coachId
+        relatedCoachId: coachId,
       });
 
       // Update board status if call was successful (not just voicemail)
-      if (outcome !== 'no_answer' && outcome !== 'left_voicemail') {
-        await db.update(savedCoaches)
-          .set({ 
-            status: 'Contacted', 
-            updatedAt: new Date() 
+      if (outcome !== "no_answer" && outcome !== "left_voicemail") {
+        await db
+          .update(savedCoaches)
+          .set({
+            status: "Contacted",
+            updatedAt: new Date(),
           })
-          .where(and(
-            eq(savedCoaches.userId, userId),
-            eq(savedCoaches.coachId, coachId)
-          ));
+          .where(
+            and(
+              eq(savedCoaches.userId, userId),
+              eq(savedCoaches.coachId, coachId),
+            ),
+          );
       }
 
       console.log(`[ADMIN] Logged call to ${coachName} for user ${userId}`);
       res.json({ success: true, message: `Call logged for ${coachName}` });
     } catch (error) {
-      console.error('Error logging call:', error);
-      res.status(500).json({ error: 'Failed to log call' });
+      console.error("Error logging call:", error);
+      res.status(500).json({ error: "Failed to log call" });
     }
   });
 
   // 7. GET SHARED NOTES (Player View)
   // Players see ONLY notes marked as isVisibleToUser: true
   // Integrates with "My Feedback" or "Coach Updates" dashboard section
-  app.get('/api/user/notes', async (req, res) => {
+  app.get("/api/user/notes", async (req, res) => {
     if (!(req.session as any)?.userId) {
-      return res.status(401).json({ error: 'Not authenticated' });
+      return res.status(401).json({ error: "Not authenticated" });
     }
 
     try {
-      const sharedNotes = await db.select({
-        id: adminNotes.id,
-        note: adminNotes.note,
-        noteType: adminNotes.noteType,
-        relatedCoachId: adminNotes.relatedCoachId,
-        createdAt: adminNotes.createdAt
-      })
+      const sharedNotes = await db
+        .select({
+          id: adminNotes.id,
+          note: adminNotes.note,
+          noteType: adminNotes.noteType,
+          relatedCoachId: adminNotes.relatedCoachId,
+          createdAt: adminNotes.createdAt,
+        })
         .from(adminNotes)
-        .where(and(
-          eq(adminNotes.userId, (req.session as any).userId),
-          eq(adminNotes.isVisibleToUser, true)
-        ))
+        .where(
+          and(
+            eq(adminNotes.userId, (req.session as any).userId),
+            eq(adminNotes.isVisibleToUser, true),
+          ),
+        )
         .orderBy(desc(adminNotes.createdAt));
 
       res.json(sharedNotes);
     } catch (error) {
-      console.error('Error fetching user notes:', error);
-      res.status(500).json({ error: 'Failed to fetch notes' });
+      console.error("Error fetching user notes:", error);
+      res.status(500).json({ error: "Failed to fetch notes" });
     }
   });
 
   // 8. GET ACTION HISTORY FOR USER (Admin Only)
-  app.get('/api/admin/users/:userId/actions', async (req, res) => {
+  app.get("/api/admin/users/:userId/actions", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { userId } = req.params;
 
     try {
-      const actions = await db.select()
+      const actions = await db
+        .select()
         .from(adminActions)
         .where(eq(adminActions.userId, userId))
         .orderBy(desc(adminActions.createdAt));
 
       res.json(actions);
     } catch (error) {
-      console.error('Error fetching actions:', error);
-      res.status(500).json({ error: 'Failed to fetch actions' });
+      console.error("Error fetching actions:", error);
+      res.status(500).json({ error: "Failed to fetch actions" });
     }
   });
 
   // 9. GET ALL RECENT ADMIN ACTIONS (Admin Dashboard Overview)
-  app.get('/api/admin/actions/recent', async (req, res) => {
+  app.get("/api/admin/actions/recent", async (req, res) => {
     if (!(req.session as any)?.isAdmin) {
-      return res.status(403).json({ error: 'Admin access required' });
+      return res.status(403).json({ error: "Admin access required" });
     }
 
     const { limit = 50 } = req.query;
 
     try {
-      const actions = await db.select({
-        id: adminActions.id,
-        userId: adminActions.userId,
-        actionType: adminActions.actionType,
-        targetType: adminActions.targetType,
-        details: adminActions.details,
-        createdAt: adminActions.createdAt
-      })
+      const actions = await db
+        .select({
+          id: adminActions.id,
+          userId: adminActions.userId,
+          actionType: adminActions.actionType,
+          targetType: adminActions.targetType,
+          details: adminActions.details,
+          createdAt: adminActions.createdAt,
+        })
         .from(adminActions)
         .orderBy(desc(adminActions.createdAt))
         .limit(Number(limit));
 
       res.json(actions);
     } catch (error) {
-      console.error('Error fetching recent actions:', error);
-      res.status(500).json({ error: 'Failed to fetch actions' });
+      console.error("Error fetching recent actions:", error);
+      res.status(500).json({ error: "Failed to fetch actions" });
     }
   });
 
