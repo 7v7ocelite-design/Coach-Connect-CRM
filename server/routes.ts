@@ -1436,18 +1436,25 @@ export async function registerRoutes(
     }
   });
 
-  // Get Gmail OAuth URL (alias for frontend compatibility)
+  // Initiate Google OAuth (Redirects to Google Consent Screen)
   app.get("/api/auth/google", async (req, res) => {
     try {
+      // Ensure admin is logged in before linking Gmail
+      if (!(req.session as any)?.isAdmin) {
+        return res.redirect("/admin/login?error=auth_required");
+      }
+      
       const { gmailService } = await import("./services/gmail");
       if (!gmailService.isConfigured()) {
-        return res.status(400).json({ error: "Gmail API not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET." });
+        return res.redirect("/admin/settings?error=gmail_not_configured");
       }
+      
+      // Generate the Google Auth URL and redirect the user immediately
       const url = gmailService.getAuthUrl();
-      res.json({ url });
+      res.redirect(url);
     } catch (error: any) {
       console.error("[Gmail] OAuth URL error:", error);
-      res.status(500).json({ error: error.message });
+      res.redirect("/admin/settings?error=oauth_init_failed");
     }
   });
 

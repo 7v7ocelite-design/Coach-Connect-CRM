@@ -1,10 +1,8 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import Layout from "@/components/Layout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
 import { 
   Bot, 
   Sparkles, 
@@ -22,25 +20,21 @@ import {
   Users as UsersIcon,
   BarChart3
 } from "lucide-react";
-import CoachMovementManager from "@/components/admin/CoachMovementManager";
 import IntelDashboard from "@/components/admin/IntelDashboard";
 import ResearchAgentDashboard from "@/components/admin/ResearchAgentDashboard";
 import GMDiscoveryDashboard from "@/components/GMDiscoveryDashboard";
 import { CoachMovementsAdmin } from "@/components/admin/CoachMovementsAdmin";
-import AdminDuplicates from "@/pages/AdminDuplicates";
 import AdminBoard from "@/components/admin/AdminBoard";
 import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
 import AdminLeads from "@/pages/AdminLeads";
 import DepthChartsAdminTab from "@/components/admin/DepthChartsAdminTab";
 import { Badge } from "@/components/ui/badge";
-import { motion, AnimatePresence } from "framer-motion";
-import { Label } from "@/components/ui/label";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import { HudStatCard } from "@/components/ncaa";
 
 export default function Admin() {
   const [, setLocation] = useLocation();
-  const queryClient = useQueryClient();
   
   const { data: authStatus, isLoading: authLoading, error: authError } = useQuery({
     queryKey: ["/api/admin/check"],
@@ -103,26 +97,6 @@ export default function Admin() {
     return null;
   }
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      uploadMutation.mutate(file);
-    }
-  };
-
-  const startScan = () => {
-    setIsScanning(true);
-    setTimeout(() => {
-      setFoundLeads([
-        { name: "Lincoln Riley", school: "USC", email: "lriley@usc.edu", confidence: "High" },
-        { name: "Brian Kelly", school: "LSU", email: "bkelly@lsu.edu", confidence: "Medium" },
-        { name: "Kirby Smart", school: "Georgia", email: "ksmart@uga.edu", confidence: "High" },
-      ]);
-      setIsScanning(false);
-    }, 2500);
-  };
-
-
   return (
     <Layout>
       <motion.div 
@@ -137,9 +111,9 @@ export default function Admin() {
             </div>
             <div>
               <h1 className="text-3xl md:text-4xl font-heading font-bold tracking-wider text-foreground">
-                ADMIN OPS CENTER
+                COMMAND CENTER
               </h1>
-              <p className="text-sm text-muted-foreground">System Control & AI Automation</p>
+              <p className="text-sm text-muted-foreground">Real-Time Intel & Analytics Dashboard</p>
             </div>
           </div>
 
@@ -155,7 +129,7 @@ export default function Admin() {
               className="border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white"
               data-testid="button-command-center"
             >
-              <Activity className="mr-1 h-4 w-4" /> Dashboard
+              <Activity className="mr-1 h-4 w-4" /> Intel
             </Button>
             <Button 
               variant="outline" 
@@ -296,7 +270,7 @@ export default function Admin() {
 
           <TabsContent value="movements" className="mt-6">
             <Tabs defaultValue="alerts" className="w-full">
-              <TabsList className="grid w-full grid-cols-4 h-10 mb-4">
+              <TabsList className="grid w-full grid-cols-2 h-10 mb-4">
                 <TabsTrigger value="alerts" data-testid="tab-movement-alerts" className="relative">
                   Movement Alerts
                   {movementAlertsCount?.count > 0 && (
@@ -308,24 +282,12 @@ export default function Admin() {
                 <TabsTrigger value="detection" data-testid="tab-movement-detection">
                   Auto Detection
                 </TabsTrigger>
-                <TabsTrigger value="manual" data-testid="tab-movement-manual">
-                  Manual Tracking
-                </TabsTrigger>
-                <TabsTrigger value="duplicates" data-testid="tab-duplicates">
-                  Duplicates
-                </TabsTrigger>
               </TabsList>
               <TabsContent value="alerts">
                 <MovementAlertsAdmin />
               </TabsContent>
               <TabsContent value="detection">
                 <CoachMovementsAdmin />
-              </TabsContent>
-              <TabsContent value="manual">
-                <CoachMovementManager />
-              </TabsContent>
-              <TabsContent value="duplicates">
-                <AdminDuplicates />
               </TabsContent>
             </Tabs>
           </TabsContent>

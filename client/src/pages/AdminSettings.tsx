@@ -91,22 +91,10 @@ export default function AdminSettings() {
     }
   });
 
-  const connectGmailMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/auth/google", { credentials: "include" });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        toast({ title: "Error", description: "Could not get Gmail authorization URL", variant: "destructive" });
-      }
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to initiate Gmail connection", variant: "destructive" });
-    }
-  });
+  const handleConnectGmail = () => {
+    // Direct redirect to Google OAuth - the server will handle the redirect
+    window.location.href = "/api/auth/google";
+  };
 
   const disconnectGmailMutation = useMutation({
     mutationFn: async () => {
@@ -248,15 +236,10 @@ export default function AdminSettings() {
                   <Button 
                     variant="default"
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={() => connectGmailMutation.mutate()}
-                    disabled={connectGmailMutation.isPending}
+                    onClick={handleConnectGmail}
                     data-testid="button-connect-gmail"
                   >
-                    {connectGmailMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Mail className="h-4 w-4 mr-2" />
-                    )}
+                    <Mail className="h-4 w-4 mr-2" />
                     Connect Gmail
                   </Button>
                 </div>
