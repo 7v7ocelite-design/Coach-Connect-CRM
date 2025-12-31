@@ -9919,5 +9919,82 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 5. LOG EMAIL SENT ON BEHALF OF USER (Specialized Concierge Action)
+  // This logs the action, adds a visible note, AND updates board status
+  app.post('/api/admin/users/:userId/email-coach', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+    const { coachId, coachEmail, coachName, subject, body } = req.body;
+
+    if (!coachId || !coachEmail) {
+      return res.status(400).json({ error: 'Coach ID and email are required' });
+    }
+
+    try {
+      // Get user info for context
+      const [user] = await db.select({
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+        position: users.position
+      }).from(users).where(eq(users.id, userId));
+
+      const userName = user?.firstName && user?.lastName 
+        ? `${user.firstName} ${user.lastName}` 
+        : user?.email;
+
+      // Log to admin_actions (audit trail)
+      await db.insert(adminActions).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        actionType: 'email_sent',
+        targetType: 'coach',
+        targetId: coachId,
+        details: {
+          coachName,
+          coachEmail,
+          subject,
+          bodyPreview: body?.substring(0, 200),
+          sentAt: new Date().toISOString(),
+          sentOnBehalfOf: userName
+        }
+      });
+
+      // Add a note visible to user (they see "Email sent to Coach X")
+      await db.insert(adminNotes).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        note: `Email sent to ${coachName} (${coachEmail}) - Subject: "${subject}"`,
+        noteType: 'email_log',
+        isVisibleToUser: true,
+        relatedCoachId: coachId
+      });
+
+      // Update coach status on user's board to "Contacted"
+      await db.update(savedCoaches)
+        .set({ 
+          status: 'Contacted', 
+          updatedAt: new Date() 
+        })
+        .where(and(
+          eq(savedCoaches.userId, userId),
+          eq(savedCoaches.coachId, coachId)
+        ));
+
+      console.log(`[ADMIN] Logged email to ${coachName} for user ${userId}`);
+      res.json({ 
+        success: true, 
+        message: `Email logged for ${coachName}`,
+        boardStatusUpdated: true
+      });
+    } catch (error) {
+      console.error('Error logging email:', error);
+      res.status(500).json({ error: 'Failed to log email' });
+    }
+  });
+
   return httpServer;
 }
