@@ -24,6 +24,9 @@ import {
   depthChartPlayers,
   users,
   playerLeads,
+  savedCoaches,
+  adminNotes,
+  adminActions,
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
