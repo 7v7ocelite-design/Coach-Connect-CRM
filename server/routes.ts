@@ -27,6 +27,7 @@ import {
   savedCoaches,
   adminNotes,
   adminActions,
+  userNotifications,
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
