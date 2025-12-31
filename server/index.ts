@@ -9,7 +9,7 @@ import Stripe from 'stripe';
 import { WebhookHandlers } from "./webhookHandlers";
 import crypto from "crypto";
 import { storage } from "./storage";
-import XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { readFileSync, existsSync } from "fs";
 import { type InsertCoach } from "@shared/schema";
 import pg from "pg";
@@ -60,10 +60,13 @@ async function seedCoachesIfEmpty() {
     }
 
     const buffer = readFileSync(excelPath);
-    const workbook = XLSX.read(buffer, { type: "buffer" });
-    const sheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const worksheet = workbook.worksheets[0];
+    const rows: any[][] = [];
+    worksheet.eachRow({ includeEmpty: true }, (row) => {
+      rows.push(row.values as any[]);
+    });
 
     const results = { added: 0, skipped: 0, errors: 0 };
 

@@ -1,7 +1,7 @@
 // @ts-nocheck
 // @ts-nocheck
 // @ts-nocheck
-import XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { storage } from "./storage";
 import { type InsertCoach } from "@shared/schema";
 import { readFileSync } from "fs";
@@ -10,10 +10,13 @@ async function importCoaches() {
   console.log("📁 Reading Excel file...");
   
   const buffer = readFileSync("attached_assets/New_College_Coaches_Report-2025-12-11-10-18-53_1765484183501.xlsx");
-  const workbook = XLSX.read(buffer, { type: "buffer" });
-  const sheetName = workbook.SheetNames[0];
-  const sheet = workbook.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const worksheet = workbook.worksheets[0];
+  const rows: any[][] = [];
+  worksheet.eachRow({ includeEmpty: true }, (row) => {
+    rows.push(row.values as any[]);
+  });
   
   console.log(`Found ${rows.length} total rows`);
   

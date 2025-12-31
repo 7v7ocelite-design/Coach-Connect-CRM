@@ -31,7 +31,7 @@ import {
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import Papa from "papaparse";
 import Anthropic from "@anthropic-ai/sdk";
 import { getStripeClient, getStripePublishableKey } from "./stripeClient";
@@ -6619,10 +6619,19 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
           file.originalname.endsWith(".xlsx") ||
           file.originalname.endsWith(".xls")
         ) {
-          const workbook = XLSX.read(file.buffer, { type: "buffer" });
-          const sheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[sheetName];
-          rows = XLSX.utils.sheet_to_json(sheet);
+          const workbook = new ExcelJS.Workbook();
+          await workbook.xlsx.load(file.buffer);
+          const worksheet = workbook.worksheets[0];
+          rows = [];
+          worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+            if (rowNumber === 1) return; // Skip header if needed
+            const rowData: any = {};
+            row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+              const header = worksheet.getRow(1).getCell(colNumber).value;
+              rowData[header as string] = cell.value;
+            });
+            rows.push(rowData);
+          });
         } else {
           return res
             .status(400)
@@ -8712,10 +8721,19 @@ Example State University,Eagles,NCAA Division I FBS,Big 12 Conference,Red & Gold
           });
           rows = parsed.data as any[];
         } else if (filename.endsWith(".xlsx") || filename.endsWith(".xls")) {
-          const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
-          const sheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[sheetName];
-          rows = XLSX.utils.sheet_to_json(sheet);
+          const workbook = new ExcelJS.Workbook();
+          await workbook.xlsx.load(req.file.buffer);
+          const worksheet = workbook.worksheets[0];
+          rows = [];
+          worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+            if (rowNumber === 1) return; // Skip header if needed
+            const rowData: any = {};
+            row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+              const header = worksheet.getRow(1).getCell(colNumber).value;
+              rowData[header as string] = cell.value;
+            });
+            rows.push(rowData);
+          });
         } else {
           return res
             .status(400)
