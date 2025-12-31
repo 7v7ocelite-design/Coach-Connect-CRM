@@ -9509,5 +9509,52 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 3. GET SINGLE USER DETAILS (Concierge View)
+  app.get('/api/admin/users/:userId', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId } = req.params;
+
+    try {
+      // Fetch user profile
+      const [user] = await db.select().from(users).where(eq(users.id, userId));
+      if (!user) return res.status(404).json({ error: 'User not found' });
+
+      // Fetch their Board (Saved Coaches with coach details)
+      const board = await db.select({
+        id: savedCoaches.id,
+        status: savedCoaches.status,
+        notes: savedCoaches.notes,
+        createdAt: savedCoaches.createdAt,
+        updatedAt: savedCoaches.updatedAt,
+        coachId: savedCoaches.coachId,
+        coach: coaches
+      })
+        .from(savedCoaches)
+        .leftJoin(coaches, eq(savedCoaches.coachId, coaches.id))
+        .where(eq(savedCoaches.userId, userId))
+        .orderBy(desc(savedCoaches.updatedAt));
+
+      // Fetch Admin Notes (CRM history with this user)
+      const notes = await db.select()
+        .from(adminNotes)
+        .where(eq(adminNotes.userId, userId))
+        .orderBy(desc(adminNotes.createdAt));
+
+      // Fetch Admin Actions (audit trail)
+      const actions = await db.select()
+        .from(adminActions)
+        .where(eq(adminActions.userId, userId))
+        .orderBy(desc(adminActions.createdAt));
+
+      res.json({ user, board, adminNotes: notes, adminActions: actions });
+    } catch (error) {
+      console.error('Error fetching user details:', error);
+      res.status(500).json({ error: 'Failed to fetch user details' });
+    }
+  });
+
   return httpServer;
 }
