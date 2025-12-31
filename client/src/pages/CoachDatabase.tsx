@@ -186,11 +186,11 @@ export default function CoachDatabase() {
   });
 
   // Build coachId → note map for team note badges
-  const coachNoteMap = new Map<number, string>();
+  const coachNoteMap = new Map<string, string>();
   if (userNotesData) {
     for (const note of userNotesData) {
       if (note.relatedCoachId && note.note) {
-        coachNoteMap.set(note.relatedCoachId, note.note);
+        coachNoteMap.set(String(note.relatedCoachId), note.note);
       }
     }
   }
