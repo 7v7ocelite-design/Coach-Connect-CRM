@@ -350,6 +350,33 @@ export default function AdminLeads() {
                               <XCircle className="h-4 w-4" />
                             </Button>
                           )}
+                          {(lead.leadStatus === "new" || lead.leadStatus === "qualified") && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setConvertModal(lead)}
+                              data-testid={`convert-${lead.id}`}
+                              title="Convert to User"
+                              className="text-[#2D6A4F] hover:text-[#1B4332] hover:bg-green-50"
+                            >
+                              <UserPlus className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {lead.leadStatus === "qualified" && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setAssignModal(lead)}
+                              data-testid={`assign-${lead.id}`}
+                              title="Assign to User"
+                              className="text-blue-600 hover:text-blue-800"
+                            >
+                              <UserCheck className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {lead.leadStatus === "converted" && (
+                            <Badge className="bg-green-100 text-green-800">Converted</Badge>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
@@ -371,6 +398,220 @@ export default function AdminLeads() {
           )}
         </CardContent>
       </Card>
+
+      {convertModal && (
+        <ConvertLeadModal
+          lead={convertModal}
+          onClose={() => setConvertModal(null)}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ["/api/admin/leads"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/admin/leads/stats"] });
+            setConvertModal(null);
+          }}
+        />
+      )}
+
+      {assignModal && (
+        <AssignLeadModal
+          lead={assignModal}
+          onClose={() => setAssignModal(null)}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ["/api/admin/leads"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/admin/leads/stats"] });
+            setAssignModal(null);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function ConvertLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClose: () => void; onSuccess: () => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleConvert = async () => {
+    if (!email) {
+      toast({ title: "Error", description: "Email is required", variant: "destructive" });
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/admin/leads/${lead.id}/convert`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          email, 
+          temporaryPassword: password || 'Welcome123!' 
+        })
+      });
+      
+      const data = await res.json();
+      
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to convert');
+      }
+      
+      toast({ title: "Success", description: `Created account for ${lead.playerName}` });
+      onSuccess();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Convert Lead to User</DialogTitle>
+          <DialogDescription>
+            Create a user account for {lead.playerName}
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 py-4">
+          <div className="p-3 bg-muted rounded-lg text-sm">
+            <p><strong>Player:</strong> {lead.playerName}</p>
+            <p><strong>Position:</strong> {lead.position || 'Unknown'}</p>
+            <p><strong>School:</strong> {lead.currentSchool || 'Unknown'}</p>
+            <p><strong>Twitter:</strong> @{lead.twitterHandle}</p>
+          </div>
+          
+          <div>
+            <Label>Email Address *</Label>
+            <Input 
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="player@email.com"
+              data-testid="convert-email-input"
+            />
+          </div>
+          
+          <div>
+            <Label>Temporary Password</Label>
+            <Input 
+              type="text"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Welcome123! (default)"
+              data-testid="convert-password-input"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Leave blank for default: Welcome123!
+            </p>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleConvert} disabled={!email || isLoading} data-testid="convert-submit">
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+            Create Account
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AssignLeadModal({ lead, onClose, onSuccess }: { lead: PlayerLead; onClose: () => void; onSuccess: () => void }) {
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const { data: usersData } = useQuery<{ id: string; firstName: string; lastName: string; email: string }[]>({
+    queryKey: ["/api/admin/users-list"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/users", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch users");
+      return res.json();
+    },
+  });
+
+  const handleAssign = async () => {
+    if (!selectedUserId) {
+      toast({ title: "Error", description: "Please select a user", variant: "destructive" });
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/admin/leads/${lead.id}/assign`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: selectedUserId })
+      });
+      
+      const data = await res.json();
+      
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to assign');
+      }
+      
+      toast({ title: "Success", description: `Assigned ${lead.playerName} to existing user` });
+      onSuccess();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const users = usersData || [];
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Assign Lead to Existing User</DialogTitle>
+          <DialogDescription>
+            Link {lead.playerName} to an existing user account
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 py-4">
+          <div className="p-3 bg-muted rounded-lg text-sm">
+            <p><strong>Player:</strong> {lead.playerName}</p>
+            <p><strong>Position:</strong> {lead.position || 'Unknown'}</p>
+            <p><strong>School:</strong> {lead.currentSchool || 'Unknown'}</p>
+          </div>
+          
+          <div>
+            <Label>Select User</Label>
+            <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+              <SelectTrigger data-testid="assign-user-select">
+                <SelectValue placeholder="Choose a user..." />
+              </SelectTrigger>
+              <SelectContent>
+                {users.map((user) => (
+                  <SelectItem key={user.id} value={user.id}>
+                    {user.firstName} {user.lastName} ({user.email})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">
+              The lead's profile data will fill in any empty fields on the user's profile.
+            </p>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleAssign} disabled={!selectedUserId || isLoading} data-testid="assign-submit">
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+            Assign to User
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
