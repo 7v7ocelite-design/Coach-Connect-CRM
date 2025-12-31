@@ -9667,5 +9667,107 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     }
   });
 
+  // 6. CONCIERGE: UPDATE USER'S BOARD ITEM
+  app.patch('/api/admin/users/:userId/board/:boardId', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId, boardId } = req.params;
+    const { status, notes } = req.body;
+
+    try {
+      // Get current status for audit
+      const [current] = await db.select({
+        status: savedCoaches.status,
+        coachId: savedCoaches.coachId
+      }).from(savedCoaches).where(eq(savedCoaches.id, boardId));
+
+      // Update board item
+      const [updated] = await db.update(savedCoaches)
+        .set({
+          status,
+          notes,
+          updatedAt: new Date()
+        })
+        .where(and(
+          eq(savedCoaches.id, boardId),
+          eq(savedCoaches.userId, userId)
+        ))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ error: 'Board item not found' });
+      }
+
+      // Log to audit trail
+      await db.insert(adminActions).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        actionType: 'status_updated',
+        targetType: 'board',
+        targetId: boardId,
+        details: {
+          oldStatus: current?.status,
+          newStatus: status,
+          notes,
+          updatedAt: new Date().toISOString()
+        }
+      });
+
+      console.log(`[ADMIN] Updated board item ${boardId} for user ${userId}: ${current?.status} → ${status}`);
+      res.json(updated);
+    } catch (error) {
+      console.error('Error updating board item:', error);
+      res.status(500).json({ error: 'Failed to update board item' });
+    }
+  });
+
+  // 7. CONCIERGE: REMOVE COACH FROM USER BOARD
+  app.delete('/api/admin/users/:userId/board/:boardId', async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { userId, boardId } = req.params;
+
+    try {
+      // Get coach info before delete for audit
+      const [item] = await db.select({
+        coachId: savedCoaches.coachId
+      }).from(savedCoaches).where(eq(savedCoaches.id, boardId));
+
+      const [deleted] = await db.delete(savedCoaches)
+        .where(and(
+          eq(savedCoaches.id, boardId),
+          eq(savedCoaches.userId, userId)
+        ))
+        .returning();
+
+      if (!deleted) {
+        return res.status(404).json({ error: 'Board item not found' });
+      }
+
+      // Log to audit trail
+      await db.insert(adminActions).values({
+        userId,
+        adminId: (req.session as any).adminId,
+        actionType: 'coach_removed',
+        targetType: 'board',
+        targetId: boardId,
+        details: {
+          coachId: item?.coachId,
+          removedAt: new Date().toISOString()
+        }
+      });
+
+      console.log(`[ADMIN] Removed board item ${boardId} from user ${userId}'s board`);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error removing board item:', error);
+      res.status(500).json({ error: 'Failed to remove board item' });
+    }
+  });
+
   return httpServer;
 }
