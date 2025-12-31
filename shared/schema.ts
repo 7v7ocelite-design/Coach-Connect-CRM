@@ -748,6 +748,8 @@ export const userProfiles = pgTable("user_profiles", {
   preferredStates: text("preferred_states"),
   preferredRegions: text("preferred_regions").array(),
   statsSummary: text("stats_summary"),
+  stats: jsonb("stats"),
+  offersReceived: jsonb("offers_received"),
   bio: text("bio"),
   twitterHandle: text("twitter_handle"),
   hudlLink: text("hudl_link"),

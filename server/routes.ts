@@ -3545,6 +3545,9 @@ export async function registerRoutes(
         return res.json({ user: null, hasActiveSubscription: false });
       }
 
+      // Get additional profile data
+      const [profileData] = await db.select().from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
+
       const hasActiveSubscription = user.subscriptionStatus === "active";
 
       res.json({
@@ -3556,11 +3559,12 @@ export async function registerRoutes(
           gpa: user.gpa,
           eligibilityYears: user.eligibilityYears,
           levelOfPlay: user.levelOfPlay,
-          stats: user.stats,
+          stats: profileData?.stats || user.stats,
           twitterHandle: user.twitterHandle,
           phone: user.phone,
           highlightsUrl: user.highlightsUrl,
           profileCompleted: user.profileCompleted,
+          offersReceived: profileData?.offersReceived || null,
         },
         hasActiveSubscription,
         subscriptionStatus: user.subscriptionStatus,
@@ -3580,7 +3584,7 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const { position, gpa, eligibilityYears, levelOfPlay, stats, twitterHandle, phone, highlightsUrl, profileCompleted } = req.body;
+      const { position, gpa, eligibilityYears, levelOfPlay, stats, email, twitterHandle, phone, highlightsUrl, offersReceived, profileCompleted } = req.body;
 
       await db.update(users)
         .set({
@@ -3595,6 +3599,35 @@ export async function registerRoutes(
           profileCompleted: profileCompleted ?? false,
         })
         .where(eq(users.id, userId));
+
+      // Also update user_profiles if exists
+      const existingProfile = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1);
+      if (existingProfile.length > 0) {
+        await db.update(userProfiles)
+          .set({
+            position: position || null,
+            email: email || null,
+            twitterHandle: twitterHandle || null,
+            phone: phone || null,
+            hudlLink: highlightsUrl || null,
+            stats: stats || null,
+            offersReceived: offersReceived || null,
+            eligibilityYears: eligibilityYears || null,
+          })
+          .where(eq(userProfiles.userId, userId));
+      } else if (position || email || twitterHandle || phone) {
+        await db.insert(userProfiles).values({
+          userId: userId,
+          position: position || null,
+          email: email || null,
+          twitterHandle: twitterHandle || null,
+          phone: phone || null,
+          hudlLink: highlightsUrl || null,
+          stats: stats || null,
+          offersReceived: offersReceived || null,
+          eligibilityYears: eligibilityYears || null,
+        });
+      }
 
       res.json({ success: true });
     } catch (error) {

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { User, GraduationCap, BarChart3, Phone, Check, ArrowRight, ArrowLeft } from "lucide-react";
+import { User, GraduationCap, BarChart3, Phone, Check, ArrowRight, ArrowLeft, Mail, Copy, CheckCircle } from "lucide-react";
 
 const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K', 'P', 'ATH'];
 const LEVELS = ['FBS', 'FCS', 'D2', 'D3', 'NAIA', 'JUCO'];
@@ -95,9 +95,11 @@ interface FormData {
   eligibilityYears: string;
   levelOfPlay: string;
   stats: Record<string, string>;
+  email: string;
   twitterHandle: string;
   phone: string;
   highlightsUrl: string;
+  offersReceived: string;
 }
 
 export default function ProfileWizard() {
@@ -120,10 +122,13 @@ export default function ProfileWizard() {
     eligibilityYears: '',
     levelOfPlay: '',
     stats: {},
+    email: '',
     twitterHandle: '',
     phone: '',
     highlightsUrl: '',
+    offersReceived: '',
   });
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (meData?.user) {
@@ -133,15 +138,22 @@ export default function ProfileWizard() {
         eligibilityYears: meData.user.eligibilityYears?.toString() || '',
         levelOfPlay: meData.user.levelOfPlay || '',
         stats: meData.user.stats || {},
+        email: meData.user.email || '',
         twitterHandle: meData.user.twitterHandle || '',
         phone: meData.user.phone || '',
         highlightsUrl: meData.user.highlightsUrl || '',
+        offersReceived: Array.isArray(meData.user.offersReceived) 
+          ? meData.user.offersReceived.join(', ') 
+          : '',
       });
     }
   }, [meData]);
 
   const updateProfile = useMutation({
     mutationFn: async (data: FormData & { profileCompleted: boolean }) => {
+      const offersArray = data.offersReceived
+        ? data.offersReceived.split(',').map(s => s.trim()).filter(Boolean)
+        : [];
       const res = await fetch('/api/user/profile', {
         method: 'PATCH',
         credentials: 'include',
@@ -152,9 +164,11 @@ export default function ProfileWizard() {
           eligibilityYears: data.eligibilityYears ? parseInt(data.eligibilityYears) : null,
           levelOfPlay: data.levelOfPlay,
           stats: data.stats,
+          email: data.email || null,
           twitterHandle: data.twitterHandle,
           phone: data.phone,
           highlightsUrl: data.highlightsUrl,
+          offersReceived: offersArray.length > 0 ? offersArray : null,
           profileCompleted: data.profileCompleted,
         }),
       });
@@ -341,6 +355,18 @@ export default function ProfileWizard() {
             {step === 3 && (
               <>
                 <div className="space-y-2">
+                  <Label htmlFor="email">Email Address</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="your@email.com"
+                    value={formData.email}
+                    onChange={(e) => updateFormData('email', e.target.value)}
+                    data-testid="input-email"
+                  />
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="twitter">Twitter Handle</Label>
                   <Input
                     id="twitter"
@@ -374,6 +400,89 @@ export default function ProfileWizard() {
                     data-testid="input-highlights"
                   />
                 </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="offers">Offers Received (comma-separated)</Label>
+                  <Input
+                    id="offers"
+                    placeholder="Ohio State, Michigan, Alabama..."
+                    value={formData.offersReceived}
+                    onChange={(e) => updateFormData('offersReceived', e.target.value)}
+                    data-testid="input-offers"
+                  />
+                  <p className="text-xs text-muted-foreground">Enter school names separated by commas</p>
+                </div>
+
+                {(formData.email || formData.twitterHandle || formData.phone) && (
+                  <div className="border-t pt-4 mt-4">
+                    <Label className="mb-3 block">Quick Contact Actions</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {formData.email && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => window.open(`mailto:${formData.email}`, '_blank')}
+                          className="text-blue-600 border-blue-200 hover:bg-blue-50"
+                          data-testid="button-send-email"
+                        >
+                          <Mail className="w-4 h-4 mr-1.5" />
+                          Send Email
+                        </Button>
+                      )}
+                      
+                      {formData.twitterHandle && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const handle = formData.twitterHandle.replace('@', '');
+                            window.open(`https://twitter.com/intent/tweet?text=@${handle}`, '_blank');
+                          }}
+                          className="text-sky-500 border-sky-200 hover:bg-sky-50"
+                          data-testid="button-tweet-at"
+                        >
+                          <svg className="w-4 h-4 mr-1.5" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                          </svg>
+                          Tweet @
+                        </Button>
+                      )}
+                      
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const contactInfo = [
+                            formData.email && `Email: ${formData.email}`,
+                            formData.phone && `Phone: ${formData.phone}`,
+                            formData.twitterHandle && `Twitter: ${formData.twitterHandle}`,
+                          ].filter(Boolean).join('\n');
+                          navigator.clipboard.writeText(contactInfo);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 2000);
+                          toast({ title: "Copied!", description: "Contact info copied to clipboard" });
+                        }}
+                        className={copied ? "text-green-600 border-green-200 bg-green-50" : "text-gray-600 border-gray-200 hover:bg-gray-50"}
+                        data-testid="button-copy-contact"
+                      >
+                        {copied ? (
+                          <>
+                            <CheckCircle className="w-4 h-4 mr-1.5" />
+                            Copied!
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-4 h-4 mr-1.5" />
+                            Copy Contact
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
 
