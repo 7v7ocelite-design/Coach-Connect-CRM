@@ -1,0 +1,113 @@
+## MASTER ARCHITECTURAL MANIFEST & CONTEXT
+# This document defines the strict constraints for this codebase. Follow these rules exactly.
+
+# ============================================
+# 1. AUTHENTICATION PATTERN (⛔ HARD CONSTRAINT)
+# ============================================
+# We use Custom Express Sessions, NOT Supabase Auth.
+# Do NOT use `supabase.auth.getUser()` or RLS policies dependent on `auth.uid()`.
+
+# Backend Auth Pattern (server/routes.ts):
+const userId = String(req.session?.userId || '');
+const isAdmin = (req.session as any)?.isAdmin;
+const adminId = (req.session as any)?.adminId;
+
+# Frontend Auth Pattern (all fetch calls):
+fetch('/api/endpoint', { credentials: 'include' })
+
+# ============================================
+# 2. ID TYPE RULES (⛔ CRITICAL - PREVENTS POSTGRES ERRORS)
+# ============================================
+# Different tables use different ID types. Use the correct conversion:
+
+# INTEGER IDs (use parseInt):
+# - coaches.id → parseInt(req.params.id)
+
+# VARCHAR/UUID IDs (use String, NO parseInt):
+# - users.id → String(req.params.userId)
+# - schools.id → String(req.params.schoolId)
+# - user_watchlist.userId → String()
+# - user_watchlist.schoolId → String()
+# - saved_coaches.id → String()
+# - admin_notes.id → String()
+# - admin_actions.id → String()
+# - player_leads.id → String()
+# - coach_interactions.id → String()
+
+# ============================================
+# 3. DATABASE SCHEMA FIELD NAMES
+# ============================================
+# A. Coaches Table (INTEGER ID):
+#    - firstName, lastName (NOT 'name')
+#    - school (school name)
+#    - position (coach's position)
+#    - email, phone, twitter
+
+# B. Users Table (VARCHAR ID):
+#    - id, email, name
+#    - position (player's position)
+#    - gpa, eligibilityYears, levelOfPlay
+#    - subscriptionStatus, subscriptionTier
+#    - profileCompleted
+
+# C. Admin Tables (UUID IDs):
+#    - admin_notes: id, userId, adminId, note, noteType, isVisibleToUser, relatedCoachId
+#    - admin_actions: id, userId, adminId, actionType, targetType, targetId, details
+
+# D. Watchlist Tables (VARCHAR IDs):
+#    - user_watchlist: id, userId, schoolId, notes
+#    - schools: id, name, division, state
+
+# ============================================
+# 4. CORE WORKFLOWS
+# ============================================
+# A. Lead Pipeline (Input):
+#    Twitter → Apify → n8n → player_leads (Supabase) → Admin Leads Dashboard → Verify/Convert
+
+# B. Concierge Service (Output):
+#    Admin logs action → admin_actions table
+#    Admin adds note (isVisibleToUser: true) → admin_notes table
+#    User sees shared notes via GET /api/user/notes
+
+# C. User Board:
+#    User saves coach → saved_coaches table
+#    Admin updates status → PATCH /api/admin/users/:userId/board/:boardId
+#    Admin logs email/call → POST /api/admin/users/:userId/email-coach or log-call
+
+# ============================================
+# 5. API ENDPOINT PATTERNS
+# ============================================
+# Admin endpoints: /api/admin/... (require isAdmin check)
+# User endpoints: /api/user/... (require userId check)
+# Public endpoints: /api/... (no auth required)
+
+# Admin check pattern:
+if (!(req.session as any)?.isAdmin) {
+  return res.status(403).json({ error: 'Admin access required' });
+}
+
+# User check pattern:
+if (!req.session?.userId) {
+  return res.status(401).json({ error: 'Not authenticated' });
+}
+
+# ============================================
+# 6. CURRENT BUILD STATUS
+# ============================================
+# ✅ Complete: Segments 1-4 (Schema, APIs, Admin UI)
+# ✅ Complete: Admin Leads Dashboard (/admin/leads)
+# ✅ Complete: Admin Outreach Tab (/admin/outreach)
+# ✅ Complete: Admin Users Tab (/admin/users)
+# 🔄 In Progress: AdminUserDetail page
+# ⏳ Next: Segment 5 (User-Facing Notes Display)
+
+# ============================================
+# ACTION REQUIRED
+# ============================================
+# Acknowledge this manifest. Confirm you will:
+# 1. Use req.session for authentication (not Supabase Auth)
+# 2. Use String() for UUID/VARCHAR IDs
+# 3. Use parseInt() only for coaches.id (integer)
+# 4. Use correct field names per table
+
+Respond with "MANIFEST ACKNOWLEDGED" and summarize the key constraints.
