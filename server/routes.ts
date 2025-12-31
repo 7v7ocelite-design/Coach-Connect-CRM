@@ -3797,6 +3797,58 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
   // ===== COACH ROUTES =====
 
+  // ============================================
+  // COACH TWITTER HANDLES API (for Apify/n8n)
+  // ============================================
+
+  app.get('/api/coaches/twitter-handles', async (req, res) => {
+    const { limit = 100, prioritize = 'gm' } = req.query;
+    
+    try {
+      let query = db.select({
+        id: coaches.id,
+        firstName: coaches.firstName,
+        lastName: coaches.lastName,
+        school: coaches.schoolName,
+        position: coaches.positionTitle,
+        twitter: coaches.socialMedia
+      })
+      .from(coaches)
+      .where(sql`${coaches.socialMedia} IS NOT NULL AND ${coaches.socialMedia} != ''`);
+      
+      if (prioritize === 'gm') {
+        query = query.orderBy(
+          sql`CASE 
+            WHEN LOWER(${coaches.positionTitle}) LIKE '%director%' THEN 1
+            WHEN LOWER(${coaches.positionTitle}) LIKE '%gm%' THEN 1
+            WHEN LOWER(${coaches.positionTitle}) LIKE '%general manager%' THEN 1
+            WHEN LOWER(${coaches.positionTitle}) LIKE '%coordinator%' THEN 2
+            WHEN LOWER(${coaches.positionTitle}) LIKE '%head coach%' THEN 3
+            ELSE 4
+          END`
+        );
+      }
+      
+      const results = await query.limit(Number(limit));
+      
+      const handles = results.map(c => ({
+        id: c.id,
+        handle: c.twitter?.replace('@', ''),
+        name: `${c.firstName} ${c.lastName}`,
+        school: c.school,
+        position: c.position
+      })).filter(c => c.handle);
+      
+      res.json({
+        count: handles.length,
+        handles
+      });
+    } catch (error) {
+      console.error('Error fetching Twitter handles:', error);
+      res.status(500).json({ error: 'Failed to fetch handles' });
+    }
+  });
+
   // Smart search endpoint with intelligent matching
   app.get("/api/coaches/search", coachesLimiter, async (req, res) => {
     try {
