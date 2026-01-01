@@ -11935,13 +11935,34 @@ If tweet is not about transfer portal, set isRelevant: false.`,
   // INTERNAL ANALYTICS API
   // ============================================
 
-  // Log page view - public endpoint
-  app.post("/api/analytics/pageview", async (req, res) => {
+  // Rate limit for analytics endpoint - 30 requests per minute per IP
+  const analyticsRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    message: { error: "Too many requests" },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  // Log page view - public endpoint with rate limiting
+  app.post("/api/analytics/pageview", analyticsRateLimiter, async (req, res) => {
     try {
       const { path, visitorId, referrer } = req.body;
       
+      // Validate required fields
       if (!path || !visitorId) {
         return res.status(400).json({ error: "path and visitorId required" });
+      }
+
+      // Validate visitorId format (UUID format)
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(visitorId)) {
+        return res.status(400).json({ error: "Invalid visitorId format" });
+      }
+
+      // Validate path length
+      if (path.length > 500) {
+        return res.status(400).json({ error: "Path too long" });
       }
 
       const userId = (req.session as any)?.userId || null;
@@ -11949,11 +11970,11 @@ If tweet is not about transfer portal, set isRelevant: false.`,
       const country = req.headers["cf-ipcountry"] as string || null;
 
       await db.insert(pageViews).values({
-        path,
+        path: path.substring(0, 500),
         visitorId,
         userId,
-        userAgent,
-        referrer: referrer || null,
+        userAgent: userAgent?.substring(0, 500) || null,
+        referrer: referrer?.substring(0, 1000) || null,
         country,
       });
 
