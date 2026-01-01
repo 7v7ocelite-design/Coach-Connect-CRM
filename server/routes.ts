@@ -4101,6 +4101,9 @@ export async function registerRoutes(
           highlightsUrl: profileData?.hudlLink || user.highlightsUrl,
           profileCompleted: user.profileCompleted,
           offersReceived: profileData?.offersReceived || null,
+          // Gmail status - but NOT the actual tokens
+          gmailConnected: user.gmailConnected || false,
+          gmailEmail: user.gmailEmail || null,
         },
         hasActiveSubscription,
         subscriptionStatus: user.subscriptionStatus,
