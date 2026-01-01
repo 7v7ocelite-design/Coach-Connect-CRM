@@ -1,0 +1,325 @@
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { Mail, ExternalLink, Copy, Check, AlertCircle } from 'lucide-react';
+
+interface Coach {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  schoolName?: string;
+  positionTitle?: string;
+}
+
+interface UserEmailModalProps {
+  coach: Coach;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+const EMAIL_TEMPLATES = {
+  introduction: {
+    name: 'Introduction',
+    subject: '{{Position}} from {{CurrentSchool}} - Transfer Portal Inquiry',
+    body: `Dear Coach {{CoachName}},
+
+My name is {{PlayerName}} and I am a {{Position}} currently in the transfer portal. I am reaching out because I am very interested in the {{School}} program.
+
+A little about me:
+- Position: {{Position}}
+- GPA: {{GPA}}
+- Current/Previous School: {{CurrentSchool}}
+
+I believe I can make a meaningful contribution to your team and would welcome the opportunity to discuss how I might fit into your program.
+
+{{HighlightVideo}}
+
+Thank you for your time and consideration. I look forward to hearing from you.
+
+Best regards,
+{{PlayerName}}
+{{PlayerEmail}}
+{{PlayerPhone}}`
+  },
+  
+  highlights: {
+    name: 'Sending Film',
+    subject: 'Game Film - {{PlayerName}} ({{Position}})',
+    body: `Dear Coach {{CoachName}},
+
+I hope this message finds you well. My name is {{PlayerName}} and I am a {{Position}} in the transfer portal.
+
+I wanted to share my highlight film with you:
+{{HighlightVideo}}
+
+Quick stats:
+- Position: {{Position}}
+- GPA: {{GPA}}
+- School: {{CurrentSchool}}
+
+I would love the opportunity to speak with you about the {{School}} program.
+
+Thank you for your time.
+
+Best regards,
+{{PlayerName}}
+{{PlayerEmail}}
+{{PlayerPhone}}`
+  },
+  
+  followUp: {
+    name: 'Checking In',
+    subject: 'Following Up - {{PlayerName}} ({{Position}})',
+    body: `Dear Coach {{CoachName}},
+
+I hope you're doing well. I wanted to follow up on my previous message regarding my interest in the {{School}} program.
+
+I remain very interested in the opportunity to contribute to your team as a {{Position}}.
+
+If you have any questions or would like to schedule a call, please don't hesitate to reach out.
+
+{{HighlightVideo}}
+
+Thank you again for your consideration.
+
+Best regards,
+{{PlayerName}}
+{{PlayerEmail}}
+{{PlayerPhone}}`
+  }
+};
+
+export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProps) {
+  const { toast } = useToast();
+  const [copied, setCopied] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<string>('introduction');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  
+  const { data: meData } = useQuery({
+    queryKey: ['/api/me'],
+    queryFn: () => fetch('/api/me', { credentials: 'include' }).then(r => r.json())
+  });
+
+  const { data: profileData } = useQuery({
+    queryKey: ['/api/profile'],
+    queryFn: () => fetch('/api/profile', { credentials: 'include' }).then(r => r.json()),
+    enabled: !!meData?.user
+  });
+
+  const user = meData?.user;
+  const profile = profileData;
+
+  const injectData = (text: string): string => {
+    if (!text) return '';
+    
+    const playerName = profile?.firstName && profile?.lastName 
+      ? `${profile.firstName} ${profile.lastName}` 
+      : user?.name || '[Your Name]';
+    
+    const replacements: Record<string, string> = {
+      '{{CoachName}}': coach.lastName || 'Coach',
+      '{{School}}': coach.schoolName || 'your program',
+      '{{PlayerName}}': playerName,
+      '{{Position}}': profile?.position || '[Your Position]',
+      '{{GPA}}': profile?.gpa ? String(profile.gpa) : '[Your GPA]',
+      '{{CurrentSchool}}': profile?.currentSchool || '[Your School]',
+      '{{PlayerEmail}}': profile?.email || user?.email || '',
+      '{{PlayerPhone}}': profile?.phone || '',
+      '{{HighlightVideo}}': profile?.highlightsUrl 
+        ? `Highlight Film: ${profile.highlightsUrl}` 
+        : '[Add your highlight video link]',
+    };
+
+    let result = text;
+    for (const [placeholder, value] of Object.entries(replacements)) {
+      result = result.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), value);
+    }
+    return result;
+  };
+
+  useEffect(() => {
+    if (coach && selectedTemplate) {
+      const template = EMAIL_TEMPLATES[selectedTemplate as keyof typeof EMAIL_TEMPLATES];
+      if (template) {
+        setSubject(injectData(template.subject));
+        setBody(injectData(template.body));
+      }
+    }
+  }, [selectedTemplate, coach, user, profile]);
+
+  const logInteraction = async (type: string) => {
+    try {
+      await fetch('/api/coach-interactions', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          coachId: coach.id, 
+          actionType: type, 
+          notes: `Template: ${selectedTemplate}, Subject: ${subject}` 
+        })
+      });
+    } catch (e) {
+      console.log('Failed to log interaction');
+    }
+  };
+
+  const handleOpenMailApp = () => {
+    const mailtoSubject = encodeURIComponent(subject);
+    const mailtoBody = encodeURIComponent(body);
+    const mailtoLink = `mailto:${coach.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
+    
+    if (mailtoLink.length > 1900) {
+      toast({ 
+        title: 'Long email detected', 
+        description: 'If your mail app opens blank, use "Copy Message" instead.',
+        variant: 'default'
+      });
+    }
+    
+    logInteraction('email');
+    
+    window.open(mailtoLink, '_blank');
+    
+    toast({ 
+      title: 'Opening your email app...', 
+      description: 'Complete sending in your mail application' 
+    });
+    
+    onOpenChange(false);
+  };
+
+  const handleCopyBody = () => {
+    const fullText = `To: ${coach.email}\nSubject: ${subject}\n\n${body}`;
+    navigator.clipboard.writeText(fullText);
+    setCopied(true);
+    logInteraction('email');
+    toast({ title: 'Copied to clipboard!', description: 'Paste into your email app' });
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const totalLength = subject.length + body.length;
+  const isLongEmail = totalLength > 1500;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Mail className="h-5 w-5 text-green-600" />
+            Email Coach {coach.lastName}
+          </DialogTitle>
+          <DialogDescription>
+            Customize your message, then send from your email app
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div>
+            <Label className="text-sm font-medium">Email Template</Label>
+            <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
+              <SelectTrigger data-testid="select-email-template">
+                <SelectValue placeholder="Choose a template" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="introduction">Introduction</SelectItem>
+                <SelectItem value="highlights">Sending Film</SelectItem>
+                <SelectItem value="followUp">Checking In</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label className="text-sm font-medium">To</Label>
+            <Input value={coach.email} disabled className="bg-gray-50" data-testid="input-email-to" />
+          </div>
+
+          <div>
+            <Label className="text-sm font-medium">Subject</Label>
+            <Input 
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Email subject line"
+              data-testid="input-email-subject"
+            />
+          </div>
+
+          <div>
+            <Label className="text-sm font-medium">Message</Label>
+            <Textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={14}
+              className="font-mono text-sm"
+              placeholder="Write your message..."
+              data-testid="textarea-email-body"
+            />
+            {isLongEmail && (
+              <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                Long message - consider using "Copy Message" if mail app opens blank
+              </p>
+            )}
+          </div>
+
+          <div className="bg-green-50 border border-green-200 p-3 rounded-lg text-sm text-green-800">
+            <strong>Tips for a great email:</strong>
+            <ul className="list-disc list-inside mt-1 space-y-1">
+              <li>Keep it concise and professional</li>
+              <li>Include your highlight video link</li>
+              <li>Mention why you're interested in their specific program</li>
+              <li>Double-check your contact info is correct</li>
+            </ul>
+          </div>
+        </div>
+
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-cancel-email">
+            Cancel
+          </Button>
+          
+          <Button 
+            variant="outline"
+            onClick={handleCopyBody}
+            className="gap-2"
+            data-testid="button-copy-email"
+          >
+            {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+            {copied ? 'Copied!' : 'Copy Message'}
+          </Button>
+          
+          <Button 
+            onClick={handleOpenMailApp}
+            disabled={!subject.trim() || !body.trim()}
+            className="gap-2 bg-green-600 hover:bg-green-700"
+            data-testid="button-send-email"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Open in Email App
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

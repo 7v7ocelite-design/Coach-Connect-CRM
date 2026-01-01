@@ -1,0 +1,91 @@
+## PHASE 1A-2: ADD EMAIL TEMPLATES TO MODAL
+
+### Goal
+Add three professional email templates users can choose from.
+
+### In `client/src/components/UserEmailModal.tsx`, add this ABOVE the component function:
+```typescript
+// ============================================
+// EMAIL TEMPLATES
+// ============================================
+const EMAIL_TEMPLATES = {
+  introduction: {
+    name: 'Introduction',
+    subject: 'Transfer Portal Player - Interested in Your Program',
+    body: `Dear Coach,
+
+My name is [YOUR NAME] and I am currently in the transfer portal.
+
+I am very interested in your program and would love the opportunity to discuss how I can contribute to your team.
+
+Position: [YOUR POSITION]
+GPA: [YOUR GPA]
+
+I would appreciate any time you could spare to speak with me.
+
+Best regards,
+[YOUR NAME]
+[YOUR EMAIL]
+[YOUR PHONE]`
+  },
+  
+  highlights: {
+    name: 'Sending Film',
+    subject: 'Game Film - Transfer Portal Player',
+    body: `Dear Coach,
+
+I wanted to share my highlight film with you.
+
+Highlight Video: [YOUR HIGHLIGHT LINK]
+
+Position: [YOUR POSITION]
+GPA: [YOUR GPA]
+
+I would love to discuss the opportunity to join your program.
+
+Best regards,
+[YOUR NAME]
+[YOUR EMAIL]
+[YOUR PHONE]`
+  },
+  
+  followUp: {
+    name: 'Checking In',
+    subject: 'Following Up - Transfer Portal Inquiry',
+    body: `Dear Coach,
+
+I wanted to follow up on my previous message regarding my interest in your program.
+
+I remain very interested in the opportunity to contribute to your team.
+
+Please let me know if you have any questions or would like to schedule a call.
+
+Best regards,
+[YOUR NAME]
+[YOUR EMAIL]
+[YOUR PHONE]`
+  }
+};
+```
+
+### Also add this import at the top of the file:
+```typescript
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+```
+
+### Add state for template selection inside the component:
+```typescript
+const [selectedTemplate, setSelectedTemplate] = useState<string>('introduction');
+```
+
+### Verification
+1. EMAIL_TEMPLATES object exists above component
+2. Select import added
+3. selectedTemplate state added
+4. No errors

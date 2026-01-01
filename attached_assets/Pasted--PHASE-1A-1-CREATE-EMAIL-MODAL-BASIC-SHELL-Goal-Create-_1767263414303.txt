@@ -1,0 +1,106 @@
+## PHASE 1A-1: CREATE EMAIL MODAL - BASIC SHELL
+
+### Goal
+Create the basic UserEmailModal component structure.
+
+### Create file: `client/src/components/UserEmailModal.tsx`
+```typescript
+import { useState } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { Mail, ExternalLink } from 'lucide-react';
+
+interface Coach {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  school: string;
+  position: string;
+}
+
+interface UserEmailModalProps {
+  coach: Coach;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProps) {
+  const { toast } = useToast();
+  const [subject, setSubject] = useState('Transfer Portal Inquiry');
+  const [body, setBody] = useState('Hello Coach,\n\nI am interested in your program.\n\nBest regards');
+
+  const handleSend = () => {
+    const mailtoLink = `mailto:${coach.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.open(mailtoLink, '_blank');
+    toast({ title: 'Opening your email app...' });
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Mail className="h-5 w-5 text-green-600" />
+            Email Coach {coach.lastName}
+          </DialogTitle>
+          <DialogDescription>
+            Customize your message, then send from your email app
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div>
+            <Label>To</Label>
+            <Input value={coach.email} disabled className="bg-gray-50" />
+          </div>
+
+          <div>
+            <Label>Subject</Label>
+            <Input 
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <Label>Message</Label>
+            <Textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={10}
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSend} className="bg-green-600 hover:bg-green-700">
+            <ExternalLink className="h-4 w-4 mr-2" />
+            Open in Email App
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```
+
+### Verification
+1. File exists at `client/src/components/UserEmailModal.tsx`
+2. No errors in console
+3. Basic modal structure is in place
