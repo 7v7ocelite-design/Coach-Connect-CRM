@@ -4,7 +4,7 @@ import rateLimit from "express-rate-limit";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
-import { eq, and, or, like, ilike, desc, inArray, gte, sql } from "drizzle-orm";
+import { eq, and, or, like, ilike, desc, inArray, gte, sql, isNotNull } from "drizzle-orm";
 import {
   insertCoachSchema,
   insertCoachingChangeSchema,
@@ -29,6 +29,7 @@ import {
   adminActions,
   userNotifications,
   coachInteractions,
+  pageViews,
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
@@ -11927,6 +11928,119 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     } catch (error) {
       console.error("Error fetching recent actions:", error);
       res.status(500).json({ error: "Failed to fetch actions" });
+    }
+  });
+
+  // ============================================
+  // INTERNAL ANALYTICS API
+  // ============================================
+
+  // Log page view - public endpoint
+  app.post("/api/analytics/pageview", async (req, res) => {
+    try {
+      const { path, visitorId, referrer } = req.body;
+      
+      if (!path || !visitorId) {
+        return res.status(400).json({ error: "path and visitorId required" });
+      }
+
+      const userId = (req.session as any)?.userId || null;
+      const userAgent = req.headers["user-agent"] || null;
+      const country = req.headers["cf-ipcountry"] as string || null;
+
+      await db.insert(pageViews).values({
+        path,
+        visitorId,
+        userId,
+        userAgent,
+        referrer: referrer || null,
+        country,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error logging pageview:", error);
+      res.status(500).json({ error: "Failed to log pageview" });
+    }
+  });
+
+  // Get analytics data - admin only
+  app.get("/api/admin/analytics", async (req, res) => {
+    if (!(req.session as any)?.isAdmin) {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    try {
+      const { days = 7 } = req.query;
+      const daysAgo = new Date();
+      daysAgo.setDate(daysAgo.getDate() - Number(days));
+
+      // Get total page views
+      const totalViews = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(pageViews)
+        .where(gte(pageViews.createdAt, daysAgo));
+
+      // Get unique visitors
+      const uniqueVisitors = await db
+        .select({ count: sql<number>`count(distinct ${pageViews.visitorId})` })
+        .from(pageViews)
+        .where(gte(pageViews.createdAt, daysAgo));
+
+      // Get logged in users
+      const loggedInUsers = await db
+        .select({ count: sql<number>`count(distinct ${pageViews.userId})` })
+        .from(pageViews)
+        .where(and(gte(pageViews.createdAt, daysAgo), isNotNull(pageViews.userId)));
+
+      // Top pages
+      const topPages = await db
+        .select({
+          path: pageViews.path,
+          views: sql<number>`count(*)`,
+          uniqueVisitors: sql<number>`count(distinct ${pageViews.visitorId})`,
+        })
+        .from(pageViews)
+        .where(gte(pageViews.createdAt, daysAgo))
+        .groupBy(pageViews.path)
+        .orderBy(desc(sql`count(*)`))
+        .limit(10);
+
+      // Views by day
+      const viewsByDay = await db
+        .select({
+          date: sql<string>`date(${pageViews.createdAt})`,
+          views: sql<number>`count(*)`,
+          uniqueVisitors: sql<number>`count(distinct ${pageViews.visitorId})`,
+        })
+        .from(pageViews)
+        .where(gte(pageViews.createdAt, daysAgo))
+        .groupBy(sql`date(${pageViews.createdAt})`)
+        .orderBy(sql`date(${pageViews.createdAt})`);
+
+      // Top referrers
+      const topReferrers = await db
+        .select({
+          referrer: pageViews.referrer,
+          count: sql<number>`count(*)`,
+        })
+        .from(pageViews)
+        .where(and(gte(pageViews.createdAt, daysAgo), isNotNull(pageViews.referrer)))
+        .groupBy(pageViews.referrer)
+        .orderBy(desc(sql`count(*)`))
+        .limit(10);
+
+      res.json({
+        totalViews: totalViews[0]?.count || 0,
+        uniqueVisitors: uniqueVisitors[0]?.count || 0,
+        loggedInUsers: loggedInUsers[0]?.count || 0,
+        topPages,
+        viewsByDay,
+        topReferrers,
+      });
+    } catch (error) {
+      console.error("Error fetching analytics:", error);
+      res.status(500).json({ error: "Failed to fetch analytics" });
     }
   });
 
