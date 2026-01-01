@@ -1438,19 +1438,21 @@ function CoachCard({
                   <div className="mb-3">
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-xs text-muted-foreground">Quick Actions</p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowEditModal(true);
-                        }}
-                        className="h-7 text-xs"
-                        data-testid={`button-edit-coach-${coach.id}`}
-                      >
-                        <Pencil className="h-3 w-3 mr-1" />
-                        Edit
-                      </Button>
+                      {isAdmin && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowEditModal(true);
+                          }}
+                          className="h-7 text-xs"
+                          data-testid={`button-edit-coach-${coach.id}`}
+                        >
+                          <Pencil className="h-3 w-3 mr-1" />
+                          Edit
+                        </Button>
+                      )}
                     </div>
                     <CoachActionCenter 
                       coach={{
