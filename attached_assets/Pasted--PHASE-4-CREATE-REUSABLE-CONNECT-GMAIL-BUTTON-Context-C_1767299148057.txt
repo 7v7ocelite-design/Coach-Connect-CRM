@@ -1,0 +1,132 @@
+## PHASE 4: CREATE REUSABLE CONNECT GMAIL BUTTON
+
+### Context
+Create a component that can be used in Settings and Profile Wizard.
+
+### Create file: `client/src/components/ConnectEmailButton.tsx`
+```typescript
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { Mail, Check, X, Loader2, ExternalLink } from 'lucide-react';
+
+interface ConnectEmailButtonProps {
+  variant?: 'default' | 'compact';
+  showDisconnect?: boolean;
+}
+
+export function ConnectEmailButton({ 
+  variant = 'default',
+  showDisconnect = true 
+}: ConnectEmailButtonProps) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Check Gmail connection status
+  const { data: gmailStatus, isLoading } = useQuery({
+    queryKey: ['user-gmail-status'],
+    queryFn: () => fetch('/api/user/gmail/status', { credentials: 'include' }).then(r => r.json())
+  });
+
+  // Disconnect mutation
+  const disconnectMutation = useMutation({
+    mutationFn: () => fetch('/api/user/gmail/disconnect', { 
+      method: 'POST', 
+      credentials: 'include' 
+    }).then(r => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-gmail-status'] });
+      queryClient.invalidateQueries({ queryKey: ['current-user'] });
+      toast({ title: 'Gmail disconnected' });
+    }
+  });
+
+  const handleConnect = () => {
+    window.location.href = '/api/auth/gmail';
+  };
+
+  if (isLoading) {
+    return (
+      <Button variant="outline" disabled>
+        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+        Checking...
+      </Button>
+    );
+  }
+
+  if (gmailStatus?.connected) {
+    if (variant === 'compact') {
+      return (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-green-600 flex items-center gap-1">
+            <Check className="h-4 w-4" />
+            {gmailStatus.email}
+          </span>
+          {showDisconnect && (
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => disconnectMutation.mutate()}
+              disabled={disconnectMutation.isPending}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 text-green-600">
+          <Check className="h-5 w-5" />
+          <span>Connected: <strong>{gmailStatus.email}</strong></span>
+        </div>
+        {showDisconnect && (
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => disconnectMutation.mutate()}
+            disabled={disconnectMutation.isPending}
+          >
+            {disconnectMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            ) : (
+              <X className="h-4 w-4 mr-2" />
+            )}
+            Disconnect Gmail
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  // Not connected
+  if (variant === 'compact') {
+    return (
+      <Button size="sm" onClick={handleConnect}>
+        <Mail className="h-4 w-4 mr-2" />
+        Connect Gmail
+      </Button>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button onClick={handleConnect} className="gap-2">
+        <Mail className="h-4 w-4" />
+        Connect Gmail Account
+      </Button>
+      <p className="text-xs text-gray-500">
+        We only request permission to send emails. We cannot read your inbox.
+      </p>
+    </div>
+  );
+}
+```
+
+### Verification
+1. Component created
+2. Shows "Connect Gmail" when disconnected
+3. Shows email and "Disconnect" when connected
+4. Compact variant works

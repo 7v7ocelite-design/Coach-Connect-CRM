@@ -57,6 +57,16 @@ declare global {
   }
 }
 import NodeCache from "node-cache";
+import { google } from "googleapis";
+
+// Helper to create OAuth client for user Gmail
+const createUserOAuth2Client = () => {
+  return new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    `${process.env.APP_URL || 'https://cfbportal.live'}/api/auth/gmail/callback`
+  );
+};
 
 // RSS Parser and Cache for Portal News
 const rssParser = new Parser();
@@ -4039,6 +4049,145 @@ export async function registerRoutes(
       }
       res.json({ success: true, message: "Logged out successfully" });
     });
+  });
+
+  // ============================================
+  // USER GMAIL OAUTH - START
+  // ============================================
+  app.get("/api/auth/gmail", (req, res) => {
+    const userId = req.session?.userId;
+    
+    if (!userId) {
+      return res.redirect("/login?error=auth_required");
+    }
+
+    const oauth2Client = createUserOAuth2Client();
+    
+    // Request offline access for refresh token
+    const authUrl = oauth2Client.generateAuthUrl({
+      access_type: "offline",
+      prompt: "consent", // Force consent to get refresh token
+      scope: [
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/userinfo.email"
+      ],
+      state: `user_${userId}`
+    });
+
+    console.log("[User Gmail] Starting OAuth for user:", userId);
+    res.redirect(authUrl);
+  });
+
+  // ============================================
+  // USER GMAIL OAUTH - CALLBACK
+  // ============================================
+  app.get("/api/auth/gmail/callback", async (req, res) => {
+    const { code, state, error } = req.query;
+
+    if (error) {
+      console.error("[User Gmail] OAuth error:", error);
+      return res.redirect("/settings?error=gmail_denied");
+    }
+
+    if (!code || !state) {
+      return res.redirect("/settings?error=gmail_failed");
+    }
+
+    const userId = String(state).replace("user_", "");
+    
+    if (!userId) {
+      return res.redirect("/settings?error=gmail_failed");
+    }
+
+    try {
+      const oauth2Client = createUserOAuth2Client();
+      const { tokens } = await oauth2Client.getToken(String(code));
+      
+      oauth2Client.setCredentials(tokens);
+
+      // Get user's Gmail email
+      const oauth2 = google.oauth2({ version: "v2", auth: oauth2Client });
+      const userInfo = await oauth2.userinfo.get();
+      const gmailEmail = userInfo.data.email;
+
+      // Calculate token expiry
+      const tokenExpiry = tokens.expiry_date || (Date.now() + 3600 * 1000);
+
+      // Save to database
+      await db
+        .update(users)
+        .set({
+          gmailAccessToken: tokens.access_token,
+          gmailRefreshToken: tokens.refresh_token || null,
+          gmailTokenExpiry: tokenExpiry,
+          gmailConnected: true,
+          gmailEmail: gmailEmail
+        })
+        .where(eq(users.id, userId));
+
+      console.log("[User Gmail] Connected:", gmailEmail, "for user:", userId);
+      res.redirect("/settings?gmail=connected");
+
+    } catch (error) {
+      console.error("[User Gmail] Callback error:", error);
+      res.redirect("/settings?error=gmail_failed");
+    }
+  });
+
+  // ============================================
+  // USER GMAIL STATUS
+  // ============================================
+  app.get("/api/user/gmail/status", async (req, res) => {
+    const userId = req.session?.userId;
+    
+    if (!userId) {
+      return res.json({ connected: false });
+    }
+
+    try {
+      const [user] = await db
+        .select({
+          gmailConnected: users.gmailConnected,
+          gmailEmail: users.gmailEmail
+        })
+        .from(users)
+        .where(eq(users.id, userId));
+
+      res.json({
+        connected: user?.gmailConnected || false,
+        email: user?.gmailEmail || null
+      });
+    } catch (error) {
+      res.json({ connected: false });
+    }
+  });
+
+  // ============================================
+  // USER GMAIL DISCONNECT
+  // ============================================
+  app.post("/api/user/gmail/disconnect", async (req, res) => {
+    const userId = req.session?.userId;
+    
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      await db
+        .update(users)
+        .set({
+          gmailAccessToken: null,
+          gmailRefreshToken: null,
+          gmailTokenExpiry: null,
+          gmailConnected: false,
+          gmailEmail: null
+        })
+        .where(eq(users.id, userId));
+
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to disconnect" });
+    }
   });
 
   // Get current user info
