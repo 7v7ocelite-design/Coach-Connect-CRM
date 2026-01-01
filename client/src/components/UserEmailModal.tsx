@@ -21,6 +21,12 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Mail, ExternalLink, Copy, Check, AlertCircle, Send, Loader2 } from 'lucide-react';
+import { 
+  detectEmailProvider, 
+  getComposeUrl, 
+  getProviderDisplayName,
+  type EmailProvider 
+} from '@/lib/email-utils';
 
 interface Coach {
   id?: number | string;
@@ -115,6 +121,7 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
   const [selectedTemplate, setSelectedTemplate] = useState<string>('introduction');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [selectedProvider, setSelectedProvider] = useState<EmailProvider | null>(null);
   
   const { data: meData } = useQuery({
     queryKey: ['/api/me'],
@@ -130,6 +137,9 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
   const user = meData?.user;
   const profile = profileData;
   const gmailConnected = user?.gmailConnected === true;
+
+  const detectedProvider = user?.email ? detectEmailProvider(user.email) : 'default';
+  const activeProvider = selectedProvider || detectedProvider;
 
   const sendMutation = useMutation({
     mutationFn: async () => {
@@ -230,31 +240,30 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
     if (gmailConnected) {
       sendMutation.mutate();
     } else {
-      // Mailto fallback
-      const mailtoSubject = encodeURIComponent(subject);
-      const mailtoBody = encodeURIComponent(body);
-      const mailtoLink = `mailto:${coach.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
-      
-      if (mailtoLink.length > 1900) {
-        toast({ 
-          title: 'Long email detected', 
-          description: 'If your mail app opens blank, use "Copy Message" instead.',
-          variant: 'default'
-        });
-      }
+      const composeUrl = getComposeUrl(activeProvider, {
+        to: coach.email,
+        subject,
+        body
+      });
       
       logInteraction('email');
       
-      window.open(mailtoLink, '_blank');
+      window.open(composeUrl, '_blank');
       
       toast({ 
-        title: 'Opening your email app...', 
-        description: 'Complete sending in your mail application' 
+        title: `Opening ${getProviderDisplayName(activeProvider)}...`, 
+        description: 'Complete sending in your email' 
       });
       
       onOpenChange(false);
     }
   };
+
+  const buttonText = gmailConnected 
+    ? 'Send Email' 
+    : activeProvider === 'default' 
+      ? 'Open Email App' 
+      : `Open ${getProviderDisplayName(activeProvider)}`;
 
   const handleCopyBody = () => {
     const fullText = `To: ${coach.email}\nSubject: ${subject}\n\n${body}`;
@@ -371,7 +380,7 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
             ) : (
               <ExternalLink className="h-4 w-4" />
             )}
-            {gmailConnected ? 'Send Email' : 'Open in Email App'}
+            {buttonText}
           </Button>
         </DialogFooter>
       </DialogContent>
