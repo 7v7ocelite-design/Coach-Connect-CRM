@@ -42,11 +42,13 @@ import AdminDepthCharts from "@/pages/AdminDepthCharts";
 import AdminOutreach from "@/pages/AdminOutreach";
 import AdminSettings from "@/pages/AdminSettings";
 import DepthCharts from "@/pages/DepthCharts";
+import About from "@/pages/About";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
+      <Route path="/about" component={About} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/database" component={CoachDatabase} />

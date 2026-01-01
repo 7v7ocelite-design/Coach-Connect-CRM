@@ -211,6 +211,15 @@ export default function LandingPage() {
             CFB <span className="text-[#D4A843]">PIPELINE</span>
           </div>
           <div className="flex items-center gap-4">
+            <Link href="/about">
+              <Button 
+                variant="ghost" 
+                className="hidden md:flex font-medium text-gray-600 hover:text-[#1a1a1a] hover:bg-gray-50"
+                data-testid="button-about-header"
+              >
+                About
+              </Button>
+            </Link>
             <Button 
               variant="ghost" 
               className="hidden md:flex font-medium text-gray-600 hover:text-[#1a1a1a] hover:bg-gray-50"
