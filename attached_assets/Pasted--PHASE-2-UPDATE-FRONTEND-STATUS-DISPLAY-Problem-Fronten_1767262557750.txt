@@ -1,0 +1,136 @@
+## PHASE 2: UPDATE FRONTEND STATUS DISPLAY
+
+### Problem
+Frontend doesn't correctly interpret the boolean values from the API.
+
+### Fix
+Update AdminSettings.tsx to map status booleans to colored badges.
+
+### Find the API Connections card and update:
+```typescript
+// Fetch status
+const { data: status, isLoading, refetch } = useQuery({
+  queryKey: ['system-status'],
+  queryFn: () => fetch('/api/admin/system-status', { credentials: 'include' }).then(r => r.json()),
+  refetchInterval: 30000
+});
+
+// Status badge helper
+const StatusBadge = ({ active, label }: { active: boolean; label?: string }) => {
+  if (active) {
+    return (
+      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+        ✓ {label || 'Active'}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
+      ✗ Not Configured
+    </span>
+  );
+};
+
+// Gmail has 3 states
+const GmailStatus = ({ config, connected, email }: { config: boolean; connected: boolean; email?: string }) => {
+  if (!config) {
+    return <span className="px-2 py-1 rounded-full text-xs bg-red-100 text-red-800">✗ Missing Secrets</span>;
+  }
+  if (!connected) {
+    return <span className="px-2 py-1 rounded-full text-xs bg-yellow-100 text-yellow-800">⚠ Auth Required</span>;
+  }
+  return <span className="px-2 py-1 rounded-full text-xs bg-green-100 text-green-800">✓ {email || 'Connected'}</span>;
+};
+```
+
+### Update the JSX:
+```typescript
+<Card>
+  <CardHeader>
+    <CardTitle className="flex items-center gap-2">
+      ⚡ API Connections
+    </CardTitle>
+    <CardDescription>Real-time service integrations status</CardDescription>
+  </CardHeader>
+  <CardContent className="space-y-3">
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Stripe Payments</span>
+      <StatusBadge active={status?.stripe} />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Anthropic AI</span>
+      <StatusBadge active={status?.anthropic} />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Twitter/X API</span>
+      <StatusBadge active={status?.twitter} />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Google Search</span>
+      <StatusBadge active={status?.googleSearch} />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Gmail</span>
+      <GmailStatus 
+        config={status?.gmailConfig} 
+        connected={status?.gmailConnected}
+        email={status?.gmailEmail}
+      />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Apify (Scraping)</span>
+      <StatusBadge active={status?.apify} />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Supabase</span>
+      <StatusBadge active={status?.supabase} />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">Database</span>
+      <StatusBadge active={status?.database} />
+    </div>
+
+    <div className="flex justify-between items-center">
+      <span className="text-sm">SportsData</span>
+      <StatusBadge active={status?.sportsData} label="Available" />
+    </div>
+
+    <Button
+      variant="outline"
+      className="w-full mt-4"
+      onClick={() => refetch()}
+      disabled={isLoading}
+    >
+      <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+      Refresh Status
+    </Button>
+
+    {status?.timestamp && (
+      <p className="text-xs text-center text-gray-400">
+        Last checked: {new Date(status.timestamp).toLocaleTimeString()}
+      </p>
+    )}
+  </CardContent>
+</Card>
+```
+
+### Verification
+1. Go to /admin/settings
+2. API Connections panel should show:
+   - Stripe: ✓ Active (green)
+   - Anthropic AI: ✓ Active (green)
+   - Twitter/X: ✓ Active (green)
+   - Google Search: ✓ Active (green)
+   - Gmail: ⚠ Auth Required (yellow) OR ✓ Connected (green)
+   - Apify: ✓ Active (green)
+   - Supabase: ✓ Active (green)
+   - Database: ✓ Active (green)
+   - SportsData: ✓ Available (green)
+3. Click Refresh → Status updates

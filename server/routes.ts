@@ -1857,59 +1857,49 @@ export async function registerRoutes(
   });
 
   // Admin system status endpoint - real-time service health
-  app.get("/api/admin/system-status", async (req, res) => {
+  app.get("/api/admin/system-status", (req, res) => {
     if (!(req.session as any)?.isAdmin) {
       return res.status(403).json({ error: "Admin access required" });
     }
 
-    try {
-      // Check Gmail status - look for actual OAuth tokens
-      const gmailConnected = !!(req.session as any)?.gmailAccessToken;
+    // Direct check of Replit Secrets (process.env)
+    const status = {
+      // Payment processing
+      stripe: !!process.env.STRIPE_SECRET_KEY && !!process.env.STRIPE_PUBLISHABLE_KEY,
+      
+      // AI capabilities
+      anthropic: !!process.env.ANTHROPIC_API_KEY || !!process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+      
+      // Social media
+      twitter: !!process.env.TWITTER_BEARER_TOKEN || (!!process.env.TWITTER_API_KEY && !!process.env.TWITTER_API_SECRET),
+      
+      // Search intelligence
+      googleSearch: !!process.env.GOOGLE_API_KEY && !!process.env.GOOGLE_SEARCH_ENGINE_ID,
+      
+      // Gmail OAuth - TWO states: configured vs connected
+      gmailConfig: !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET,
+      gmailConnected: !!(req.session as any)?.gmailAccessToken,
+      gmailEmail: (req.session as any)?.gmailEmail || null,
+      
+      // Web scraping
+      apify: !!process.env.APIFY_API_TOKEN,
+      
+      // External database
+      supabase: !!process.env.VITE_SUPABASE_URL || !!process.env.SUPABASE_URL,
+      
+      // Sports data (bonus)
+      sportsData: !!process.env.SPORTSDATA_API_KEY,
+      
+      // Primary database - if this route runs, DB works
+      database: true
+    };
 
-      // Check Google Search config
-      const googleSearchConfigured = !!(process.env.GOOGLE_API_KEY && process.env.GOOGLE_SEARCH_ENGINE_ID);
-
-      // Check Twitter config
-      const twitterConfigured = !!process.env.TWITTER_BEARER_TOKEN;
-
-      // Check Anthropic AI config
-      const anthropicConfigured = !!process.env.ANTHROPIC_API_KEY;
-
-      // Check Stripe config
-      const stripeConfigured = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PUBLISHABLE_KEY);
-
-      // Get depth chart stats
-      const depthChartCount = await storage.getDepthChartCount();
-
-      res.json({
-        gmail: {
-          connected: gmailConnected,
-          hasTokens: !!(req.session as any)?.gmailRefreshToken
-        },
-        twitter: {
-          configured: twitterConfigured,
-          status: twitterConfigured ? "configured" : "not_configured"
-        },
-        googleSearch: {
-          configured: googleSearchConfigured
-        },
-        anthropic: {
-          configured: anthropicConfigured
-        },
-        stripe: {
-          configured: stripeConfigured
-        },
-        depthCharts: {
-          count: depthChartCount || 0
-        },
-        database: {
-          connected: true
-        }
-      });
-    } catch (error: any) {
-      console.error("[System Status] Error:", error);
-      res.status(500).json({ error: "Failed to fetch status" });
-    }
+    console.log('[System Status] Check complete:', status);
+    
+    res.json({
+      timestamp: new Date().toISOString(),
+      ...status
+    });
   });
 
   // Admin login
