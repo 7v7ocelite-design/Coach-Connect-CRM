@@ -103,8 +103,8 @@ export default function AdminDashboard() {
     { 
       title: "Leads Today", 
       value: overview?.newLeadsToday || 0,
-      subValue: "From Twitter pipeline",
-      icon: Target, 
+      subValue: "From Twitter Crawler",
+      icon: Target,
     },
     { 
       title: "Actions Today", 
