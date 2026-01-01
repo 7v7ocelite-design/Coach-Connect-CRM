@@ -20,11 +20,20 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Mail, ExternalLink, Copy, Check, AlertCircle, Send, Loader2 } from 'lucide-react';
+import { Mail, ExternalLink, Copy, Check, AlertCircle, Send, Loader2, ChevronDown } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel
+} from '@/components/ui/dropdown-menu';
 import { 
   detectEmailProvider, 
   getComposeUrl, 
   getProviderDisplayName,
+  getAllProviders,
   type EmailProvider 
 } from '@/lib/email-utils';
 
@@ -350,6 +359,12 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
               <li>Double-check your contact info is correct</li>
             </ul>
           </div>
+
+          {user?.email?.includes('.edu') && !gmailConnected && (
+            <p className="text-xs text-amber-600">
+              Most school emails use Outlook. If yours uses Gmail, click the dropdown to switch.
+            </p>
+          )}
         </div>
 
         <DialogFooter className="flex-col sm:flex-row gap-2">
@@ -367,21 +382,64 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
             {copied ? 'Copied!' : 'Copy Message'}
           </Button>
           
-          <Button 
-            onClick={handleSend}
-            disabled={!subject.trim() || !body.trim() || sendMutation.isPending}
-            className="gap-2 bg-green-600 hover:bg-green-700"
-            data-testid="button-send-email"
-          >
-            {sendMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : gmailConnected ? (
-              <Send className="h-4 w-4" />
-            ) : (
-              <ExternalLink className="h-4 w-4" />
-            )}
-            {buttonText}
-          </Button>
+          {gmailConnected ? (
+            <Button 
+              onClick={handleSend}
+              disabled={!subject.trim() || !body.trim() || sendMutation.isPending}
+              className="gap-2 bg-green-600 hover:bg-green-700"
+              data-testid="button-send-email"
+            >
+              {sendMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              Send Email
+            </Button>
+          ) : (
+            <div className="flex">
+              <Button 
+                onClick={handleSend}
+                disabled={!subject.trim() || !body.trim()}
+                className="gap-2 bg-green-600 hover:bg-green-700 rounded-r-none"
+                data-testid="button-send-email"
+              >
+                <Mail className="h-4 w-4" />
+                {buttonText}
+              </Button>
+              
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button 
+                    className="px-2 bg-green-600 hover:bg-green-700 rounded-l-none border-l border-green-500"
+                    disabled={!subject.trim() || !body.trim()}
+                    data-testid="button-email-provider-dropdown"
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel className="text-xs text-gray-500">
+                    Open with different app
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {getAllProviders().map((provider) => (
+                    <DropdownMenuItem 
+                      key={provider.value}
+                      onClick={() => setSelectedProvider(provider.value)}
+                      className="flex items-center justify-between"
+                      data-testid={`dropdown-provider-${provider.value}`}
+                    >
+                      {provider.label}
+                      {activeProvider === provider.value && (
+                        <Check className="h-4 w-4 text-green-600" />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

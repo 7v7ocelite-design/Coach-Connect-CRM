@@ -28,6 +28,10 @@ export function detectEmailProvider(email: string): EmailProvider {
     return 'yahoo';
   }
   
+  if (domain.endsWith('.edu')) {
+    return 'outlook';
+  }
+  
   return 'default';
 }
 
