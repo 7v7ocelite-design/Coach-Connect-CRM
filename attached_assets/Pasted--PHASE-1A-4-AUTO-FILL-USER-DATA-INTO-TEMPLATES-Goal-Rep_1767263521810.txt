@@ -1,0 +1,61 @@
+## PHASE 1A-4: AUTO-FILL USER DATA INTO TEMPLATES
+
+### Goal
+Replace placeholders like [YOUR NAME] with actual user profile data.
+
+### Add these imports at the top of `UserEmailModal.tsx`:
+```typescript
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+```
+
+### Inside the component, add this query to fetch user data:
+```typescript
+// Fetch current user profile
+const { data: user } = useQuery({
+  queryKey: ['current-user'],
+  queryFn: () => fetch('/api/me', { credentials: 'include' }).then(r => r.json())
+});
+```
+
+### Add this helper function inside the component:
+```typescript
+// Replace placeholders with user data
+const fillTemplate = (text: string): string => {
+  if (!text) return '';
+  
+  return text
+    .replace(/\[YOUR NAME\]/g, `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || '[Your Name]')
+    .replace(/\[YOUR POSITION\]/g, user?.position || '[Your Position]')
+    .replace(/\[YOUR GPA\]/g, user?.gpa || '[Your GPA]')
+    .replace(/\[YOUR EMAIL\]/g, user?.email || '[Your Email]')
+    .replace(/\[YOUR PHONE\]/g, user?.phone || '[Your Phone]')
+    .replace(/\[YOUR HIGHLIGHT LINK\]/g, user?.highlightVideo || '[Your Highlight Link]')
+    .replace(/Dear Coach,/g, `Dear Coach ${coach.lastName},`)
+    .replace(/your program/g, `the ${coach.school} program`);
+};
+```
+
+### Add useEffect to auto-fill when modal opens or template changes:
+```typescript
+useEffect(() => {
+  if (open && selectedTemplate) {
+    const template = EMAIL_TEMPLATES[selectedTemplate as keyof typeof EMAIL_TEMPLATES];
+    if (template) {
+      setSubject(fillTemplate(template.subject));
+      setBody(fillTemplate(template.body));
+    }
+  }
+}, [open, selectedTemplate, user, coach]);
+```
+
+### Update the Select onValueChange to just set the template:
+```typescript
+onValueChange={setSelectedTemplate}
+```
+
+### Verification
+1. Open email modal
+2. Template auto-fills with user's name, position, email, phone
+3. Coach's name and school appear in the message
+4. Switching templates re-fills with user data
