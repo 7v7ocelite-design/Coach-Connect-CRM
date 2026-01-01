@@ -1,0 +1,89 @@
+## PHASE 3: ADD SPLIT BUTTON WITH PROVIDER DROPDOWN
+
+### Goal
+Add dropdown to let users manually select a different email provider.
+
+### Update `UserEmailModal.tsx`:
+
+### 1. Add imports:
+```typescript
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel
+} from '@/components/ui/dropdown-menu';
+import { ChevronDown, Mail, Check } from 'lucide-react';
+```
+
+### 2. Replace the send button in DialogFooter with Split Button:
+```typescript
+<DialogFooter className="flex-col sm:flex-row gap-2">
+  {/* Cancel */}
+  <Button variant="outline" onClick={() => onOpenChange(false)}>
+    Cancel
+  </Button>
+  
+  {/* Copy Fallback */}
+  <Button variant="outline" onClick={handleCopy} className="gap-2">
+    {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+    {copied ? 'Copied!' : 'Copy Message'}
+  </Button>
+  
+  {/* Split Button: Primary Action + Dropdown */}
+  <div className="flex">
+    {/* Primary Button */}
+    <Button 
+      onClick={handleOpenEmail}
+      disabled={!subject.trim() || !body.trim()}
+      className="gap-2 bg-green-600 hover:bg-green-700 rounded-r-none"
+    >
+      <Mail className="h-4 w-4" />
+      {buttonText}
+    </Button>
+    
+    {/* Dropdown Trigger */}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button 
+          className="px-2 bg-green-600 hover:bg-green-700 rounded-l-none border-l border-green-500"
+          disabled={!subject.trim() || !body.trim()}
+        >
+          <ChevronDown className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="text-xs text-gray-500">
+          Open with different app
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {getAllProviders().map((provider) => (
+          <DropdownMenuItem 
+            key={provider.value}
+            onClick={() => {
+              setSelectedProvider(provider.value);
+              // Optionally auto-open after selection:
+              // handleOpenEmail();
+            }}
+            className="flex items-center justify-between"
+          >
+            {provider.label}
+            {activeProvider === provider.value && (
+              <Check className="h-4 w-4 text-green-600" />
+            )}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>
+</DialogFooter>
+```
+
+### Verification
+1. Send button shows "Open Gmail" (or detected provider)
+2. Small chevron button appears next to it
+3. Clicking chevron shows dropdown: Gmail Web, Outlook Web, Yahoo Web, Default App
+4. Selecting different provider updates button text
+5. Primary button opens selected provider's compose URL
