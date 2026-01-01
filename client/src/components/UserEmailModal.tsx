@@ -360,9 +360,10 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
             </ul>
           </div>
 
-          {user?.email?.includes('.edu') && !gmailConnected && (
-            <p className="text-xs text-amber-600">
-              Most school emails use Outlook. If yours uses Gmail, click the dropdown to switch.
+          {user?.email?.endsWith('.edu') && !gmailConnected && (
+            <p className="text-xs text-amber-600 flex items-center gap-1">
+              <span>💡</span>
+              Most school emails use Outlook. Use the dropdown if yours uses Gmail.
             </p>
           )}
         </div>

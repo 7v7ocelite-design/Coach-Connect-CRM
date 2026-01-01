@@ -32,6 +32,10 @@ export function detectEmailProvider(email: string): EmailProvider {
     return 'outlook';
   }
   
+  if (domain === 'icloud.com' || domain === 'me.com' || domain === 'mac.com') {
+    return 'default';
+  }
+  
   return 'default';
 }
 
