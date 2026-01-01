@@ -451,22 +451,34 @@ export default function AdminSettings() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Gmail</span>
-                {!systemStatus?.gmailConfig ? (
-                  <Badge className="bg-red-500/20 text-red-600 border-0">
-                    <XCircle className="h-3 w-3 mr-1" />
-                    Missing Secrets
-                  </Badge>
-                ) : !systemStatus?.gmailConnected ? (
-                  <Badge className="bg-amber-500/20 text-amber-600 border-0">
-                    <AlertCircle className="h-3 w-3 mr-1" />
-                    Auth Required
-                  </Badge>
-                ) : (
-                  <Badge className="bg-green-500/20 text-green-600 border-0">
-                    <CheckCircle2 className="h-3 w-3 mr-1" />
-                    {systemStatus?.gmailEmail || 'Connected'}
-                  </Badge>
-                )}
+                <div className="flex items-center gap-2">
+                  {!systemStatus?.gmailConfig ? (
+                    <Badge className="bg-red-500/20 text-red-600 border-0">
+                      <XCircle className="h-3 w-3 mr-1" />
+                      Missing Secrets
+                    </Badge>
+                  ) : !systemStatus?.gmailConnected ? (
+                    <Badge className="bg-amber-500/20 text-amber-600 border-0">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      Auth Required
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-green-500/20 text-green-600 border-0">
+                      <CheckCircle2 className="h-3 w-3 mr-1" />
+                      {systemStatus?.gmailEmail || 'Connected'}
+                    </Badge>
+                  )}
+                  {systemStatus?.gmailConfig && !systemStatus?.gmailConnected && (
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => window.location.href = '/api/auth/google'}
+                      data-testid="button-connect-gmail"
+                    >
+                      Connect
+                    </Button>
+                  )}
+                </div>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Apify (Scraping)</span>
