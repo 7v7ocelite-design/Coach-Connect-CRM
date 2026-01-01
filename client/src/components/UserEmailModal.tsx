@@ -23,12 +23,12 @@ import { useToast } from '@/hooks/use-toast';
 import { Mail, ExternalLink, Copy, Check, AlertCircle } from 'lucide-react';
 
 interface Coach {
-  id: string;
+  id?: number | string;
   firstName: string;
   lastName: string;
   email: string;
-  schoolName?: string;
-  positionTitle?: string;
+  schoolName?: string | null;
+  positionTitle?: string | null;
 }
 
 interface UserEmailModalProps {
@@ -169,6 +169,7 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
   }, [selectedTemplate, coach, user, profile]);
 
   const logInteraction = async (type: string) => {
+    if (!coach.id) return; // Skip logging if no coach ID
     try {
       await fetch('/api/coach-interactions', {
         method: 'POST',
