@@ -10,6 +10,7 @@ import {
   decimal,
   jsonb,
   uuid,
+  bigint,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -37,6 +38,11 @@ export const users = pgTable("users", {
   phone: text("phone"),
   highlightsUrl: text("highlights_url"),
   profileCompleted: boolean("profile_completed").default(false),
+  gmailAccessToken: text("gmail_access_token"),
+  gmailRefreshToken: text("gmail_refresh_token"),
+  gmailTokenExpiry: bigint("gmail_token_expiry", { mode: "number" }),
+  gmailConnected: boolean("gmail_connected").default(false),
+  gmailEmail: text("gmail_email"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
