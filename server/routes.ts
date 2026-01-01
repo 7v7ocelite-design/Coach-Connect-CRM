@@ -28,6 +28,7 @@ import {
   adminNotes,
   adminActions,
   userNotifications,
+  coachInteractions,
 } from "@shared/schema";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
@@ -4187,6 +4188,141 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to disconnect" });
+    }
+  });
+
+  // ============================================
+  // USER SEND EMAIL VIA GMAIL API
+  // ============================================
+  app.post("/api/user/gmail/send", async (req, res) => {
+    const userId = req.session?.userId;
+    
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    const { to, subject, body, coachId } = req.body;
+
+    if (!to || !subject || !body) {
+      return res.status(400).json({ error: "Missing: to, subject, body" });
+    }
+
+    try {
+      // Get user's tokens from database
+      const [user] = await db
+        .select({
+          gmailAccessToken: users.gmailAccessToken,
+          gmailRefreshToken: users.gmailRefreshToken,
+          gmailTokenExpiry: users.gmailTokenExpiry,
+          gmailEmail: users.gmailEmail,
+          gmailConnected: users.gmailConnected
+        })
+        .from(users)
+        .where(eq(users.id, userId));
+
+      if (!user?.gmailConnected || !user?.gmailAccessToken) {
+        return res.status(400).json({ 
+          error: "Gmail not connected",
+          code: "GMAIL_NOT_CONNECTED"
+        });
+      }
+
+      // Create OAuth client
+      const oauth2Client = createUserOAuth2Client();
+      oauth2Client.setCredentials({
+        access_token: user.gmailAccessToken,
+        refresh_token: user.gmailRefreshToken
+      });
+
+      // Check if token expired and refresh
+      const now = Date.now();
+      if (user.gmailTokenExpiry && now >= user.gmailTokenExpiry - 60000) {
+        console.log("[User Gmail] Token expired, refreshing...");
+        
+        if (!user.gmailRefreshToken) {
+          // No refresh token - user needs to reconnect
+          await db
+            .update(users)
+            .set({ gmailConnected: false, gmailAccessToken: null })
+            .where(eq(users.id, userId));
+            
+          return res.status(401).json({
+            error: "Gmail session expired. Please reconnect.",
+            code: "GMAIL_EXPIRED"
+          });
+        }
+
+        try {
+          const { credentials } = await oauth2Client.refreshAccessToken();
+          
+          // Update tokens in database
+          await db
+            .update(users)
+            .set({
+              gmailAccessToken: credentials.access_token,
+              gmailTokenExpiry: credentials.expiry_date || (now + 3600000)
+            })
+            .where(eq(users.id, userId));
+
+          oauth2Client.setCredentials(credentials);
+          console.log("[User Gmail] Token refreshed for user:", userId);
+        } catch (refreshError) {
+          console.error("[User Gmail] Refresh failed:", refreshError);
+          await db
+            .update(users)
+            .set({ gmailConnected: false })
+            .where(eq(users.id, userId));
+            
+          return res.status(401).json({
+            error: "Gmail session expired. Please reconnect.",
+            code: "GMAIL_EXPIRED"
+          });
+        }
+      }
+
+      // Create Gmail client and send
+      const gmail = google.gmail({ version: "v1", auth: oauth2Client });
+
+      const emailLines = [
+        `To: ${to}`,
+        `From: ${user.gmailEmail}`,
+        `Subject: ${subject}`,
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        body
+      ];
+      
+      const rawEmail = Buffer.from(emailLines.join("\r\n"))
+        .toString("base64")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_");
+
+      await gmail.users.messages.send({
+        userId: "me",
+        requestBody: { raw: rawEmail }
+      });
+
+      console.log("[User Gmail] Sent from", user.gmailEmail, "to", to);
+
+      // Log interaction
+      if (coachId) {
+        try {
+          await db.insert(coachInteractions).values({
+            coachId: String(coachId),
+            userId: String(userId),
+            actionType: "email",
+            notes: `Subject: ${subject}`
+          });
+        } catch (e) {
+          console.log("[User Gmail] Failed to log interaction");
+        }
+      }
+
+      res.json({ success: true, from: user.gmailEmail });
+
+    } catch (error: any) {
+      console.error("[User Gmail] Send error:", error);
+      res.status(500).json({ error: "Failed to send email" });
     }
   });
 

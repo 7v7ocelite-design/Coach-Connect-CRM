@@ -1,0 +1,112 @@
+## PHASE 6: UPDATE EMAIL MODAL - API OR MAILTO
+
+### Context
+If user has Gmail connected, send via API. Otherwise, use mailto fallback.
+
+### Update `UserEmailModal.tsx`:
+
+### 1. Add imports and query:
+```typescript
+import { useMutation } from '@tanstack/react-query';
+import { Send, Loader2 } from 'lucide-react';
+
+// Inside component, add:
+const { data: user } = useQuery({
+  queryKey: ['current-user'],
+  queryFn: () => fetch('/api/me', { credentials: 'include' }).then(r => r.json())
+});
+
+const gmailConnected = user?.gmailConnected === true;
+```
+
+### 2. Add send mutation:
+```typescript
+const sendMutation = useMutation({
+  mutationFn: async () => {
+    const res = await fetch('/api/user/gmail/send', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: coach.email,
+        subject,
+        body,
+        coachId: coach.id
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to send');
+    }
+    return res.json();
+  },
+  onSuccess: (data) => {
+    toast({ 
+      title: 'Email Sent!', 
+      description: `Delivered to ${coach.email}` 
+    });
+    onOpenChange(false);
+  },
+  onError: (error: Error) => {
+    if (error.message.includes('expired') || error.message.includes('reconnect')) {
+      toast({ 
+        title: 'Gmail Disconnected', 
+        description: 'Please reconnect in Settings',
+        variant: 'destructive'
+      });
+    } else {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  }
+});
+```
+
+### 3. Update send handler:
+```typescript
+const handleSend = () => {
+  if (gmailConnected) {
+    sendMutation.mutate();
+  } else {
+    // Mailto fallback
+    const mailtoLink = `mailto:${coach.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.open(mailtoLink, '_blank');
+    toast({ title: 'Opening your email app...' });
+    onOpenChange(false);
+  }
+};
+```
+
+### 4. Update DialogDescription:
+```typescript
+<DialogDescription>
+  {gmailConnected 
+    ? `Sending from: ${user?.gmailEmail}`
+    : 'Connect Gmail in Settings for one-click sending'
+  }
+</DialogDescription>
+```
+
+### 5. Update send button:
+```typescript
+<Button 
+  onClick={handleSend}
+  disabled={!subject.trim() || !body.trim() || sendMutation.isPending}
+  className="gap-2 bg-green-600 hover:bg-green-700"
+>
+  {sendMutation.isPending ? (
+    <Loader2 className="h-4 w-4 animate-spin" />
+  ) : gmailConnected ? (
+    <Send className="h-4 w-4" />
+  ) : (
+    <ExternalLink className="h-4 w-4" />
+  )}
+  {gmailConnected ? 'Send Email' : 'Open in Email App'}
+</Button>
+```
+
+### Verification
+1. User with Gmail connected sees "Send Email" button
+2. Clicking sends via API, shows success
+3. User without Gmail sees "Open in Email App"
+4. Clicking opens mailto in their mail app
+5. Both paths work correctly
