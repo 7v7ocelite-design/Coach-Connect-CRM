@@ -2548,6 +2548,22 @@ export async function registerRoutes(
     }
   });
 
+  // Get users who saved a specific coach (admin only)
+  app.get("/api/admin/coaches/:id/interested-users", requireAdmin, async (req, res) => {
+    try {
+      const coachId = req.params.id;
+      if (!coachId || coachId === 'undefined' || coachId === 'null') {
+        return res.status(400).json({ error: "Invalid coach ID" });
+      }
+
+      const interestedUsers = await storage.getInterestedUsersForCoach(coachId);
+      res.json(interestedUsers);
+    } catch (error) {
+      console.error("Error fetching interested users:", error);
+      res.status(500).json({ error: "Failed to fetch interested users" });
+    }
+  });
+
   // All users for admin with filters
   app.get("/api/admin/users", async (req, res) => {
     try {

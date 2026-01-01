@@ -31,6 +31,7 @@ import {
   List,
   Map as MapIcon,
   MessageSquare,
+  Users,
 } from "lucide-react";
 import { HeaderStatPill } from "@/components/ncaa";
 import CoachContactButtons from "@/components/CoachContactButtons";
@@ -70,6 +71,7 @@ import UpgradeModal from "@/components/UpgradeModal";
 import SchoolProfileModal from "@/components/SchoolProfileModal";
 import SchoolMapView from "@/components/SchoolMapView";
 import { useToast } from "@/hooks/use-toast";
+import { formatDistanceToNow } from "date-fns";
 
 const FREE_SAVE_LIMIT = 3;
 
@@ -1135,6 +1137,119 @@ function getEffectiveDivision(coach: any): string | null {
   return coach.schoolLevelOfPlay || coach.schoolDivision || coach.divisionLevel || null;
 }
 
+interface InterestedUser {
+  id: string;
+  name: string | null;
+  email: string;
+  position: string | null;
+  subscriptionStatus: string | null;
+  savedAt: string | null;
+}
+
+function InterestedUsersModal({ 
+  coachId, 
+  coachName, 
+  open, 
+  onClose 
+}: { 
+  coachId: string; 
+  coachName: string; 
+  open: boolean; 
+  onClose: () => void;
+}) {
+  const { data: users, isLoading, error } = useQuery<InterestedUser[]>({
+    queryKey: ['interested-users', coachId],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/coaches/${coachId}/interested-users`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch interested users');
+      return res.json();
+    },
+    enabled: open,
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle>Users Interested in {coachName}</DialogTitle>
+          <DialogDescription>
+            Athletes who saved this coach to their board
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="flex-1 overflow-auto">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+            </div>
+          ) : error ? (
+            <div className="text-center py-8 text-red-500">
+              Failed to load interested users
+            </div>
+          ) : !users || users.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              No users have saved this coach yet
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-medium text-gray-600">Name</th>
+                    <th className="px-3 py-2 text-left font-medium text-gray-600">Email</th>
+                    <th className="px-3 py-2 text-left font-medium text-gray-600">Position</th>
+                    <th className="px-3 py-2 text-left font-medium text-gray-600">Tier</th>
+                    <th className="px-3 py-2 text-left font-medium text-gray-600">Saved</th>
+                    <th className="px-3 py-2 text-left font-medium text-gray-600">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {users.map((user) => (
+                    <tr key={user.id} className="hover:bg-gray-50">
+                      <td className="px-3 py-2">{user.name || '-'}</td>
+                      <td className="px-3 py-2 text-gray-600">{user.email}</td>
+                      <td className="px-3 py-2">{user.position || '-'}</td>
+                      <td className="px-3 py-2">
+                        <Badge variant={user.subscriptionStatus === 'active' ? 'default' : 'secondary'} className="text-xs">
+                          {user.subscriptionStatus === 'active' ? 'Premium' : 'Free'}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-gray-500 text-xs">
+                        {user.savedAt ? formatDistanceToNow(new Date(user.savedAt), { addSuffix: true }) : '-'}
+                      </td>
+                      <td className="px-3 py-2">
+                        <a
+                          href={`mailto:${user.email}`}
+                          className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                          data-testid={`button-email-user-${user.id}`}
+                        >
+                          <Mail className="h-3 w-3" />
+                          Email
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        
+        <DialogFooter className="border-t pt-3">
+          <div className="text-xs text-gray-500">
+            {users?.length || 0} interested user{users?.length !== 1 ? 's' : ''}
+          </div>
+          <Button variant="outline" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CoachCard({
   coach,
   index,
@@ -1158,6 +1273,7 @@ function CoachCard({
   const [expanded, setExpanded] = useState(false);
   const [hasTrackedView, setHasTrackedView] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showInterestedUsersModal, setShowInterestedUsersModal] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -1432,19 +1548,34 @@ function CoachCard({
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-xs text-muted-foreground">Quick Actions</p>
                       {isAdmin && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setShowEditModal(true);
-                          }}
-                          className="h-7 text-xs"
-                          data-testid={`button-edit-coach-${coach.id}`}
-                        >
-                          <Pencil className="h-3 w-3 mr-1" />
-                          Edit
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowInterestedUsersModal(true);
+                            }}
+                            className="h-7 text-xs"
+                            data-testid={`button-interested-users-${coach.id}`}
+                          >
+                            <Users className="h-3 w-3 mr-1" />
+                            View Interest
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowEditModal(true);
+                            }}
+                            className="h-7 text-xs"
+                            data-testid={`button-edit-coach-${coach.id}`}
+                          >
+                            <Pencil className="h-3 w-3 mr-1" />
+                            Edit
+                          </Button>
+                        </div>
                       )}
                     </div>
                     <CoachActionCenter 
@@ -1576,6 +1707,15 @@ function CoachCard({
           queryClient.invalidateQueries({ queryKey: ["/api/coaches/search"] });
         }}
       />
+
+      {isAdmin && (
+        <InterestedUsersModal
+          coachId={coach.id}
+          coachName={`${coach.firstName} ${coach.lastName}`}
+          open={showInterestedUsersModal}
+          onClose={() => setShowInterestedUsersModal(false)}
+        />
+      )}
     </motion.div>
   );
 }

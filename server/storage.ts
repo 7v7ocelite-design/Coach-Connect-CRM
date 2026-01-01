@@ -237,6 +237,9 @@ export interface IStorage {
   
   // Health check
   healthCheck(): Promise<boolean>;
+  
+  // Admin: Interested Users for Coach
+  getInterestedUsersForCoach(coachId: string): Promise<{ id: string; name: string | null; email: string; position: string | null; subscriptionStatus: string | null; savedAt: Date | null }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -515,6 +518,25 @@ export class DatabaseStorage implements IStorage {
     } catch {
       return false;
     }
+  }
+
+  // Admin: Get users who saved a specific coach
+  async getInterestedUsersForCoach(coachId: string): Promise<{ id: string; name: string | null; email: string; position: string | null; subscriptionStatus: string | null; savedAt: Date | null }[]> {
+    const result = await this.db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        position: users.position,
+        subscriptionStatus: users.subscriptionStatus,
+        savedAt: savedCoaches.createdAt,
+      })
+      .from(savedCoaches)
+      .innerJoin(users, eq(savedCoaches.userId, users.id))
+      .where(eq(savedCoaches.coachId, coachId))
+      .orderBy(desc(savedCoaches.createdAt));
+    
+    return result;
   }
 
   // Saved coaches methods
