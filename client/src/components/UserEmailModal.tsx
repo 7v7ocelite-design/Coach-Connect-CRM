@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -20,7 +20,7 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Mail, ExternalLink, Copy, Check, AlertCircle } from 'lucide-react';
+import { Mail, ExternalLink, Copy, Check, AlertCircle, Send, Loader2 } from 'lucide-react';
 
 interface Coach {
   id?: number | string;
@@ -129,6 +129,46 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
 
   const user = meData?.user;
   const profile = profileData;
+  const gmailConnected = user?.gmailConnected === true;
+
+  const sendMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/user/gmail/send', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: coach.email,
+          subject,
+          body,
+          coachId: coach.id
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to send');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ 
+        title: 'Email Sent!', 
+        description: `Delivered to ${coach.email}` 
+      });
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      if (error.message.includes('expired') || error.message.includes('reconnect')) {
+        toast({ 
+          title: 'Gmail Disconnected', 
+          description: 'Please reconnect in Settings',
+          variant: 'destructive'
+        });
+      } else {
+        toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      }
+    }
+  });
 
   const injectData = (text: string): string => {
     if (!text) return '';
@@ -186,29 +226,34 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
     }
   };
 
-  const handleOpenMailApp = () => {
-    const mailtoSubject = encodeURIComponent(subject);
-    const mailtoBody = encodeURIComponent(body);
-    const mailtoLink = `mailto:${coach.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
-    
-    if (mailtoLink.length > 1900) {
+  const handleSend = () => {
+    if (gmailConnected) {
+      sendMutation.mutate();
+    } else {
+      // Mailto fallback
+      const mailtoSubject = encodeURIComponent(subject);
+      const mailtoBody = encodeURIComponent(body);
+      const mailtoLink = `mailto:${coach.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
+      
+      if (mailtoLink.length > 1900) {
+        toast({ 
+          title: 'Long email detected', 
+          description: 'If your mail app opens blank, use "Copy Message" instead.',
+          variant: 'default'
+        });
+      }
+      
+      logInteraction('email');
+      
+      window.open(mailtoLink, '_blank');
+      
       toast({ 
-        title: 'Long email detected', 
-        description: 'If your mail app opens blank, use "Copy Message" instead.',
-        variant: 'default'
+        title: 'Opening your email app...', 
+        description: 'Complete sending in your mail application' 
       });
+      
+      onOpenChange(false);
     }
-    
-    logInteraction('email');
-    
-    window.open(mailtoLink, '_blank');
-    
-    toast({ 
-      title: 'Opening your email app...', 
-      description: 'Complete sending in your mail application' 
-    });
-    
-    onOpenChange(false);
   };
 
   const handleCopyBody = () => {
@@ -232,7 +277,10 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
             Email Coach {coach.lastName}
           </DialogTitle>
           <DialogDescription>
-            Customize your message, then send from your email app
+            {gmailConnected 
+              ? `Sending from: ${user?.gmailEmail}`
+              : 'Connect Gmail in Profile for one-click sending'
+            }
           </DialogDescription>
         </DialogHeader>
 
@@ -311,13 +359,19 @@ export function UserEmailModal({ coach, open, onOpenChange }: UserEmailModalProp
           </Button>
           
           <Button 
-            onClick={handleOpenMailApp}
-            disabled={!subject.trim() || !body.trim()}
+            onClick={handleSend}
+            disabled={!subject.trim() || !body.trim() || sendMutation.isPending}
             className="gap-2 bg-green-600 hover:bg-green-700"
             data-testid="button-send-email"
           >
-            <ExternalLink className="h-4 w-4" />
-            Open in Email App
+            {sendMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : gmailConnected ? (
+              <Send className="h-4 w-4" />
+            ) : (
+              <ExternalLink className="h-4 w-4" />
+            )}
+            {gmailConnected ? 'Send Email' : 'Open in Email App'}
           </Button>
         </DialogFooter>
       </DialogContent>
