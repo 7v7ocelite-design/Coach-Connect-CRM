@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { User, Save, Info, Activity, Target, Link as LinkIcon, Twitter, Phone, Mail, Video } from "lucide-react";
+import { ConnectEmailButton } from "@/components/ConnectEmailButton";
 
 const POSITIONS = [
   "Quarterback", "Running Back", "Wide Receiver", "Tight End",
@@ -292,6 +293,35 @@ export default function PlayerProfile() {
                   placeholder="@username"
                   data-testid="input-twitter"
                 />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gray-800 border-gray-600">
+            <CardHeader>
+              <CardTitle className="text-white flex items-center gap-2">
+                <Mail className="h-5 w-5 text-[#D4A843]" />
+                Email Integration
+              </CardTitle>
+              <CardDescription className="text-gray-400">
+                Connect your Gmail to send emails directly from the dashboard
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ConnectEmailButton variant="default" showDisconnect={true} />
+              
+              <div className="border-t border-gray-600 pt-4 mt-4">
+                <h4 className="text-sm font-medium text-white mb-2">Why connect Gmail?</h4>
+                <ul className="text-sm text-gray-400 space-y-1">
+                  <li>• Send emails to coaches without leaving the app</li>
+                  <li>• Coaches see your real email and can reply directly</li>
+                  <li>• Track all your outreach in one place</li>
+                </ul>
+              </div>
+
+              <div className="bg-blue-900/30 border border-blue-700 p-3 rounded-lg text-sm text-blue-300">
+                <strong>Don't use Gmail?</strong> No problem! You can still email coaches - 
+                we'll open your default email app with the message pre-filled.
               </div>
             </CardContent>
           </Card>
