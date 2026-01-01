@@ -1216,11 +1216,19 @@ function CoachCard({
           {/* Header Row */}
           <div className="flex items-start justify-between mb-3">
             <div className="flex-1 min-w-0">
-              {/* Coach Name + Verification Status */}
+              {/* Coach Name + Expand Toggle + Verification Status */}
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-xl text-gray-900 group-hover:text-[#8B6914] transition-colors truncate" data-testid={`text-coach-name-${coach.id}`}>
-                  {coach.firstName} {coach.lastName}
-                </h3>
+                <button 
+                  onClick={(e) => { e.stopPropagation(); handleExpand(); }}
+                  className="flex items-center gap-2 text-left group/name"
+                  data-testid={`button-expand-name-${coach.id}`}
+                >
+                  <h3 className="font-bold text-xl text-gray-900 group-hover/name:text-[#8B6914] transition-colors truncate" data-testid={`text-coach-name-${coach.id}`}>
+                    {coach.firstName} {coach.lastName}
+                  </h3>
+                  <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                  {!expanded && <span className="text-xs text-gray-400 hidden sm:inline">tap for more</span>}
+                </button>
                 {/* Verification Status Indicator */}
                 {coach.verificationStatus === 'verified' && (
                   <span 
@@ -1378,32 +1386,17 @@ function CoachCard({
             </Button>
 
             {isAdmin && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-full text-gray-400 hover:text-primary hover:bg-primary/10"
-                  onClick={(e) => { e.stopPropagation(); onEdit(); }}
-                  data-testid={`button-edit-${coach.id}`}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50"
-                  onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                  data-testid={`button-delete-${coach.id}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50"
+                onClick={(e) => { e.stopPropagation(); onDelete(); }}
+                data-testid={`button-delete-${coach.id}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
             )}
 
-            {/* Expand indicator */}
-            <div className="text-gray-300">
-              {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </div>
           </div>
 
           {/* Save to Board Button - Full Width */}
