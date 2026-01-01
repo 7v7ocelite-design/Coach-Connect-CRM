@@ -1,0 +1,80 @@
+Phase 1: Restrict Gmail Connect to Admins
+Paste this:
+## PHASE 1: RESTRICT GMAIL CONNECT TO ADMINS ONLY
+
+### Context
+Google OAuth is in "Testing Mode" - only whitelisted users can connect.
+Regular users would get 403 errors if they try.
+Hide the Connect button for non-admins; they'll use mailto fallback automatically.
+
+### Task 1: Update `ConnectEmailButton.tsx`
+
+Find `client/src/components/ConnectEmailButton.tsx` and add admin check:
+```typescript
+import { useQuery } from '@tanstack/react-query';
+
+// Inside the component, at the very top:
+
+// Check if user is admin
+const { data: user } = useQuery({
+  queryKey: ['current-user'],
+  queryFn: () => fetch('/api/me', { credentials: 'include' }).then(r => r.json())
+});
+
+// Only admins can connect Gmail (Testing Mode restriction)
+if (!user?.isAdmin) {
+  return null;
+}
+
+// ... rest of existing component code
+```
+
+### Task 2: Update Settings Page Email Card
+
+Find the Email Integration card in Settings and wrap it with admin check:
+```typescript
+{user?.isAdmin && (
+  <Card>
+    <CardHeader>
+      <CardTitle className="flex items-center gap-2">
+        <Mail className="h-5 w-5" />
+        Email Integration
+      </CardTitle>
+    </CardHeader>
+    <CardContent>
+      <ConnectEmailButton />
+    </CardContent>
+  </Card>
+)}
+```
+
+### Task 3: Show different message to regular users (Optional)
+
+For regular users, you can show a simple info card instead:
+```typescript
+{!user?.isAdmin && (
+  <Card>
+    <CardHeader>
+      <CardTitle className="flex items-center gap-2">
+        <Mail className="h-5 w-5" />
+        Emailing Coaches
+      </CardTitle>
+    </CardHeader>
+    <CardContent>
+      <p className="text-sm text-gray-600">
+        When you click "Email" on a coach, your default email app will open 
+        with a pre-written message ready to send.
+      </p>
+      <p className="text-sm text-gray-500 mt-2">
+        Works with Gmail, Outlook, Apple Mail, Yahoo, and school email accounts.
+      </p>
+    </CardContent>
+  </Card>
+)}
+```
+
+### Verification
+1. Log in as regular user → Settings → NO "Connect Gmail" button
+2. Log in as admin → Settings → "Connect Gmail" button visible
+3. Regular user clicks Email on coach → Mailto opens (no errors)
+4. Admin clicks Email on coach → Can use Gmail API if connected

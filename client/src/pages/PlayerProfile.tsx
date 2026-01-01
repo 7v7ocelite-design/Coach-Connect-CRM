@@ -301,28 +301,46 @@ export default function PlayerProfile() {
             <CardHeader>
               <CardTitle className="text-white flex items-center gap-2">
                 <Mail className="h-5 w-5 text-[#D4A843]" />
-                Email Integration
+                Emailing Coaches
               </CardTitle>
               <CardDescription className="text-gray-400">
-                Connect your Gmail to send emails directly from the dashboard
+                {meData?.user?.isAdmin 
+                  ? 'Connect your Gmail to send emails directly from the dashboard'
+                  : 'Send emails to coaches with pre-written templates'
+                }
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <ConnectEmailButton variant="default" showDisconnect={true} />
-              
-              <div className="border-t border-gray-600 pt-4 mt-4">
-                <h4 className="text-sm font-medium text-white mb-2">Why connect Gmail?</h4>
-                <ul className="text-sm text-gray-400 space-y-1">
-                  <li>• Send emails to coaches without leaving the app</li>
-                  <li>• Coaches see your real email and can reply directly</li>
-                  <li>• Track all your outreach in one place</li>
-                </ul>
-              </div>
+              {meData?.user?.isAdmin ? (
+                <>
+                  <ConnectEmailButton variant="default" showDisconnect={true} />
+                  
+                  <div className="border-t border-gray-600 pt-4 mt-4">
+                    <h4 className="text-sm font-medium text-white mb-2">Why connect Gmail?</h4>
+                    <ul className="text-sm text-gray-400 space-y-1">
+                      <li>• Send emails to coaches without leaving the app</li>
+                      <li>• Coaches see your real email and can reply directly</li>
+                      <li>• Track all your outreach in one place</li>
+                    </ul>
+                  </div>
 
-              <div className="bg-blue-900/30 border border-blue-700 p-3 rounded-lg text-sm text-blue-300">
-                <strong>Don't use Gmail?</strong> No problem! You can still email coaches - 
-                we'll open your default email app with the message pre-filled.
-              </div>
+                  <div className="bg-blue-900/30 border border-blue-700 p-3 rounded-lg text-sm text-blue-300">
+                    <strong>Don't use Gmail?</strong> No problem! You can still email coaches - 
+                    we'll open your default email app with the message pre-filled.
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-300">
+                    When you click "Email" on a coach, your default email app will open 
+                    with a pre-written message ready to send.
+                  </p>
+                  <div className="bg-gray-700/50 border border-gray-600 p-3 rounded-lg text-sm text-gray-400">
+                    <strong className="text-gray-300">Works with:</strong> Gmail, Outlook, Apple Mail, Yahoo, 
+                    and school email accounts.
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 

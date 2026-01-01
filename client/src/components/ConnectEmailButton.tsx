@@ -15,6 +15,11 @@ export function ConnectEmailButton({
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { data: userData } = useQuery({
+    queryKey: ['/api/me'],
+    queryFn: () => fetch('/api/me', { credentials: 'include' }).then(r => r.json())
+  });
+
   const { data: gmailStatus, isLoading } = useQuery({
     queryKey: ['user-gmail-status'],
     queryFn: () => fetch('/api/user/gmail/status', { credentials: 'include' }).then(r => r.json())
@@ -43,6 +48,11 @@ export function ConnectEmailButton({
         Checking...
       </Button>
     );
+  }
+
+  // Only admins can connect Gmail (Google OAuth in Testing Mode)
+  if (!userData?.user?.isAdmin) {
+    return null;
   }
 
   if (gmailStatus?.connected) {
