@@ -159,6 +159,15 @@ export default function Admin() {
               <Database className="mr-1 h-4 w-4" /> Depth Charts
             </Button>
             <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => setLocation("/admin/analytics")}
+              className="border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-white"
+              data-testid="button-analytics"
+            >
+              <BarChart3 className="mr-1 h-4 w-4" /> Analytics
+            </Button>
+            <Button 
               variant="default" 
               size="sm"
               onClick={() => setLocation("/admin/settings")}

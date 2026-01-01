@@ -1,10 +1,12 @@
 
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SubscriptionProvider } from "@/components/Paywall";
+import { useEffect } from "react";
+import { trackPageView } from "./lib/analytics";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/LandingPage";
 import Dashboard from "@/pages/Dashboard";
@@ -41,11 +43,24 @@ import AdminUserDetail from "@/pages/AdminUserDetail";
 import AdminDepthCharts from "@/pages/AdminDepthCharts";
 import AdminOutreach from "@/pages/AdminOutreach";
 import AdminSettings from "@/pages/AdminSettings";
+import AdminAnalytics from "@/pages/AdminAnalytics";
 import DepthCharts from "@/pages/DepthCharts";
 import About from "@/pages/About";
 
+function PageTracker() {
+  const [location] = useLocation();
+  
+  useEffect(() => {
+    trackPageView(location);
+  }, [location]);
+  
+  return null;
+}
+
 function Router() {
   return (
+    <>
+    <PageTracker />
     <Switch>
       <Route path="/" component={LandingPage} />
       <Route path="/about" component={About} />
@@ -78,6 +93,7 @@ function Router() {
       <Route path="/admin/depth-charts" component={AdminDepthCharts} />
       <Route path="/admin/outreach" component={AdminOutreach} />
       <Route path="/admin/settings" component={AdminSettings} />
+      <Route path="/admin/analytics" component={AdminAnalytics} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/opportunities" component={Opportunities} />
       <Route path="/login" component={LoginPage} />
@@ -86,6 +102,7 @@ function Router() {
       <Route path="/subscription/cancel" component={SubscriptionCancel} />
       <Route component={NotFound} />
     </Switch>
+    </>
   );
 }
 
