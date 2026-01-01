@@ -395,7 +395,7 @@ export default function AdminSettings() {
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm">Stripe Payments</span>
-                {systemStatus?.stripe?.configured ? (
+                {systemStatus?.stripe ? (
                   <Badge className="bg-green-500/20 text-green-600 border-0">
                     <CheckCircle2 className="h-3 w-3 mr-1" />
                     Active
@@ -409,7 +409,7 @@ export default function AdminSettings() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Anthropic AI</span>
-                {systemStatus?.anthropic?.configured ? (
+                {systemStatus?.anthropic ? (
                   <Badge className="bg-green-500/20 text-green-600 border-0">
                     <CheckCircle2 className="h-3 w-3 mr-1" />
                     Active
@@ -423,10 +423,10 @@ export default function AdminSettings() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Twitter/X API</span>
-                {systemStatus?.twitter?.configured ? (
+                {systemStatus?.twitter ? (
                   <Badge className="bg-green-500/20 text-green-600 border-0">
                     <CheckCircle2 className="h-3 w-3 mr-1" />
-                    Configured
+                    Active
                   </Badge>
                 ) : (
                   <Badge className="bg-red-500/20 text-red-600 border-0">
@@ -437,21 +437,68 @@ export default function AdminSettings() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Google Search</span>
-                {systemStatus?.googleSearch?.configured ? (
+                {systemStatus?.googleSearch ? (
                   <Badge className="bg-green-500/20 text-green-600 border-0">
                     <CheckCircle2 className="h-3 w-3 mr-1" />
-                    Configured
+                    Active
                   </Badge>
                 ) : (
-                  <Badge className="bg-amber-500/20 text-amber-600 border-0">
-                    <AlertCircle className="h-3 w-3 mr-1" />
-                    Check Config
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Configured
                   </Badge>
                 )}
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm">Gmail</span>
-                {systemStatus?.gmail?.connected ? (
+                {!systemStatus?.gmailConfig ? (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Missing Secrets
+                  </Badge>
+                ) : !systemStatus?.gmailConnected ? (
+                  <Badge className="bg-amber-500/20 text-amber-600 border-0">
+                    <AlertCircle className="h-3 w-3 mr-1" />
+                    Auth Required
+                  </Badge>
+                ) : (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    {systemStatus?.gmailEmail || 'Connected'}
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm">Apify (Scraping)</span>
+                {systemStatus?.apify ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Configured
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm">Supabase</span>
+                {systemStatus?.supabase ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Configured
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm">Database</span>
+                {systemStatus?.database ? (
                   <Badge className="bg-green-500/20 text-green-600 border-0">
                     <CheckCircle2 className="h-3 w-3 mr-1" />
                     Connected
@@ -464,26 +511,34 @@ export default function AdminSettings() {
                 )}
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm">Database</span>
-                <Badge className="bg-green-500/20 text-green-600 border-0">
-                  <CheckCircle2 className="h-3 w-3 mr-1" />
-                  Connected
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t">
-                <span className="text-sm">Depth Charts</span>
-                <span className="text-sm font-medium">{systemStatus?.depthCharts?.count || 0} schools</span>
+                <span className="text-sm">SportsData</span>
+                {systemStatus?.sportsData ? (
+                  <Badge className="bg-green-500/20 text-green-600 border-0">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Available
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500/20 text-red-600 border-0">
+                    <XCircle className="h-3 w-3 mr-1" />
+                    Not Configured
+                  </Badge>
+                )}
               </div>
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full mt-2"
+                className="w-full mt-4"
                 onClick={() => refetchStatus()}
                 data-testid="button-refresh-status"
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
                 Refresh Status
               </Button>
+              {systemStatus?.timestamp && (
+                <p className="text-xs text-center text-muted-foreground">
+                  Last checked: {new Date(systemStatus.timestamp).toLocaleTimeString()}
+                </p>
+              )}
             </CardContent>
           </Card>
 
