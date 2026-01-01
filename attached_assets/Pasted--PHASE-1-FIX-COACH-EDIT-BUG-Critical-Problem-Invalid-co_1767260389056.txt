@@ -1,0 +1,72 @@
+## PHASE 1: FIX COACH EDIT BUG (Critical)
+
+### Problem
+"Invalid coach ID format" error when saving coach edits.
+
+### Fix
+In `server/routes.ts`, find the `PATCH /api/coaches/:id` endpoint and update:
+```typescript
+app.patch('/api/coaches/:id', async (req, res) => {
+  // ADMIN CHECK
+  if (!(req.session as any)?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+
+  // CRITICAL FIX: Parse ID as integer
+  const rawId = req.params.id;
+  
+  if (!rawId || rawId === 'undefined' || rawId === 'null') {
+    return res.status(400).json({ error: 'Coach ID is required' });
+  }
+
+  const coachId = parseInt(rawId, 10);
+
+  if (isNaN(coachId) || coachId <= 0) {
+    return res.status(400).json({ error: 'Invalid coach ID format' });
+  }
+
+  const updates = req.body;
+  console.log('[PATCH Coach] Updating:', coachId, updates);
+
+  try {
+    const updateData: Record<string, any> = {};
+    
+    if (updates.firstName !== undefined) updateData.firstName = updates.firstName;
+    if (updates.lastName !== undefined) updateData.lastName = updates.lastName;
+    if (updates.email !== undefined) updateData.email = updates.email;
+    if (updates.phone !== undefined) updateData.phone = updates.phone;
+    if (updates.school !== undefined) updateData.school = updates.school;
+    if (updates.position !== undefined) updateData.position = updates.position;
+    if (updates.twitter !== undefined) updateData.twitter = updates.twitter;
+    if (updates.division !== undefined) updateData.division = updates.division;
+    if (updates.conference !== undefined) updateData.conference = updates.conference;
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ error: 'No fields to update' });
+    }
+
+    const [updated] = await db
+      .update(coaches)
+      .set(updateData)
+      .where(eq(coaches.id, coachId))
+      .returning();
+
+    if (!updated) {
+      return res.status(404).json({ error: 'Coach not found' });
+    }
+
+    res.json(updated);
+  } catch (error: any) {
+    console.error('[PATCH Coach] Error:', error);
+    res.status(500).json({ error: 'Failed to update: ' + error.message });
+  }
+});
+```
+
+### Verification
+1. Go to Coach Database as Admin
+2. Click Edit on any coach
+3. Change the school name
+4. Click Save
+5. Should NOT see "Invalid coach ID" error
+6. Refresh page - change should persist

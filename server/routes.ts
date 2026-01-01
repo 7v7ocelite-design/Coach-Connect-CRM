@@ -4523,13 +4523,40 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Update coach (admin only)
   app.patch("/api/coaches/:id", requireAdmin, async (req, res) => {
     try {
-      const idInt = parseInt(req.params.id, 10);
-      if (isNaN(idInt)) {
-        return res.status(400).json({ error: "Invalid coach ID format" });
+      const rawId = req.params.id;
+      
+      if (!rawId || rawId === 'undefined' || rawId === 'null') {
+        return res.status(400).json({ error: 'Coach ID is required' });
       }
-      const coach = await storage.updateCoach(idInt, req.body);
+
+      const coachId = parseInt(rawId, 10);
+
+      if (isNaN(coachId) || coachId <= 0) {
+        return res.status(400).json({ error: 'Invalid coach ID format' });
+      }
+
+      const updates = req.body;
+      console.log('[PATCH Coach] Updating:', coachId, updates);
+
+      const updateData: Record<string, any> = {};
+      
+      if (updates.firstName !== undefined) updateData.firstName = updates.firstName;
+      if (updates.lastName !== undefined) updateData.lastName = updates.lastName;
+      if (updates.email !== undefined) updateData.email = updates.email;
+      if (updates.phone !== undefined) updateData.phone = updates.phone;
+      if (updates.schoolName !== undefined) updateData.schoolName = updates.schoolName;
+      if (updates.positionTitle !== undefined) updateData.positionTitle = updates.positionTitle;
+      if (updates.twitter !== undefined) updateData.twitter = updates.twitter;
+      if (updates.divisionLevel !== undefined) updateData.divisionLevel = updates.divisionLevel;
+      if (updates.conference !== undefined) updateData.conference = updates.conference;
+
+      if (Object.keys(updateData).length === 0) {
+        return res.status(400).json({ error: 'No fields to update' });
+      }
+
+      const coach = await storage.updateCoach(coachId.toString(), updateData);
       if (!coach) {
-        return res.status(404).json({ error: "Coach not found" });
+        return res.status(404).json({ error: 'Coach not found' });
       }
       res.json(coach);
     } catch (error) {
