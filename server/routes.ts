@@ -4523,20 +4523,14 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Update coach (admin only)
   app.patch("/api/coaches/:id", requireAdmin, async (req, res) => {
     try {
-      const rawId = req.params.id;
+      const coachId = req.params.id;
       
-      if (!rawId || rawId === 'undefined' || rawId === 'null') {
+      if (!coachId || coachId === 'undefined' || coachId === 'null' || coachId.trim() === '') {
         return res.status(400).json({ error: 'Coach ID is required' });
       }
 
-      const coachId = parseInt(rawId, 10);
-
-      if (isNaN(coachId) || coachId <= 0) {
-        return res.status(400).json({ error: 'Invalid coach ID format' });
-      }
-
       const updates = req.body;
-      console.log('[PATCH Coach] Updating:', coachId, updates);
+      console.log('[PATCH Coach] Updating ID:', coachId, 'Updates:', updates);
 
       const updateData: Record<string, any> = {};
       
@@ -4548,13 +4542,15 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (updates.positionTitle !== undefined) updateData.positionTitle = updates.positionTitle;
       if (updates.twitter !== undefined) updateData.twitter = updates.twitter;
       if (updates.divisionLevel !== undefined) updateData.divisionLevel = updates.divisionLevel;
-      if (updates.conference !== undefined) updateData.conference = updates.conference;
+      if (updates.state !== undefined) updateData.state = updates.state;
+      if (updates.bio !== undefined) updateData.bio = updates.bio;
+      if (updates.socialMedia !== undefined) updateData.socialMedia = updates.socialMedia;
 
       if (Object.keys(updateData).length === 0) {
         return res.status(400).json({ error: 'No fields to update' });
       }
 
-      const coach = await storage.updateCoach(coachId.toString(), updateData);
+      const coach = await storage.updateCoach(coachId, updateData);
       if (!coach) {
         return res.status(404).json({ error: 'Coach not found' });
       }
@@ -4568,11 +4564,11 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
   // Delete coach (admin only)
   app.delete("/api/coaches/:id", requireAdmin, async (req, res) => {
     try {
-      const idInt = parseInt(req.params.id, 10);
-      if (isNaN(idInt)) {
-        return res.status(400).json({ error: "Invalid coach ID format" });
+      const coachId = req.params.id;
+      if (!coachId || coachId === 'undefined' || coachId === 'null' || coachId.trim() === '') {
+        return res.status(400).json({ error: "Coach ID is required" });
       }
-      const deleted = await storage.deleteCoach(idInt);
+      const deleted = await storage.deleteCoach(coachId);
       if (!deleted) {
         return res.status(404).json({ error: "Coach not found" });
       }
