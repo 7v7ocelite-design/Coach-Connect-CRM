@@ -80,7 +80,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-    { label: "QB Opportunities", icon: Target, href: "/my-opportunities" },
+    { label: "My Opportunities", icon: Target, href: "/my-opportunities" },
     { label: "Coach Database", icon: Users, href: "/database" },
     { label: "Depth Charts", icon: BarChart3, href: "/depth-charts" },
     { label: "Research Insights", icon: Lightbulb, href: "/intel" },
