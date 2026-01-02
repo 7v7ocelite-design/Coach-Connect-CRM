@@ -5253,6 +5253,8 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       console.error("=== [SaveCoach] ERROR ===");
       console.error("Name:", error.name);
       console.error("Message:", error.message);
+      console.error("Code:", error.code);
+      console.error("Detail:", error.detail);
       console.error("Stack:", error.stack);
 
       // Check for specific constraint errors
@@ -5263,9 +5265,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         });
       }
 
-      res
-        .status(500)
-        .json({ error: "Failed to save coach", details: error.message });
+      // Return more detailed error info for debugging
+      res.status(500).json({ 
+        error: "Failed to save coach", 
+        details: error.message,
+        code: error.code || null,
+        dbDetail: error.detail || null 
+      });
     }
   });
 
