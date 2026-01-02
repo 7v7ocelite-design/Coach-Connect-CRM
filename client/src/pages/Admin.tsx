@@ -18,7 +18,8 @@ import {
   Target,
   ClipboardList,
   Users as UsersIcon,
-  BarChart3
+  BarChart3,
+  Upload
 } from "lucide-react";
 import IntelDashboard from "@/components/admin/IntelDashboard";
 import ResearchAgentDashboard from "@/components/admin/ResearchAgentDashboard";
@@ -28,6 +29,7 @@ import AdminBoard from "@/components/admin/AdminBoard";
 import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
 import AdminLeads from "@/pages/AdminLeads";
 import DepthChartsAdminTab from "@/components/admin/DepthChartsAdminTab";
+import CoachImporter from "@/components/admin/CoachImporter";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
@@ -220,7 +222,7 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="intel" className="w-full">
-          <TabsList className="grid w-full grid-cols-7 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
+          <TabsList className="grid w-full grid-cols-8 h-12 bg-secondary/50 p-1 border border-border rounded-xl">
             <TabsTrigger 
               value="intel" 
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
@@ -237,6 +239,13 @@ export default function Admin() {
                   {movementAlertsCount.count}
                 </span>
               )}
+            </TabsTrigger>
+            <TabsTrigger 
+              value="import" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-lg text-xs font-medium"
+              data-testid="tab-admin-import"
+            >
+              <Upload className="mr-1 h-4 w-4" /> Import
             </TabsTrigger>
             <TabsTrigger 
               value="gm" 
@@ -299,6 +308,10 @@ export default function Admin() {
                 <CoachMovementsAdmin />
               </TabsContent>
             </Tabs>
+          </TabsContent>
+
+          <TabsContent value="import" className="mt-6">
+            <CoachImporter />
           </TabsContent>
 
           <TabsContent value="gm" className="mt-6">
