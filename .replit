@@ -46,3 +46,8 @@ waitForPort = 5000
 [agent]
 mockupState = "FULLSTACK"
 integrations = ["javascript_anthropic_ai_integrations:1.0.0", "stripe:2.0.0"]
+
+[userenv]
+
+[userenv.shared]
+APIFY_DEPTH_CHART_ACTOR_ID = "8455Vm7oAJfDmg6ri"
