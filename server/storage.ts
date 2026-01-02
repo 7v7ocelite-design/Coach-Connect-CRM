@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, ilike, or, desc, asc, sql, and, count } from "drizzle-orm";
+import { eq, ilike, or, desc, asc, sql, and, count, isNull } from "drizzle-orm";
 import pg from "pg";
 import { 
   coaches, 
@@ -261,6 +261,14 @@ export class DatabaseStorage implements IStorage {
 
   async getCoaches(filters?: { division?: string; search?: string; state?: string; position?: string }): Promise<any[]> {
     const conditions: any[] = [];
+    
+    // Always exclude archived coaches
+    conditions.push(
+      or(
+        eq(coaches.isArchived, false),
+        isNull(coaches.isArchived)
+      )
+    );
     
     if (filters?.division) {
       conditions.push(
@@ -1804,9 +1812,15 @@ export class DatabaseStorage implements IStorage {
   async getCoachesWithTwitter(): Promise<any[]> {
     return this.db.select()
       .from(coaches)
-      .where(or(
-        sql`${coaches.twitter} IS NOT NULL AND ${coaches.twitter} != ''`,
-        sql`${coaches.socialMedia} IS NOT NULL AND ${coaches.socialMedia} != ''`
+      .where(and(
+        or(
+          sql`${coaches.twitter} IS NOT NULL AND ${coaches.twitter} != ''`,
+          sql`${coaches.socialMedia} IS NOT NULL AND ${coaches.socialMedia} != ''`
+        ),
+        or(
+          eq(coaches.isArchived, false),
+          isNull(coaches.isArchived)
+        )
       ));
   }
 
