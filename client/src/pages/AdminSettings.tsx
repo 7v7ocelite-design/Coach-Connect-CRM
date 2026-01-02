@@ -92,8 +92,9 @@ export default function AdminSettings() {
   });
 
   const handleConnectGmail = () => {
-    // Direct redirect to Google OAuth - the server will handle the redirect
-    window.location.href = "/api/auth/google";
+    // DISABLED - Google OAuth in Testing Mode causes 403 errors
+    // window.location.href = "/api/auth/google";
+    alert("Gmail OAuth is temporarily disabled. Google OAuth is in testing mode and only allows whitelisted test users.");
   };
 
   const disconnectGmailMutation = useMutation({
@@ -468,6 +469,7 @@ export default function AdminSettings() {
                       {systemStatus?.gmailEmail || 'Connected'}
                     </Badge>
                   )}
+                  {/* DISABLED - Google OAuth in Testing Mode
                   {systemStatus?.gmailConfig && !systemStatus?.gmailConnected && (
                     <Button 
                       size="sm" 
@@ -478,6 +480,7 @@ export default function AdminSettings() {
                       Connect
                     </Button>
                   )}
+                  */}
                 </div>
               </div>
               <div className="flex items-center justify-between">
