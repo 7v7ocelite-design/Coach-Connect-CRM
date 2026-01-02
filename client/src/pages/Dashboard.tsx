@@ -35,7 +35,6 @@ import FeaturedGMs from "@/components/FeaturedGMs";
 import ResearchInsightsPanel from "@/components/ResearchInsightsPanel";
 import ConciergeFeed from "@/components/ConciergeFeed";
 import ProfileBanner from "@/components/ProfileBanner";
-import GmailConnect from "@/components/GmailConnect";
 import {
   Dialog,
   DialogContent,
@@ -574,10 +573,6 @@ export default function Dashboard() {
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
-        </div>
-
-        <div className="max-w-md">
-          <GmailConnect />
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
