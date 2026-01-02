@@ -84,6 +84,7 @@ export const coaches = pgTable("coaches", {
   moveHistory: jsonb("move_history").default([]),
   isFlaggedDuplicate: boolean("is_flagged_duplicate").default(false),
   isArchived: boolean("is_archived").default(false),
+  archivedAt: timestamp("archived_at"),
   conference: text("conference"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

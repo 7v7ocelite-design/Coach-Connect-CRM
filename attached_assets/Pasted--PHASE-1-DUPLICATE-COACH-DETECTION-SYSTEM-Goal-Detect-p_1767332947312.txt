@@ -1,0 +1,160 @@
+## PHASE 1: DUPLICATE COACH DETECTION SYSTEM
+
+### Goal
+Detect potential duplicate coaches by name and let admin decide which to keep.
+
+### Task 1: Create API endpoint to find duplicates
+
+Add to `server/routes.ts`:
+```typescript
+// ============================================
+// DUPLICATE COACH DETECTION
+// ============================================
+
+// Find potential duplicate coaches
+app.get('/api/admin/coaches/duplicates', async (req, res) => {
+  const adminId = (req.session as any)?.userId;
+  
+  // Verify admin
+  const [admin] = await db
+    .select({ isAdmin: users.isAdmin })
+    .from(users)
+    .where(eq(users.id, adminId));
+    
+  if (!admin?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+
+  try {
+    // Find coaches with same first + last name
+    const duplicates = await db.execute(sql`
+      SELECT 
+        c1.id as id1,
+        c1."firstName" as "firstName1",
+        c1."lastName" as "lastName1",
+        c1.school as school1,
+        c1.position as position1,
+        c1.email as email1,
+        c1."createdAt" as "createdAt1",
+        c1."updatedAt" as "updatedAt1",
+        c2.id as id2,
+        c2."firstName" as "firstName2",
+        c2."lastName" as "lastName2",
+        c2.school as school2,
+        c2.position as position2,
+        c2.email as email2,
+        c2."createdAt" as "createdAt2",
+        c2."updatedAt" as "updatedAt2"
+      FROM coaches c1
+      JOIN coaches c2 ON 
+        LOWER(c1."firstName") = LOWER(c2."firstName") AND
+        LOWER(c1."lastName") = LOWER(c2."lastName") AND
+        c1.id < c2.id
+      ORDER BY c1."lastName", c1."firstName"
+    `);
+
+    res.json({ duplicates: duplicates.rows || duplicates });
+  } catch (error) {
+    console.error('[Duplicates] Error:', error);
+    res.status(500).json({ error: 'Failed to find duplicates' });
+  }
+});
+
+// Archive/delete old coach record
+app.post('/api/admin/coaches/:id/archive', async (req, res) => {
+  const adminId = (req.session as any)?.userId;
+  const coachId = parseInt(req.params.id, 10);
+  
+  // Verify admin
+  const [admin] = await db
+    .select({ isAdmin: users.isAdmin })
+    .from(users)
+    .where(eq(users.id, adminId));
+    
+  if (!admin?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+
+  try {
+    // Option 1: Soft delete (add archived flag)
+    await db
+      .update(coaches)
+      .set({ archived: true, archivedAt: new Date() })
+      .where(eq(coaches.id, coachId));
+    
+    // Option 2: Hard delete (uncomment if preferred)
+    // await db.delete(coaches).where(eq(coaches.id, coachId));
+
+    res.json({ success: true, archived: coachId });
+  } catch (error) {
+    console.error('[Archive] Error:', error);
+    res.status(500).json({ error: 'Failed to archive coach' });
+  }
+});
+
+// Merge coach records (keep one, transfer relationships)
+app.post('/api/admin/coaches/merge', async (req, res) => {
+  const adminId = (req.session as any)?.userId;
+  const { keepId, archiveId } = req.body;
+  
+  // Verify admin
+  const [admin] = await db
+    .select({ isAdmin: users.isAdmin })
+    .from(users)
+    .where(eq(users.id, adminId));
+    
+  if (!admin?.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+
+  if (!keepId || !archiveId) {
+    return res.status(400).json({ error: 'keepId and archiveId required' });
+  }
+
+  try {
+    // Transfer any saved boards / interactions to the keeper
+    await db
+      .update(savedCoaches)
+      .set({ coachId: keepId })
+      .where(eq(savedCoaches.coachId, archiveId));
+
+    await db
+      .update(coachInteractions)
+      .set({ coachId: keepId })
+      .where(eq(coachInteractions.coachId, archiveId));
+
+    // Archive the old record
+    await db
+      .update(coaches)
+      .set({ archived: true, archivedAt: new Date() })
+      .where(eq(coaches.id, archiveId));
+
+    res.json({ success: true, kept: keepId, archived: archiveId });
+  } catch (error) {
+    console.error('[Merge] Error:', error);
+    res.status(500).json({ error: 'Failed to merge coaches' });
+  }
+});
+```
+
+### Task 2: Add archived column to coaches schema
+
+In `shared/schema.ts`, add to coaches table:
+```typescript
+archived: boolean('archived').default(false),
+archivedAt: timestamp('archived_at'),
+```
+
+### Task 3: Exclude archived coaches from main queries
+
+Update coach search/list queries to filter:
+```typescript
+.where(eq(coaches.archived, false))
+// or
+.where(sql`${coaches.archived} = false OR ${coaches.archived} IS NULL`)
+```
+
+### Verification
+1. GET /api/admin/coaches/duplicates returns duplicate pairs
+2. POST /api/admin/coaches/:id/archive marks coach as archived
+3. POST /api/admin/coaches/merge transfers data and archives old record

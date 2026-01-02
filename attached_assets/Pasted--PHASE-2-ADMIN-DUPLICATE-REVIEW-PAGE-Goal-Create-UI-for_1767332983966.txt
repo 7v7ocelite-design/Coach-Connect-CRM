@@ -1,0 +1,190 @@
+## PHASE 2: ADMIN DUPLICATE REVIEW PAGE
+
+### Goal
+Create UI for admin to review and resolve duplicates.
+
+### Create `client/src/pages/admin/DuplicateCoaches.tsx`:
+```typescript
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+import { AlertTriangle, Check, Archive, ArrowRight } from 'lucide-react';
+
+interface DuplicatePair {
+  id1: number;
+  firstName1: string;
+  lastName1: string;
+  school1: string;
+  position1: string;
+  email1: string;
+  createdAt1: string;
+  updatedAt1: string;
+  id2: number;
+  firstName2: string;
+  lastName2: string;
+  school2: string;
+  position2: string;
+  email2: string;
+  createdAt2: string;
+  updatedAt2: string;
+}
+
+export default function DuplicateCoaches() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['duplicate-coaches'],
+    queryFn: () => fetch('/api/admin/coaches/duplicates', { credentials: 'include' }).then(r => r.json())
+  });
+
+  const mergeMutation = useMutation({
+    mutationFn: ({ keepId, archiveId }: { keepId: number; archiveId: number }) =>
+      fetch('/api/admin/coaches/merge', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keepId, archiveId })
+      }).then(r => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['duplicate-coaches'] });
+      toast({ title: 'Coaches merged successfully' });
+    },
+    onError: () => {
+      toast({ title: 'Error merging coaches', variant: 'destructive' });
+    }
+  });
+
+  const duplicates: DuplicatePair[] = data?.duplicates || [];
+
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'Unknown';
+    return new Date(dateStr).toLocaleDateString();
+  };
+
+  return (
+    <div className="p-6 max-w-6xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <AlertTriangle className="h-8 w-8 text-amber-500" />
+        <div>
+          <h1 className="text-2xl font-bold">Duplicate Coaches</h1>
+          <p className="text-gray-500">Review and resolve potential duplicates</p>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <p>Loading duplicates...</p>
+      ) : duplicates.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Check className="h-12 w-12 text-green-500 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold">No Duplicates Found</h3>
+            <p className="text-gray-500">Your coach database is clean!</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          <p className="text-amber-600 font-medium">
+            Found {duplicates.length} potential duplicate(s)
+          </p>
+
+          {duplicates.map((pair, index) => (
+            <Card key={index} className="border-amber-200">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-amber-500" />
+                  {pair.firstName1} {pair.lastName1}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid md:grid-cols-2 gap-4">
+                  {/* Coach 1 */}
+                  <div className="border rounded-lg p-4 bg-gray-50">
+                    <div className="flex justify-between items-start mb-2">
+                      <Badge variant="outline">Record #{pair.id1}</Badge>
+                      <span className="text-xs text-gray-500">
+                        Updated: {formatDate(pair.updatedAt1)}
+                      </span>
+                    </div>
+                    <h4 className="font-semibold">{pair.school1}</h4>
+                    <p className="text-sm text-gray-600">{pair.position1}</p>
+                    <p className="text-sm text-gray-500">{pair.email1}</p>
+                    <p className="text-xs text-gray-400 mt-2">
+                      Created: {formatDate(pair.createdAt1)}
+                    </p>
+                    <Button
+                      size="sm"
+                      className="mt-3 w-full bg-green-600 hover:bg-green-700"
+                      onClick={() => mergeMutation.mutate({ keepId: pair.id1, archiveId: pair.id2 })}
+                      disabled={mergeMutation.isPending}
+                    >
+                      <Check className="h-4 w-4 mr-2" />
+                      Keep This One
+                    </Button>
+                  </div>
+
+                  {/* Coach 2 */}
+                  <div className="border rounded-lg p-4 bg-gray-50">
+                    <div className="flex justify-between items-start mb-2">
+                      <Badge variant="outline">Record #{pair.id2}</Badge>
+                      <span className="text-xs text-gray-500">
+                        Updated: {formatDate(pair.updatedAt2)}
+                      </span>
+                    </div>
+                    <h4 className="font-semibold">{pair.school2}</h4>
+                    <p className="text-sm text-gray-600">{pair.position2}</p>
+                    <p className="text-sm text-gray-500">{pair.email2}</p>
+                    <p className="text-xs text-gray-400 mt-2">
+                      Created: {formatDate(pair.createdAt2)}
+                    </p>
+                    <Button
+                      size="sm"
+                      className="mt-3 w-full bg-green-600 hover:bg-green-700"
+                      onClick={() => mergeMutation.mutate({ keepId: pair.id2, archiveId: pair.id1 })}
+                      disabled={mergeMutation.isPending}
+                    >
+                      <Check className="h-4 w-4 mr-2" />
+                      Keep This One
+                    </Button>
+                  </div>
+                </div>
+
+                <p className="text-xs text-gray-400 mt-4 text-center">
+                  Keeping a record will archive the other and transfer any saved boards/interactions.
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+### Add route in App.tsx:
+```typescript
+import DuplicateCoaches from '@/pages/admin/DuplicateCoaches';
+
+// In admin routes:
+<Route path="/admin/duplicates" component={DuplicateCoaches} />
+```
+
+### Add link in admin sidebar/nav:
+```typescript
+<Link href="/admin/duplicates">
+  <Button variant="ghost" className="w-full justify-start gap-2">
+    <AlertTriangle className="h-4 w-4" />
+    Duplicate Coaches
+  </Button>
+</Link>
+```
+
+### Verification
+1. Visit /admin/duplicates
+2. Shows Jalen Ortiz duplicate (Arkansas State vs Nevada)
+3. Click "Keep This One" on Nevada record
+4. Arkansas State record archived
+5. Page refreshes, duplicate resolved
