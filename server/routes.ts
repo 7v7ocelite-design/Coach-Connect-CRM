@@ -1953,6 +1953,7 @@ export async function registerRoutes(
       }
 
       req.session.adminId = admin.id;
+      req.session.userId = admin.id; // Also set userId so all endpoints work consistently
       req.session.isAdmin = true;
 
       // Explicitly save session before responding to ensure persistence
@@ -4869,12 +4870,15 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
       const coach = await storage.updateCoach(coachId, updateData);
       if (!coach) {
+        console.log('[PATCH Coach] Coach not found for ID:', coachId);
         return res.status(404).json({ error: 'Coach not found' });
       }
+      console.log('[PATCH Coach] Success - updated coach:', coach.id);
       res.json(coach);
-    } catch (error) {
-      console.error("Error updating coach:", error);
-      res.status(500).json({ error: "Failed to update coach" });
+    } catch (error: any) {
+      console.error("[PATCH Coach] Error:", error.message);
+      console.error("[PATCH Coach] Stack:", error.stack);
+      res.status(500).json({ error: "Failed to update coach", details: error.message });
     }
   });
 
