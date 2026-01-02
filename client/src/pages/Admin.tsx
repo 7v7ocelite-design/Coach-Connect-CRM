@@ -28,6 +28,7 @@ import { CoachMovementsAdmin } from "@/components/admin/CoachMovementsAdmin";
 import AdminBoard from "@/components/admin/AdminBoard";
 import MovementAlertsAdmin from "@/components/admin/MovementAlertsAdmin";
 import AdminLeads from "@/pages/AdminLeads";
+import AdminDuplicates from "@/pages/AdminDuplicates";
 import DepthChartsAdminTab from "@/components/admin/DepthChartsAdminTab";
 import CoachImporter from "@/components/admin/CoachImporter";
 import { Badge } from "@/components/ui/badge";
@@ -288,7 +289,7 @@ export default function Admin() {
 
           <TabsContent value="movements" className="mt-6">
             <Tabs defaultValue="alerts" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 h-10 mb-4">
+              <TabsList className="grid w-full grid-cols-3 h-10 mb-4">
                 <TabsTrigger value="alerts" data-testid="tab-movement-alerts" className="relative">
                   Movement Alerts
                   {movementAlertsCount?.count > 0 && (
@@ -300,12 +301,18 @@ export default function Admin() {
                 <TabsTrigger value="detection" data-testid="tab-movement-detection">
                   Auto Detection
                 </TabsTrigger>
+                <TabsTrigger value="duplicates" data-testid="tab-duplicates">
+                  Duplicates
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="alerts">
                 <MovementAlertsAdmin />
               </TabsContent>
               <TabsContent value="detection">
                 <CoachMovementsAdmin />
+              </TabsContent>
+              <TabsContent value="duplicates">
+                <AdminDuplicates />
               </TabsContent>
             </Tabs>
           </TabsContent>
