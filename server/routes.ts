@@ -2021,6 +2021,27 @@ export async function registerRoutes(
     }
   });
 
+  // POST /api/admin/coaches/:id/archive - Archive individual coach
+  app.post("/api/admin/coaches/:id/archive", async (req, res) => {
+    if (!req.session?.isAdmin) {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    try {
+      const { id } = req.params;
+      
+      await db
+        .update(coaches)
+        .set({ isArchived: true, archivedAt: new Date() })
+        .where(eq(coaches.id, id));
+      
+      return res.json({ success: true, archived: id });
+    } catch (error) {
+      console.error("[Admin] Error archiving coach:", error);
+      return res.status(500).json({ error: "Failed to archive coach" });
+    }
+  });
+
   // POST /api/admin/batch-merge-duplicates - Merge ALL duplicate coaches at once
   app.post("/api/admin/batch-merge-duplicates", async (req, res) => {
     if (!req.session?.isAdmin) {

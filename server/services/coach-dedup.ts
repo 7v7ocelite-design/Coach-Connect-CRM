@@ -74,7 +74,7 @@ export async function mergeCoachRecords(keepId: string, archiveIds: string[]) {
       .where(eq(coaches.id, keepId));
     
     await db.update(coaches)
-      .set({ isArchived: true })
+      .set({ isArchived: true, archivedAt: new Date() })
       .where(inArray(coaches.id, archiveIds));
     
     console.log(`[Dedup] Successfully merged ${archiveIds.length} duplicates into ${keepId}`);
