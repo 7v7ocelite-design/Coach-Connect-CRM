@@ -5209,9 +5209,9 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
         return res.status(400).json({ error: "Coach ID required" });
       }
 
-      // Parse coachId as integer to avoid Postgres type mismatch
-      const coachIdInt = parseInt(String(coachId), 10);
-      if (isNaN(coachIdInt)) {
+      // Coach IDs are UUIDs (strings), not integers
+      const coachIdStr = String(coachId).trim();
+      if (!coachIdStr) {
         return res.status(400).json({ error: "Invalid coach ID format" });
       }
 
@@ -5228,7 +5228,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       }
 
       // Verify coach exists
-      const coachExists = await storage.getCoach(coachIdInt);
+      const coachExists = await storage.getCoach(coachIdStr);
       console.log(
         "[SaveCoach] Coach exists check:",
         coachExists ? "found" : "not found",
@@ -5241,7 +5241,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
 
       const saved = await storage.saveCoach(
         sessionUserId,
-        coachIdInt,
+        coachIdStr,
         priority,
         status,
       );
@@ -5276,12 +5276,13 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const coachIdInt = parseInt(req.params.coachId, 10);
-      if (isNaN(coachIdInt)) {
+      // Coach IDs are UUIDs (strings), not integers
+      const coachIdStr = String(req.params.coachId).trim();
+      if (!coachIdStr) {
         return res.status(400).json({ error: "Invalid coach ID format" });
       }
 
-      const removed = await storage.unsaveCoach(userId, coachIdInt);
+      const removed = await storage.unsaveCoach(userId, coachIdStr);
       if (!removed) {
         return res.status(404).json({ error: "Saved coach not found" });
       }
