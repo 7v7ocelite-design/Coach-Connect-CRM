@@ -1,0 +1,130 @@
+## FIX DEPTH CHART WEBHOOK PAYLOAD HANDLING
+
+### Context
+Apify sends a metadata wrapper, but endpoint expects raw player array.
+Need to update endpoint to handle Apify's actual payload format.
+
+### Task: Update `/api/automation/ingest-depth-charts` endpoint
+
+### Apify webhook payload structure:
+```typescript
+{
+  "userId": "string",
+  "eventType": "ACTOR.RUN.SUCCEEDED",
+  "eventData": {
+    "actorId": "8455Vm7oAJfDmg6ri",
+    "actorRunId": "string"
+  },
+  "resource": {
+    "id": "string",
+    "actId": "string",
+    "defaultDatasetId": "string",  // THIS is what we need
+    "status": "SUCCEEDED"
+  }
+}
+```
+
+### Update the endpoint to:
+```typescript
+import { ApifyClient } from 'apify-client';
+
+app.post('/api/automation/ingest-depth-charts', async (req, res) => {
+  console.log('[Depth Charts] Webhook received');
+  
+  // Verify webhook auth
+  const authHeader = req.headers['x-apify-token'];
+  if (authHeader !== 'cfb_portal_webhook_2025_secure_key') {
+    console.error('[Depth Charts] Invalid auth token');
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    const { resource, eventType } = req.body;
+    
+    // Validate event type
+    if (eventType !== 'ACTOR.RUN.SUCCEEDED') {
+      console.log('[Depth Charts] Ignoring non-success event:', eventType);
+      return res.json({ message: 'Ignored non-success event' });
+    }
+
+    // Get dataset ID from webhook payload
+    const datasetId = resource?.defaultDatasetId;
+    
+    if (!datasetId) {
+      console.error('[Depth Charts] No datasetId in payload');
+      return res.status(400).json({ error: 'Missing datasetId' });
+    }
+
+    console.log('[Depth Charts] Fetching data from dataset:', datasetId);
+
+    // Fetch actual data from Apify dataset
+    const client = new ApifyClient({ token: process.env.APIFY_API_TOKEN });
+    const dataset = client.dataset(datasetId);
+    const { items } = await dataset.listItems();
+
+    console.log('[Depth Charts] Received', items.length, 'items from Apify');
+
+    if (!items || items.length === 0) {
+      return res.json({ message: 'No items in dataset', count: 0 });
+    }
+
+    // Clear existing depth charts (optional - or use upsert)
+    await db.delete(depthCharts);
+    console.log('[Depth Charts] Cleared existing data');
+
+    // Process and insert each team's depth chart
+    let insertedCount = 0;
+    
+    for (const item of items) {
+      // Adjust based on your actual Apify actor output structure
+      const team = item.team || item.schoolName || item.name;
+      const positions = item.positions || item.depthChart || [];
+
+      for (const positionGroup of positions) {
+        const position = positionGroup.position || positionGroup.name;
+        const players = positionGroup.players || positionGroup.roster || [];
+
+        for (const player of players) {
+          await db.insert(depthCharts).values({
+            team: team,
+            position: position,
+            playerName: player.name || player.playerName,
+            year: player.year || player.class || player.eligibility,
+            height: player.height,
+            weight: player.weight,
+            rank: player.rank || player.depth || 1,
+            scrapedAt: new Date()
+          });
+          insertedCount++;
+        }
+      }
+    }
+
+    console.log('[Depth Charts] Inserted', insertedCount, 'player records');
+
+    res.json({ 
+      success: true, 
+      message: 'Depth charts updated',
+      teams: items.length,
+      players: insertedCount
+    });
+
+  } catch (error) {
+    console.error('[Depth Charts] Error processing webhook:', error);
+    res.status(500).json({ error: 'Failed to process depth charts', details: String(error) });
+  }
+});
+```
+
+### Also ensure ApifyClient is imported at top of file:
+```typescript
+import { ApifyClient } from 'apify-client';
+```
+
+### And install if needed:
+```bash
+npm install apify-client
+```
+
+### Verification
+1. Restart server

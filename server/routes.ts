@@ -38,6 +38,7 @@ import Papa from "papaparse";
 import Anthropic from "@anthropic-ai/sdk";
 import { getStripeClient, getStripePublishableKey } from "./stripeClient";
 import { PORTAL_KNOWLEDGE } from "./portal-knowledge";
+import { ApifyClient } from "apify-client";
 import { sportsDataService } from "./sportsdata-service";
 import * as cheerio from "cheerio";
 import crypto from "crypto";
@@ -10969,17 +10970,76 @@ If tweet is not about transfer portal, set isRelevant: false.`,
     automationLimiter,
     async (req, res) => {
       const startTime = Date.now();
+      console.log("[DepthChart] Webhook received");
+      
       try {
         const authHeader = req.headers["x-apify-token"];
         if (authHeader !== "cfb_portal_webhook_2025_secure_key") {
+          console.error("[DepthChart] Invalid auth token");
           return res.status(401).json({ error: "Unauthorized" });
         }
 
-        const players = req.body;
-        if (!Array.isArray(players)) {
-          return res.status(400).json({ error: "Expected array of players" });
+        // Check if this is Apify's metadata wrapper or direct player array
+        const { resource, eventType } = req.body;
+        
+        let players: any[] = [];
+        
+        if (resource?.defaultDatasetId) {
+          // Apify webhook format - fetch data from dataset
+          if (eventType !== "ACTOR.RUN.SUCCEEDED") {
+            console.log("[DepthChart] Ignoring non-success event:", eventType);
+            return res.json({ message: "Ignored non-success event" });
+          }
+          
+          const datasetId = resource.defaultDatasetId;
+          console.log("[DepthChart] Fetching data from Apify dataset:", datasetId);
+          
+          const apifyToken = process.env.APIFY_API_TOKEN;
+          if (!apifyToken) {
+            return res.status(500).json({ error: "APIFY_API_TOKEN not configured" });
+          }
+          
+          const client = new ApifyClient({ token: apifyToken });
+          const dataset = client.dataset(datasetId);
+          const { items } = await dataset.listItems();
+          
+          console.log("[DepthChart] Received", items.length, "items from Apify dataset");
+          
+          // Transform Apify output to our player format
+          for (const item of items) {
+            const school = item.team || item.school || item.schoolName;
+            const positions = item.positions || item.depthChart || [];
+            
+            if (Array.isArray(positions)) {
+              for (const posGroup of positions) {
+                const position = posGroup.position || posGroup.name;
+                const posPlayers = posGroup.players || posGroup.roster || [];
+                
+                for (let i = 0; i < posPlayers.length; i++) {
+                  const p = posPlayers[i];
+                  players.push({
+                    school,
+                    position,
+                    playerName: p.name || p.playerName,
+                    depthPosition: p.rank || p.depth || i + 1,
+                    isTransfer: p.isTransfer || false,
+                    isFreshman: p.isFreshman || p.year === "Fr" || false,
+                    sourceUrl: item.sourceUrl || null,
+                  });
+                }
+              }
+            }
+          }
+        } else if (Array.isArray(req.body)) {
+          // Direct player array format (legacy/manual)
+          players = req.body;
+        } else {
+          console.error("[DepthChart] Invalid payload format");
+          return res.status(400).json({ error: "Expected array of players or Apify webhook payload" });
         }
 
+        console.log("[DepthChart] Processing", players.length, "players");
+        
         let upserted = 0;
         let skipped = 0;
 
@@ -11033,6 +11093,8 @@ If tweet is not about transfer portal, set isRelevant: false.`,
             skipped++;
           }
         }
+
+        console.log("[DepthChart] Complete: upserted", upserted, "skipped", skipped);
 
         await storage.createAutomationLog({
           endpoint: "/api/automation/ingest-depth-charts",
