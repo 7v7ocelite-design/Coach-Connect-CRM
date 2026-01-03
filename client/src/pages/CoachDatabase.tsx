@@ -672,7 +672,8 @@ export default function CoachDatabase() {
             </Button>
           )}
           
-          {/* View Toggle */}
+          {/* View Toggle - Map hidden until coordinates are set up in Supabase */}
+          {/* 
           <div className="flex gap-2 ml-auto">
             <Button
               variant={viewMode === "list" ? "default" : "outline"}
@@ -695,6 +696,7 @@ export default function CoachDatabase() {
               Map
             </Button>
           </div>
+          */}
         </div>
 
         {/* Results Count */}
@@ -705,15 +707,15 @@ export default function CoachDatabase() {
           </div>
         )}
 
-        {/* Map View */}
-        {viewMode === "map" ? (
+        {/* Map View - Hidden until coordinates are set up in Supabase */}
+        {/* viewMode === "map" ? (
           <SchoolMapView 
             onSelectState={(abbr) => setStateFilter(abbr)} 
             currentStateFilter={stateFilter}
             isPremium={hasActiveSubscription || isAdmin}
             onShowUpgradeModal={() => setShowUpgradeModal(true)}
           />
-        ) : isLoading ? (
+        ) : */ isLoading ? (
           <div className="text-center py-12 text-muted-foreground">
             Loading coaches...
           </div>

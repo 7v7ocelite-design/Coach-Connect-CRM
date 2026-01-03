@@ -74,7 +74,8 @@ function Router() {
       <Route path="/my-board" component={MyBoard} />
       <Route path="/intel" component={Intel} />
       <Route path="/live-news" component={LiveNews} />
-      <Route path="/map" component={MapView} />
+      {/* Map hidden until coordinates are set up in Supabase */}
+      {/* <Route path="/map" component={MapView} /> */}
       <Route path="/find-fit" component={PositionMatcher} />
       <Route path="/eligibility" component={EligibilityCalculator} />
       <Route path="/profile/wizard" component={ProfileWizard} />
