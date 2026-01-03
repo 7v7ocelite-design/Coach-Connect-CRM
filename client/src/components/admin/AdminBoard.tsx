@@ -86,10 +86,10 @@ export function AdminBoard() {
   const [showAddModal, setShowAddModal] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ["/api/admin/board"],
+    queryKey: ["/api/saved-coaches"],
     queryFn: async () => {
-      const res = await fetch("/api/admin/board");
-      if (!res.ok) throw new Error("Failed to fetch board");
+      const res = await fetch("/api/saved-coaches", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch saved coaches");
       return res.json();
     },
   });
