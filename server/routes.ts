@@ -7556,7 +7556,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
       const baseUrl = isProduction
         ? "https://cfbportal.live"
-        : `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+        : `https://${process.env.REPLIT_DOMAINS?.split(",")?.[0] || "localhost:5000"}`;
 
       // Create checkout session
       const session = await stripe.checkout.sessions.create({
@@ -7622,7 +7622,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
       const baseUrl = isProduction
         ? "https://cfbportal.live"
-        : `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+        : `https://${process.env.REPLIT_DOMAINS?.split(",")?.[0] || "localhost:5000"}`;
 
       const session = await stripe.checkout.sessions.create({
         customer: customerId,
@@ -7668,7 +7668,7 @@ Keep responses conversational, helpful, and under 200 words unless detailed info
       const Stripe = (await import("stripe")).default;
       const stripe = new Stripe(stripeSecretKey);
 
-      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")?.[0] || "localhost:5000"}`;
 
       const session = await stripe.billingPortal.sessions.create({
         customer: user.stripeCustomerId,
@@ -11192,7 +11192,7 @@ If tweet is not about transfer portal, set isRelevant: false.`,
               body: JSON.stringify({
                 webhooks: [{
                   eventTypes: ["ACTOR.RUN.SUCCEEDED"],
-                  requestUrl: `${process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || "https://cfb-pipeline.replit.app"}/api/automation/ingest-depth-charts`
+                  requestUrl: `${process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")?.[0] || "https://cfb-pipeline.replit.app"}/api/automation/ingest-depth-charts`
                 }]
               })
             }
